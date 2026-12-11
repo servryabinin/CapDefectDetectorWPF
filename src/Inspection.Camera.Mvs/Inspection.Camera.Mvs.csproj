@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <MvsDotNetDir Condition="'$(MvsDotNetDir)' == ''">$(MSBuildProgramFiles32)/MVS/Development/DotNet/win64/netstandard2.0</MvsDotNetDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Inspection.Camera/Inspection.Camera.csproj" />
+    <Reference Include="MvCameraControl.Net" HintPath="$(MvsDotNetDir)/MvCameraControl.Net.dll" Private="true" />
+  </ItemGroup>
+  <Target Name="CheckMvsSdk" BeforeTargets="ResolveAssemblyReferences" Condition="!Exists('$(MvsDotNetDir)/MvCameraControl.Net.dll')">
+    <Error Text="Install Hikvision MVS with the x64 .NET SDK, or set MvsDotNetDir to the SDK assembly directory." />
+  </Target>
+</Project>

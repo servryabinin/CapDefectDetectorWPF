@@ -1,0 +1,166 @@
+<Window x:Class="Inspection.Wpf.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="CapDefect Detector" Width="1733" Height="1051" MinWidth="1200" MinHeight="790"
+        Background="White" FontFamily="Segoe UI" FontSize="13">
+    <Grid Margin="3">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="63.5*"/>
+            <ColumnDefinition Width="36.5*"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="15*"/>
+            <RowDefinition Height="85*"/>
+        </Grid.RowDefinitions>
+
+        <Border BorderBrush="#BBBBBB" BorderThickness="1" Margin="3" Padding="16">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="130"/>
+                    <ColumnDefinition/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="33"/>
+                    <RowDefinition Height="33"/>
+                    <RowDefinition/>
+                </Grid.RowDefinitions>
+                <TextBlock Text="Видеопоток:" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="{Binding StreamStatus}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="1" Text="Статус камеры:" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CameraStatus}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding Feedback}" Foreground="#A52222" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Column="1" Margin="3">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="60*"/>
+                <ColumnDefinition Width="40*"/>
+            </Grid.ColumnDefinitions>
+            <Border BorderBrush="#BBBBBB" BorderThickness="1" Margin="0,0,3,0" Padding="6">
+                <DockPanel>
+                    <Image Source="Assets/profile.png" Width="70" Margin="0,0,8,0" DockPanel.Dock="Left"/>
+                    <StackPanel>
+                        <TextBlock Text="Профиль:  —" Margin="3,7"/>
+                        <TextBlock Text="Время до выхода, с:  —" Margin="3,7"/>
+                        <Button Content="Сменить профиль" IsEnabled="False"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <Image Grid.Column="1" Source="Assets/logo.png" Margin="3" Stretch="Uniform"/>
+        </Grid>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="55.4*"/>
+                <ColumnDefinition Width="44.6*"/>
+            </Grid.ColumnDefinitions>
+            <GroupBox Header="Камера">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Bottom" Margin="4" Text="{Binding FrameDetails}" TextWrapping="Wrap"/>
+                    <Image Source="{Binding Preview}" Stretch="Uniform" AutomationProperties.Name="Изображение камеры"/>
+                </DockPanel>
+            </GroupBox>
+            <StackPanel Grid.Column="1">
+                <GroupBox Header="Общая информация" IsEnabled="False">
+                    <StackPanel>
+                        <UniformGrid Columns="2">
+                            <TextBlock Text="Рецепт:" Margin="3"/>
+                            <ComboBox Margin="3"/>
+                        </UniformGrid>
+                        <UniformGrid Columns="2">
+                            <TextBlock Text="Общее кол-во крышек:" Margin="3"/><TextBlock Text="—" Margin="3"/>
+                            <TextBlock Text="Кол-во ОК:" Margin="3"/><TextBlock Text="—" Margin="3"/>
+                            <TextBlock Text="Кол-во NG:" Margin="3"/><TextBlock Text="—" Margin="3"/>
+                            <TextBlock Text="Процент ОК, %:" Margin="3"/><TextBlock Text="—" Margin="3"/>
+                            <TextBlock Text="Процент NG, %:" Margin="3"/><TextBlock Text="—" Margin="3"/>
+                            <TextBlock Text="Общее время:" Margin="3"/><TextBlock Text="—" Margin="3"/>
+                        </UniformGrid>
+                    </StackPanel>
+                </GroupBox>
+                <GroupBox Header="Получение изображения и анализ">
+                    <UniformGrid Columns="3">
+                        <Button Content="Загрузить" Command="{Binding OpenImage}"/>
+                        <Button Command="{Binding ToggleStream}">
+                            <TextBlock Text="{Binding StreamLabel}" TextWrapping="Wrap" TextAlignment="Center"/>
+                        </Button>
+                        <Button IsEnabled="False"><TextBlock Text="Начать анализ" TextWrapping="Wrap" TextAlignment="Center"/></Button>
+                    </UniformGrid>
+                </GroupBox>
+                <GroupBox Header="Результаты работы" IsEnabled="False">
+                    <UniformGrid Columns="4">
+                        <TextBlock Text="Название дефекта"/><TextBlock Text="Количество"/><TextBlock Text="Время"/><TextBlock Text="Процент, %"/>
+                        <TextBlock Text="Овальность"/><TextBlock Text="—"/><TextBlock Text="—"/><TextBlock Text="—"/>
+                        <TextBlock Text="Вкрапления"/><TextBlock Text="—"/><TextBlock Text="—"/><TextBlock Text="—"/>
+                        <TextBlock Text="Непрокрас"/><TextBlock Text="—"/><TextBlock Text="—"/><TextBlock Text="—"/>
+                        <TextBlock Text="Облой"/><TextBlock Text="—"/><TextBlock Text="—"/><TextBlock Text="—"/>
+                        <TextBlock Text="Недолив"/><TextBlock Text="—"/><TextBlock Text="—"/><TextBlock Text="—"/>
+                    </UniformGrid>
+                </GroupBox>
+            </StackPanel>
+        </Grid>
+
+        <TabControl Grid.Row="1" Grid.Column="1" Margin="3" SelectedIndex="2">
+            <TabItem Header="Создание рецепта" IsEnabled="False"/>
+            <TabItem Header="Настройка параметров дефектов" IsEnabled="False"/>
+            <TabItem Header="Настройки аппаратуры">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <GroupBox Header="Настройки камеры">
+                            <TabControl>
+                                <TabItem Header="Сетевые настройки">
+                                    <StackPanel Margin="4">
+                                        <TextBlock Text="Камера GigE" Margin="3"/>
+                                        <ComboBox ItemsSource="{Binding Cameras}" SelectedItem="{Binding SelectedCamera}"
+                                                  IsEnabled="{Binding CanSelectCamera}" Margin="3" AutomationProperties.Name="Камера GigE">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock>
+                                                        <Run Text="{Binding Model, Mode=OneWay}"/><Run Text=" · "/>
+                                                        <Run Text="{Binding SerialNumber, Mode=OneWay}"/><Run Text=" · "/>
+                                                        <Run Text="{Binding Address, Mode=OneWay}"/>
+                                                    </TextBlock>
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                        <WrapPanel>
+                                            <Button Content="Найти камеры" Command="{Binding Discover}"/>
+                                            <Button Content="{Binding ConnectLabel}" Command="{Binding Connect}"/>
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </TabItem>
+                                <TabItem Header="Настройки кадра">
+                                    <StackPanel Margin="4" IsEnabled="{Binding CanEdit}">
+                                        <Label Target="{Binding ElementName=ImageWidth}" Content="Ширина, пиксели"/>
+                                        <TextBox x:Name="ImageWidth" Text="{Binding Width, UpdateSourceTrigger=PropertyChanged}"/>
+                                        <Label Target="{Binding ElementName=ImageHeight}" Content="Высота, пиксели"/>
+                                        <TextBox x:Name="ImageHeight" Text="{Binding Height, UpdateSourceTrigger=PropertyChanged}"/>
+                                        <Label Target="{Binding ElementName=Exposure}" Content="Экспозиция, мкс"/>
+                                        <TextBox x:Name="Exposure" Text="{Binding Exposure, UpdateSourceTrigger=PropertyChanged}"/>
+                                        <Label Target="{Binding ElementName=TriggerSource}" Content="Режим получения кадров"/>
+                                        <ComboBox x:Name="TriggerSource" ItemsSource="{Binding TriggerModes}" DisplayMemberPath="Value"
+                                                  SelectedValuePath="Key" SelectedValue="{Binding TriggerSource}" Margin="3"/>
+                                        <TextBlock Text="Пустые поля сохраняют значения камеры. Изменения применяются при запуске видеопотока."
+                                                   Margin="3" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </TabItem>
+                            </TabControl>
+                        </GroupBox>
+                        <GroupBox Header="Настройки ПР205" IsEnabled="False">
+                            <TabControl>
+                                <TabItem Header="Сетевые настройки ПР205">
+                                    <StackPanel>
+                                        <TextBlock Text="Статус ПР205:  —" Margin="3"/>
+                                        <Button Content="Подключиться к ПР" HorizontalAlignment="Left"/>
+                                    </StackPanel>
+                                </TabItem>
+                                <TabItem Header="Настройки отбраковки"/>
+                            </TabControl>
+                        </GroupBox>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="Настройки сохранения" IsEnabled="False"/>
+        </TabControl>
+    </Grid>
+</Window>

@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/Inspection.Camera/Inspection.Camera.csproj" />
+  <Project Path="src/Inspection.Camera.Mvs/Inspection.Camera.Mvs.csproj" />
+  <Project Path="src/Inspection.Wpf/Inspection.Wpf.csproj" />
+</Solution>
