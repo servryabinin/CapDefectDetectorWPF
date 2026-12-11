@@ -216,9 +216,8 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             await equipment.SetAnalysisActiveAsync(true);
             try
             {
-                inspection = Vision.BeginInspection(session);
+                inspection = Vision.BeginInspection(session, Counts);
                 Vision.SetAnalyzing(true);
-                Counts = new();
                 displayedInspectionSequence = 0;
                 displayedInspectionMode = "";
             }

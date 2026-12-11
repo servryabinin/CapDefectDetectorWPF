@@ -22,9 +22,11 @@ internal sealed class InspectionRun : IAsyncDisposable
     private long resultSequence;
 
     public InspectionRun(CameraSession camera, CapRecipe recipe, Func<DefectSettings> getSettings, Func<DefectType[]> getEnabled,
-        ImageArchive archive, Func<LocalConfig> archiveOptions, Func<bool, Task> reportQuality)
+        ImageArchive archive, Func<LocalConfig> archiveOptions, Func<bool, Task> reportQuality,
+        InspectionCounts initialCounts)
     {
         this.camera = camera;
+        counts = initialCounts;
         Completion = Task.Run(() => ProcessAsync(recipe, getSettings, getEnabled, archive, archiveOptions, reportQuality));
         camera.FrameReceived += Enqueue;
     }
