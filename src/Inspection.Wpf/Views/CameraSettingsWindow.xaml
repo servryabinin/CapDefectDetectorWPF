@@ -1,0 +1,46 @@
+<Window x:Class="Inspection.Wpf.CameraSettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:Inspection.Wpf.Controls"
+        Title="Настройки камеры" Width="650" Height="430" MinWidth="560" MinHeight="360"
+        WindowStartupLocation="CenterOwner" Background="White" FontFamily="Segoe UI" FontSize="12">
+    <Grid Margin="16">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <GroupBox Header="Подключение камеры" FontWeight="Bold" Padding="12">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="150"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="30"/><RowDefinition Height="30"/></Grid.RowDefinitions>
+                <TextBlock Text="Состояние:" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="{Binding CameraStatus}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="1" Text="IP-адрес:" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CameraAddress}" VerticalAlignment="Center"/>
+            </Grid>
+        </GroupBox>
+        <GroupBox Grid.Row="1" Header="Параметры кадра" FontWeight="Bold" Padding="12" Margin="0,12,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="180"/><ColumnDefinition Width="180"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="34"/><RowDefinition Height="34"/><RowDefinition Height="34"/><RowDefinition Height="34"/></Grid.RowDefinitions>
+                <TextBlock Text="Высота кадра:" VerticalAlignment="Center"/>
+                <controls:NumericInput Grid.Column="1" Text="{Binding Height, UpdateSourceTrigger=PropertyChanged}" Minimum="32" Maximum="536" Increment="2"/>
+                <TextBlock Grid.Row="1" Text="Ширина кадра:" VerticalAlignment="Center"/>
+                <controls:NumericInput Grid.Row="1" Grid.Column="1" Text="{Binding Width, UpdateSourceTrigger=PropertyChanged}" Minimum="32" Maximum="500" Increment="4"/>
+                <TextBlock Grid.Row="2" Text="Экспозиция, мкс:" VerticalAlignment="Center"/>
+                <controls:NumericInput Grid.Row="2" Grid.Column="1" Text="{Binding Exposure, UpdateSourceTrigger=PropertyChanged}" Minimum="15" Maximum="9999555" Increment="1"/>
+                <TextBlock Grid.Row="3" Text="Сатурация:" VerticalAlignment="Center"/>
+                <controls:NumericInput Grid.Row="3" Grid.Column="1" Text="{Binding Saturation, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Maximum="255" Increment="1"/>
+                <Button Grid.Column="2" Grid.RowSpan="4" Content="Применить параметры камеры" Command="{Binding ApplyCameraSettings}" MinWidth="190" Height="44" Margin="18"/>
+            </Grid>
+        </GroupBox>
+        <GroupBox Grid.Row="2" Header="Профиль камеры" FontWeight="Bold" Padding="12" Margin="0,12,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="150"/><ColumnDefinition Width="*"/><ColumnDefinition Width="150"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="32"/><RowDefinition Height="32"/></Grid.RowDefinitions>
+                <TextBlock Text="Последние настройки:" VerticalAlignment="Center"/>
+                <ComboBox Grid.Column="1" ItemsSource="{Binding CameraProfileNames}" SelectedItem="{Binding SelectedCameraProfile}"/>
+                <TextBlock Grid.Row="1" Text="Имя файла:" VerticalAlignment="Center"/>
+                <TextBox Grid.Row="1" Grid.Column="1" Margin="0,2,8,2" Text="{Binding CameraProfileName, UpdateSourceTrigger=PropertyChanged}"/>
+                <Button Grid.RowSpan="2" Grid.Column="3" Content="Сохранить профиль" Command="{Binding SaveCameraProfile}" MinWidth="145"/>
+            </Grid>
+        </GroupBox>
+    </Grid>
+</Window>

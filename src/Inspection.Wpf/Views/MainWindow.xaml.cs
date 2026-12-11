@@ -47,6 +47,16 @@ public partial class MainWindow : Window
             model.Vision.QueueDetectorPreview();
     }
 
+    private void OpenCameraSettings(object sender, RoutedEventArgs e)
+    {
+        new CameraSettingsWindow { Owner = this, DataContext = model }.ShowDialog();
+    }
+
+    private void OpenModuleSettings(object sender, RoutedEventArgs e)
+    {
+        new ModuleSettingsWindow { Owner = this, DataContext = model }.ShowDialog();
+    }
+
     protected override async void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
