@@ -24,13 +24,22 @@ public sealed class CameraSession(ICameraProvider provider)
         camera = await Task.Run(() => provider.Open(selected));
     }
 
-    public async Task StartAsync(CameraOptions options)
+    public Task ConfigureAsync(CameraOptions options)
+    {
+        var device = camera ?? throw new InvalidOperationException("Сначала подключите камеру.");
+        if (worker != null)
+            throw new InvalidOperationException("Остановите видеопоток перед изменением настроек.");
+
+        return Task.Run(() => device.Configure(options));
+    }
+
+    public async Task StartAsync()
     {
         var device = camera ?? throw new InvalidOperationException("Сначала подключите камеру.");
         if (worker != null)
             throw new InvalidOperationException("Захват уже запущен.");
 
-        await Task.Run(() => device.Start(options));
+        await Task.Run(device.Start);
         Volatile.Write(ref latestPreview, null);
         cancellation = new CancellationTokenSource();
         var token = cancellation.Token;

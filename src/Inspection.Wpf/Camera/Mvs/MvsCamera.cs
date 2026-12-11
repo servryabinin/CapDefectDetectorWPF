@@ -7,7 +7,7 @@ internal sealed class MvsCamera(IDevice device, CameraInfo info) : ICamera
 {
     public CameraInfo Info { get; } = info;
 
-    public void Start(CameraOptions options)
+    public void Configure(CameraOptions options)
     {
         var parameters = device.Parameters;
         if (options.Width is int width)
@@ -19,6 +19,9 @@ internal sealed class MvsCamera(IDevice device, CameraInfo info) : ICamera
             Check(parameters.SetEnumValueByString("ExposureAuto", "Off"), "Автоэкспозиция");
             Check(parameters.SetFloatValue("ExposureTime", exposure), "Экспозиция");
         }
+
+        if (options.Saturation is long saturation)
+            Check(parameters.SetIntValue("Saturation", saturation), "Сатурация");
 
         if (options.TriggerSource.Length != 0)
         {
@@ -32,8 +35,9 @@ internal sealed class MvsCamera(IDevice device, CameraInfo info) : ICamera
             }
         }
 
-        Check(device.StreamGrabber.StartGrabbing(), "Запуск получения кадров");
     }
+
+    public void Start() => Check(device.StreamGrabber.StartGrabbing(), "Запуск получения кадров");
 
     public CameraFrame? Grab(bool includePreview)
     {

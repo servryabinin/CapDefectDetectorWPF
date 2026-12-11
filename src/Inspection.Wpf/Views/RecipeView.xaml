@@ -1,0 +1,166 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="clr-namespace:Inspection.Wpf.Controls">
+    <DataTemplate x:Key="RecipeView">
+        <Canvas Width="618" Height="863" Background="White" ClipToBounds="True">
+            <GroupBox Canvas.Left="0" Canvas.Top="0" Width="618" Height="863" x:Name="groupBox10" FontFamily="Segoe UI" FontSize="10.40" FontWeight="Bold" Header="Подбор параметров рецепта" Foreground="#0455BF">
+                <Canvas>
+                    <Canvas Canvas.Left="3" Canvas.Top="17" Width="612" Height="843" x:Name="tableLayoutPanel21">
+                        <TabControl Canvas.Left="3" Canvas.Top="407" Width="606" Height="308" x:Name="receptVisualisationTabControl" SelectedIndex="0">
+                            <TabItem x:Name="colorCapTabPage" Header="Крышка бесветная/цветная">
+                                <Canvas Background="White" ClipToBounds="True">
+                                    <Canvas Canvas.Left="3" Canvas.Top="3" Width="592" Height="276" x:Name="tableLayoutPanel9">
+                                        <Border Width="592" Height="276" BorderBrush="#B0B0B0" BorderThickness="1" IsHitTestVisible="False"/>
+                                        <Border Canvas.Left="85" Width="1" Height="276" Background="#D4D4D4" IsHitTestVisible="False"/>
+                                        <Border Canvas.Left="169" Width="1" Height="276" Background="#D4D4D4" IsHitTestVisible="False"/>
+                                        <Border Canvas.Left="254" Width="1" Height="276" Background="#D4D4D4" IsHitTestVisible="False"/>
+                                        <Border Canvas.Left="338" Width="1" Height="276" Background="#D4D4D4" IsHitTestVisible="False"/>
+                                        <Border Canvas.Left="423" Width="1" Height="276" Background="#D4D4D4" IsHitTestVisible="False"/>
+                                        <Border Canvas.Left="507" Width="1" Height="276" Background="#D4D4D4" IsHitTestVisible="False"/>
+                                        <Border Canvas.Top="184" Width="592" Height="1" Background="#D4D4D4" IsHitTestVisible="False"/>
+                                        <Border Canvas.Top="230" Width="592" Height="1" Background="#D4D4D4" IsHitTestVisible="False"/>
+                                        <Label Canvas.Left="426" Canvas.Top="182" Width="75" Height="44" x:Name="label75" FontFamily="Segoe UI" FontSize="10.40" Foreground="Black" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                                            <TextBlock Text="Корр. контура" TextWrapping="Wrap"/>
+                                        </Label>
+                                        <Image Canvas.Left="426" Canvas.Top="6" Width="75" Height="170" x:Name="contourCorrectionColorReceptParamSmallPb" Stretch="Uniform"/>
+                                        <ComboBox Canvas.Left="342" Canvas.Top="241" Width="75" Height="20" x:Name="morphCb" FontFamily="Segoe UI" FontSize="10.40" IsEnabled="False"/>
+                                        <Image Canvas.Left="6" Canvas.Top="6" Width="75" Height="170" x:Name="originColorReceptParamSmallPb" Stretch="Uniform"/>
+                                        <ComboBox Canvas.Left="258" Canvas.Top="241" Width="75" Height="20" x:Name="windowCb" FontFamily="Segoe UI" FontSize="10.40" IsEnabled="False"/>
+                                        <Image Canvas.Left="90" Canvas.Top="6" Width="75" Height="170" x:Name="saturationColorReceptParamSmallPb" Stretch="Uniform"/>
+                                        <Image Canvas.Left="174" Canvas.Top="6" Width="75" Height="170" x:Name="capscolorColorReceptParamSmallPb" Stretch="Uniform"/>
+                                        <Image Canvas.Left="258" Canvas.Top="6" Width="75" Height="170" x:Name="windowColorReceptParamSmallPb" Stretch="Uniform"/>
+                                        <controls:NumericInput Canvas.Left="174" Canvas.Top="240" Width="75" Height="21" x:Name="capcolorUpDown" FontFamily="Segoe UI" FontSize="10.40" Text="128" Minimum="1" Maximum="255" Increment="1" IsEnabled="False"/>
+                                        <Image Canvas.Left="342" Canvas.Top="6" Width="75" Height="170" x:Name="morphColorReceptParamSmallPb" Stretch="Uniform"/>
+                                        <Image Canvas.Left="510" Canvas.Top="6" Width="76" Height="170" x:Name="resultContourColorSmallPb" Stretch="Uniform"/>
+                                        <controls:NumericInput Canvas.Left="90" Canvas.Top="240" Width="75" Height="21" x:Name="saturationColorUpDown" FontFamily="Segoe UI" FontSize="10.40" Text="128" Minimum="128" Maximum="255" Increment="1" IsEnabled="False"/>
+                                        <Label Canvas.Left="6" Canvas.Top="182" Width="75" Height="44" x:Name="label13" FontFamily="Segoe UI" FontSize="10.40" Foreground="Black" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                                            <TextBlock Text="Оригинал" TextWrapping="Wrap"/>
+                                        </Label>
+                                        <Label Canvas.Left="90" Canvas.Top="182" Width="75" Height="44" x:Name="label32" FontFamily="Segoe UI" FontSize="10.40" Foreground="Black" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                                            <TextBlock Text="Сатурация" TextWrapping="Wrap"/>
+                                        </Label>
+                                        <Label Canvas.Left="174" Canvas.Top="182" Width="75" Height="44" x:Name="label33" FontFamily="Segoe UI" FontSize="10.40" Foreground="Black" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                                            <TextBlock Text="Цвет кр." TextWrapping="Wrap"/>
+                                        </Label>
+                                        <Label Canvas.Left="258" Canvas.Top="182" Width="75" Height="44" x:Name="label43" FontFamily="Segoe UI" FontSize="10.40" Foreground="Black" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                                            <TextBlock Text="Ок. фильтр" TextWrapping="Wrap"/>
+                                        </Label>
+                                        <Label Canvas.Left="342" Canvas.Top="182" Width="75" Height="44" x:Name="label48" FontFamily="Segoe UI" FontSize="10.40" Foreground="Black" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                                            <TextBlock Text="Мф. фильтр" TextWrapping="Wrap"/>
+                                        </Label>
+                                        <Label Canvas.Left="510" Canvas.Top="182" Width="76" Height="44" x:Name="label49" FontFamily="Segoe UI" FontSize="10.40" Foreground="Black" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                                            <TextBlock Text="Контур" TextWrapping="Wrap"/>
+                                        </Label>
+                                        <controls:NumericInput Canvas.Left="426" Canvas.Top="240" Width="75" Height="21" x:Name="contourCorrectionColorUpDown" FontFamily="Segoe UI" FontSize="10.40" Text="1.15" Minimum="0.50" Maximum="2" Increment="0.05" IsEnabled="False"/>
+                                    </Canvas>
+                                </Canvas>
+                            </TabItem>
+                            <TabItem x:Name="blackOrBrownTabPage" Header="Крышка черная">
+                                <Canvas Background="White" ClipToBounds="True">
+                                    <Canvas Canvas.Left="0" Canvas.Top="0" Width="598" Height="282" x:Name="tableLayoutPanel34">
+                                        <Border Width="598" Height="282" BorderBrush="#B0B0B0" BorderThickness="1" IsHitTestVisible="False"/>
+                                        <Border Canvas.Left="100" Width="1" Height="282" Background="#D4D4D4" IsHitTestVisible="False"/>
+                                        <Border Canvas.Left="199" Width="1" Height="282" Background="#D4D4D4" IsHitTestVisible="False"/>
+                                        <Border Canvas.Left="299" Width="1" Height="282" Background="#D4D4D4" IsHitTestVisible="False"/>
+                                        <Border Canvas.Left="399" Width="1" Height="282" Background="#D4D4D4" IsHitTestVisible="False"/>
+                                        <Border Canvas.Left="498" Width="1" Height="282" Background="#D4D4D4" IsHitTestVisible="False"/>
+                                        <Border Canvas.Top="188" Width="598" Height="1" Background="#D4D4D4" IsHitTestVisible="False"/>
+                                        <Border Canvas.Top="235" Width="598" Height="1" Background="#D4D4D4" IsHitTestVisible="False"/>
+                                        <Label Canvas.Left="105" Canvas.Top="186" Width="90" Height="45" x:Name="label76" FontFamily="Segoe UI" FontSize="10.40" Foreground="Black" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                                            <TextBlock Text="Сатурация" TextWrapping="Wrap"/>
+                                        </Label>
+                                        <Image Canvas.Left="105" Canvas.Top="6" Width="90" Height="174" x:Name="saturationBlackOrBrownReceptParamSmallPb" Stretch="Uniform"/>
+                                        <Image Canvas.Left="402" Canvas.Top="6" Width="90" Height="174" x:Name="contourCorrectionBlackOrBrownReceptParamSmallPb" Stretch="Uniform"/>
+                                        <Image Canvas.Left="204" Canvas.Top="6" Width="90" Height="174" x:Name="medianFilterBlackOrBrownReceptParamSmallPb" Stretch="Uniform"/>
+                                        <Image Canvas.Left="6" Canvas.Top="6" Width="90" Height="174" x:Name="originBlackOrBrownReceptParamSmallPb" Stretch="Uniform"/>
+                                        <Image Canvas.Left="303" Canvas.Top="6" Width="90" Height="174" x:Name="cannyBlackOrBrownReceptParamSmallPb" Stretch="Uniform"/>
+                                        <Image Canvas.Left="501" Canvas.Top="6" Width="91" Height="174" x:Name="resultContourBlackOrBrownSmallPb" Stretch="Uniform"/>
+                                        <controls:NumericInput Canvas.Left="208" Canvas.Top="246" Width="81" Height="21" x:Name="medianFilterUpDown" FontFamily="Segoe UI" FontSize="10.40" Text="3" Minimum="1" Maximum="9" Increment="2" IsEnabled="False"/>
+                                        <Label Canvas.Left="6" Canvas.Top="186" Width="90" Height="45" x:Name="label69" FontFamily="Segoe UI" FontSize="10.40" Foreground="Black" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                                            <TextBlock Text="Оригинал" TextWrapping="Wrap"/>
+                                        </Label>
+                                        <Label Canvas.Left="204" Canvas.Top="186" Width="90" Height="45" x:Name="label70" FontFamily="Segoe UI" FontSize="10.40" Foreground="Black" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                                            <TextBlock Text="Мед. фильтр" TextWrapping="Wrap"/>
+                                        </Label>
+                                        <Label Canvas.Left="303" Canvas.Top="186" Width="90" Height="45" x:Name="label71" FontFamily="Segoe UI" FontSize="10.40" Foreground="Black" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                                            <TextBlock Text="Детек. границ" TextWrapping="Wrap"/>
+                                        </Label>
+                                        <Label Canvas.Left="402" Canvas.Top="186" Width="90" Height="45" x:Name="label72" FontFamily="Segoe UI" FontSize="10.40" Foreground="Black" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                                            <TextBlock Text="Корр. контура" TextWrapping="Wrap"/>
+                                        </Label>
+                                        <Label Canvas.Left="501" Canvas.Top="186" Width="91" Height="45" x:Name="label74" FontFamily="Segoe UI" FontSize="10.40" Foreground="Black" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                                            <TextBlock Text="Контур" TextWrapping="Wrap"/>
+                                        </Label>
+                                        <controls:NumericInput Canvas.Left="406" Canvas.Top="246" Width="81" Height="21" x:Name="contourCorrectionBlackOrBrownUpDown" FontFamily="Segoe UI" FontSize="10.40" Text="1.15" Minimum="0.50" Maximum="2" Increment="0.05" IsEnabled="False"/>
+                                        <controls:NumericInput Canvas.Left="307" Canvas.Top="246" Width="81" Height="21" x:Name="cannyUpDown" FontFamily="Segoe UI" FontSize="10.40" Text="10" Minimum="0" Maximum="255" Increment="1" IsEnabled="False"/>
+                                        <controls:NumericInput Canvas.Left="112" Canvas.Top="246" Width="75" Height="21" x:Name="saturationBlackOrBrownUpDown" FontFamily="Segoe UI" FontSize="10.40" Text="128" Minimum="128" Maximum="255" Increment="1" IsEnabled="False"/>
+                                    </Canvas>
+                                </Canvas>
+                            </TabItem>
+                        </TabControl>
+                        <GroupBox Canvas.Left="3" Canvas.Top="721" Width="606" Height="119" x:Name="groupBox11" FontFamily="Segoe UI" FontSize="10.40" FontWeight="Bold" Header="Сохранение рецепта" Foreground="#0455BF">
+                            <Canvas>
+                                <Canvas Canvas.Left="3" Canvas.Top="17" Width="416" Height="99" x:Name="tableLayoutPanel10">
+                                    <Button Canvas.Left="296" Canvas.Top="54" Width="117" Height="40" x:Name="openCurReceptFolderBt" FontFamily="Segoe UI" FontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="📂" IsEnabled="False"/>
+                                    <Label Canvas.Left="3" Canvas.Top="0" Width="120" Height="49" x:Name="label12" FontFamily="Segoe UI" FontSize="10.40" Foreground="Black" HorizontalContentAlignment="Right" VerticalContentAlignment="Center">
+                                        <TextBlock Text="Имя рецепта:" TextWrapping="Wrap"/>
+                                    </Label>
+                                    <Button Canvas.Left="296" Canvas.Top="4" Width="117" Height="40" x:Name="saveReceptBt" FontFamily="Segoe UI" FontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Сохранить" IsEnabled="False"/>
+                                    <TextBox Canvas.Left="133" Canvas.Top="63" Width="152" Height="21" x:Name="currentReceptFolderTb" FontFamily="Segoe UI" FontSize="10.40" Text="" IsReadOnly="True"/>
+                                    <Label Canvas.Left="3" Canvas.Top="49" Width="120" Height="50" x:Name="label8" FontFamily="Segoe UI" FontSize="10.40" Foreground="Black" HorizontalContentAlignment="Right" VerticalContentAlignment="Center">
+                                        <TextBlock Text="Путь:" TextWrapping="Wrap"/>
+                                    </Label>
+                                    <TextBox Canvas.Left="133" Canvas.Top="14" Width="152" Height="21" x:Name="receptNameTb" FontFamily="Segoe UI" FontSize="10.40" Text="" IsReadOnly="True"/>
+                                </Canvas>
+                            </Canvas>
+                        </GroupBox>
+                        <Canvas Canvas.Left="3" Canvas.Top="3" Width="606" Height="398" x:Name="tableLayoutPanel23">
+                            <Border Canvas.Left="306" Canvas.Top="3" Width="297" Height="392" BorderBrush="#A0A0A0" BorderThickness="2">
+                                <Image x:Name="generalReceptParamPb" Source="{Binding RecipePreview}" Stretch="Uniform"/>
+                            </Border>
+                            <Canvas Canvas.Left="3" Canvas.Top="3" Width="297" Height="392" x:Name="tableLayoutPanel24">
+                                <GroupBox Canvas.Left="3" Canvas.Top="156" Width="291" Height="233" x:Name="groupBox12" FontFamily="Segoe UI" FontSize="10.40" FontWeight="Bold" Header="Выбор типа крышки" Foreground="Black">
+                                    <Canvas>
+                                        <Canvas Canvas.Left="3" Canvas.Top="17" Width="285" Height="213" x:Name="tableLayoutPanel12">
+                                            <Border Width="285" Height="213" BorderBrush="#B0B0B0" BorderThickness="1" IsHitTestVisible="False"/>
+                                            <Border Canvas.Left="223" Width="1" Height="213" Background="#D4D4D4" IsHitTestVisible="False"/>
+                                            <Border Canvas.Top="43" Width="285" Height="1" Background="#D4D4D4" IsHitTestVisible="False"/>
+                                            <Border Canvas.Top="85" Width="285" Height="1" Background="#D4D4D4" IsHitTestVisible="False"/>
+                                            <Border Canvas.Top="128" Width="285" Height="1" Background="#D4D4D4" IsHitTestVisible="False"/>
+                                            <Border Canvas.Top="170" Width="285" Height="1" Background="#D4D4D4" IsHitTestVisible="False"/>
+                                            <Label Canvas.Left="6" Canvas.Top="177" Width="180" Height="26" x:Name="label59" FontFamily="Segoe UI" FontSize="10.40" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
+                                                <TextBlock Text="Крышка сильноконтрастная &#xA;(зеленая, синия и т.д)" TextWrapping="Wrap"/>
+                                            </Label>
+                                            <Label Canvas.Left="6" Canvas.Top="135" Width="170" Height="26" x:Name="label51" FontFamily="Segoe UI" FontSize="10.40" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
+                                                <TextBlock Text="Крышка слабоконтрастная&#xA;(желтая, оранжевая и т.д)&#xA;" TextWrapping="Wrap"/>
+                                            </Label>
+                                            <CheckBox Canvas.Left="244" Canvas.Top="183" Width="15" Height="14" x:Name="isGreenCb" FontFamily="Segoe UI" FontSize="10.40" Foreground="Black" IsChecked="False" IsEnabled="False"/>
+                                            <CheckBox Canvas.Left="244" Canvas.Top="141" Width="15" Height="14" x:Name="isYellowCb" FontFamily="Segoe UI" FontSize="10.40" Foreground="Black" IsChecked="False" IsEnabled="False"/>
+                                            <Label Canvas.Left="6" Canvas.Top="100" Width="95" Height="13" x:Name="label50" FontFamily="Segoe UI" FontSize="10.40" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
+                                                <TextBlock Text="Крышка цветная" TextWrapping="Wrap"/>
+                                            </Label>
+                                            <CheckBox Canvas.Left="244" Canvas.Top="99" Width="15" Height="14" x:Name="isColorCb" FontFamily="Segoe UI" FontSize="10.40" Foreground="Black" IsChecked="False" IsEnabled="False"/>
+                                            <Label Canvas.Left="6" Canvas.Top="51" Width="113" Height="26" x:Name="label11" FontFamily="Segoe UI" FontSize="10.40" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
+                                                <TextBlock Text="Крышка бесцветная&#xA;(белая, серая и т.д)&#xA;" TextWrapping="Wrap"/>
+                                            </Label>
+                                            <CheckBox Canvas.Left="244" Canvas.Top="57" Width="15" Height="14" x:Name="isWhiteCb" FontFamily="Segoe UI" FontSize="10.40" Foreground="Black" IsChecked="False" IsEnabled="False"/>
+                                            <Label Canvas.Left="6" Canvas.Top="16" Width="160" Height="13" x:Name="label73" FontFamily="Segoe UI" FontSize="10.40" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
+                                                <TextBlock Text="Крышка черная/коричневая" TextWrapping="Wrap"/>
+                                            </Label>
+                                            <CheckBox Canvas.Left="244" Canvas.Top="15" Width="15" Height="14" x:Name="isBlackOrBrownCb" FontFamily="Segoe UI" FontSize="10.40" Foreground="Black" IsChecked="False" IsEnabled="False"/>
+                                        </Canvas>
+                                    </Canvas>
+                                </GroupBox>
+                                <Canvas Canvas.Left="3" Canvas.Top="3" Width="291" Height="147" x:Name="tableLayoutPanel25">
+                                    <Button Canvas.Left="3" Canvas.Top="90" Width="285" Height="54" x:Name="findContourCreateReceptBt" FontFamily="Segoe UI" FontSize="10.40" FontWeight="Bold" Foreground="White" Background="#0455BF" Content="Найти контур" IsEnabled="False"/>
+                                    <Canvas Canvas.Left="3" Canvas.Top="3" Width="285" Height="81" x:Name="tableLayoutPanel13">
+                                        <Button Canvas.Left="145" Canvas.Top="3" Width="137" Height="75" x:Name="loadImageForCreateReceptFromCameraBt" FontFamily="Segoe UI" FontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Загрузить изображение с камеры" Command="{Binding PreviewForRecipe}"/>
+                                        <Button Canvas.Left="3" Canvas.Top="3" Width="136" Height="75" x:Name="loadImageForReceptParamBt" FontFamily="Segoe UI" FontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Загрузить изображение из папки" Command="{Binding OpenRecipeImage}"/>
+                                    </Canvas>
+                                </Canvas>
+                            </Canvas>
+                        </Canvas>
+                    </Canvas>
+                </Canvas>
+            </GroupBox>
+        </Canvas>
+    </DataTemplate>
+</ResourceDictionary>

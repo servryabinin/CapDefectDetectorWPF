@@ -1,6 +1,6 @@
 using System.Windows.Input;
 
-namespace Inspection.Wpf;
+namespace Inspection.Wpf.ViewModels;
 
 internal sealed class AsyncCommand(Func<Task> execute, Func<bool> enabled) : ICommand
 {

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
+using System.Net;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -8,7 +9,7 @@ using System.Windows.Threading;
 using Inspection.Camera;
 using Microsoft.Win32;
 
-namespace Inspection.Wpf;
+namespace Inspection.Wpf.ViewModels;
 
 internal sealed class MainViewModel : INotifyPropertyChanged
 {
@@ -20,17 +21,20 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     private bool running;
     private bool closing;
     private CameraFrame? displayedFrame;
-    private CameraInfo? selected;
 
     public MainViewModel(CameraSession session)
     {
         this.session = session;
         commands =
         [
-            new(() => RunAsync(DiscoverAsync), () => Idle && !connected),
-            new(() => RunAsync(ConnectAsync), () => Idle && (connected || SelectedCamera != null)),
+            new(() => RunAsync(ConnectAsync), () => Idle),
             new(() => RunAsync(ToggleStreamAsync), () => Idle && connected),
-            new(() => RunAsync(OpenImageAsync), () => Idle && !running)
+            new(() => RunAsync(() => OpenImageAsync(image => Preview = image)), () => Idle && !running),
+            new(() => RunAsync(ApplyCameraSettingsAsync), () => Idle && connected && !running),
+            new(() => RunAsync(() => OpenImageAsync(image => RecipePreview = image)), () => Idle),
+            new(() => RunAsync(() => OpenImageAsync(image => TestPreview = image)), () => Idle),
+            new(() => RunAsync(() => CopyCameraPreviewAsync(image => RecipePreview = image)), () => Idle && displayedFrame != null),
+            new(() => RunAsync(() => CopyCameraPreviewAsync(image => TestPreview = image)), () => Idle && displayedFrame != null)
         ];
         timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         timer.Tick += (_, _) => RenderPreview();
@@ -38,46 +42,32 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
-    public ICommand Discover => commands[0];
-    public ICommand Connect => commands[1];
-    public ICommand ToggleStream => commands[2];
-    public ICommand OpenImage => commands[3];
-    public IReadOnlyList<CameraInfo> Cameras { get; private set; } = [];
-    public CameraInfo? SelectedCamera
-    {
-        get => selected;
-        set
-        {
-            if (selected == value)
-                return;
-            selected = value;
-            Notify();
-        }
-    }
+    public ICommand Connect => commands[0];
+    public ICommand ToggleStream => commands[1];
+    public ICommand OpenImage => commands[2];
+    public ICommand ApplyCameraSettings => commands[3];
+    public ICommand OpenRecipeImage => commands[4];
+    public ICommand OpenTestImage => commands[5];
+    public ICommand PreviewForRecipe => commands[6];
+    public ICommand PreviewForTest => commands[7];
 
     public bool Idle => !closing && operation == null;
     public bool CanEdit => Idle && !running;
-    public bool CanSelectCamera => Idle && !connected;
-    public string ConnectLabel => connected ? "Отключить камеру" : "Подключиться к камере";
-    public string StreamLabel => running ? "Остановить видеопоток" : "Получить изображение";
-    public string CameraStatus => connected ? $"Подключена · {SelectedCamera?.Model}" : "Не подключена";
+    public bool CanEditAddress => Idle && !connected;
+    public string ConnectLabel => connected ? "Отключиться от камеры" : "Подключиться к камере";
+    public string StreamLabel => running ? "Остановить" : "Получить изображение";
+    public string CameraStatus => connected ? "Подключена" : "Не подключена";
     public string StreamStatus => running ? "Запущен" : "Не запущен";
     public string Feedback { get; private set; } = "";
     public string FrameDetails { get; private set; } = "";
     public ImageSource? Preview { get; private set; }
-    public string Width { get; set; } = "";
-    public string Height { get; set; } = "";
-    public string Exposure { get; set; } = "";
-    public string TriggerSource { get; set; } = "";
-    public IReadOnlyDictionary<string, string> TriggerModes { get; } = new Dictionary<string, string>
-    {
-        [""] = "Настройки камеры",
-        ["Off"] = "Непрерывная съёмка",
-        ["Line0"] = "Внешний вход Line0",
-        ["Line1"] = "Внешний вход Line1",
-        ["Line2"] = "Внешний вход Line2",
-        ["Line3"] = "Внешний вход Line3"
-    };
+    public ImageSource? RecipePreview { get; private set; }
+    public ImageSource? TestPreview { get; private set; }
+    public string CameraAddress { get; set; } = "169.254.205.254";
+    public string Width { get; set; } = "496";
+    public string Height { get; set; } = "532";
+    public string Exposure { get; set; } = "450";
+    public string Saturation { get; set; } = "128";
 
     private async Task RunAsync(Func<Task> action)
     {
@@ -89,7 +79,13 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         Feedback = "";
         Notify();
         try { await action(); }
-        catch (Exception ex) { Feedback = ex.Message; }
+        catch (Exception ex)
+        {
+            Feedback = ex.Message;
+            if (!closing)
+                System.Windows.MessageBox.Show(ex.Message, "CapDefect Detector",
+                    System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+        }
         finally
         {
             operation = null;
@@ -98,25 +94,27 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    private async Task DiscoverAsync()
-    {
-        Cameras = await session.DiscoverAsync();
-        SelectedCamera = Cameras.FirstOrDefault();
-        if (Cameras.Count == 0)
-            Feedback = "Камеры GigE не обнаружены.";
-    }
-
     private async Task ConnectAsync()
     {
         if (connected)
         {
             running = false;
             connected = false;
+            displayedFrame = null;
             await session.DisconnectAsync();
             return;
         }
-        await session.ConnectAsync(SelectedCamera!);
+
+        if (!IPAddress.TryParse(CameraAddress.Trim(), out var address)
+            || address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)
+            throw new FormatException("Введите IP-адрес камеры IPv4.");
+
+        var cameras = await session.DiscoverAsync();
+        var camera = cameras.FirstOrDefault(candidate => candidate.Address == address.ToString())
+            ?? throw new InvalidOperationException($"Камера GigE с адресом {address} не найдена.");
+        await session.ConnectAsync(camera);
         connected = true;
+        Feedback = $"{camera.Vendor} {camera.Model} · {camera.SerialNumber}";
     }
 
     private async Task ToggleStreamAsync()
@@ -128,41 +126,50 @@ internal sealed class MainViewModel : INotifyPropertyChanged
             return;
         }
 
-        float? exposure = null;
-        if (!string.IsNullOrWhiteSpace(Exposure))
-        {
-            if (!float.TryParse(Exposure, NumberStyles.Float, CultureInfo.CurrentCulture, out var value)
-                || !float.IsFinite(value) || value <= 0)
-                throw new FormatException("Введите положительную экспозицию в микросекундах.");
-            exposure = value;
-        }
-
-        await session.StartAsync(new CameraOptions(TriggerSource ?? "",
-            ParseDimension(Width, "ширину"), ParseDimension(Height, "высоту"), exposure));
+        await session.StartAsync();
         displayedFrame = null;
         Preview = null;
         FrameDetails = "Ожидание кадра";
         running = true;
     }
 
-    private static int? ParseDimension(string text, string label)
+    private Task ApplyCameraSettingsAsync()
     {
-        if (string.IsNullOrWhiteSpace(text))
-            return null;
-        if (int.TryParse(text, out int value) && value > 0)
-            return value;
-        throw new FormatException($"Введите {label} в пикселях целым положительным числом.");
+        int width = ParseInteger(Width, 32, 500, "Ширина");
+        int height = ParseInteger(Height, 32, 536, "Высота");
+        int exposure = ParseInteger(Exposure, 15, 9999555, "Экспозиция");
+        int saturation = ParseInteger(Saturation, 0, 255, "Сатурация");
+        return session.ConfigureAsync(new CameraOptions("", width, height, exposure, saturation));
     }
 
-    private Task OpenImageAsync()
+    private static int ParseInteger(string text, int min, int max, string label)
+    {
+        if (int.TryParse(text, NumberStyles.Integer, CultureInfo.CurrentCulture, out int value)
+            && value >= min && value <= max)
+            return value;
+        throw new FormatException($"{label}. Введите целое число от {min} до {max}.");
+    }
+
+    private Task OpenImageAsync(Action<ImageSource> display)
     {
         var dialog = new OpenFileDialog { Filter = "Изображения|*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff" };
         if (dialog.ShowDialog() != true)
             return Task.CompletedTask;
         using var stream = File.OpenRead(dialog.FileName);
         var image = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
-        Preview = image;
-        FrameDetails = $"{image.PixelWidth} × {image.PixelHeight} · {Path.GetFileName(dialog.FileName)}";
+        display(image);
+        if (ReferenceEquals(image, Preview))
+        {
+            displayedFrame = null;
+            FrameDetails = $"{image.PixelWidth} × {image.PixelHeight} · {Path.GetFileName(dialog.FileName)}";
+        }
+        return Task.CompletedTask;
+    }
+
+    private Task CopyCameraPreviewAsync(Action<ImageSource> display)
+    {
+        if (displayedFrame is not null && Preview is not null)
+            display(Preview);
         return Task.CompletedTask;
     }
 

@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Windows;
 using Inspection.Camera;
 using Inspection.Camera.Mvs;
+using Inspection.Wpf.ViewModels;
 
 namespace Inspection.Wpf;
 
