@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace Inspection.Wpf.Controls;
 
@@ -20,6 +21,24 @@ public sealed class NumericInput : TextBox
         CommandBindings.Add(new CommandBinding(Decrease, (_, _) => Step(-Increment)));
         InputBindings.Add(new KeyBinding(Increase, Key.Up, ModifierKeys.None));
         InputBindings.Add(new KeyBinding(Decrease, Key.Down, ModifierKeys.None));
+    }
+
+    public static void ValidateVisibleValues(DependencyObject root)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is NumericInput { IsVisible: true, IsEnabled: true } field)
+            {
+                field.GetBindingExpression(TextProperty)?.UpdateSource();
+                if (Validation.GetHasError(field) ||
+                    !decimal.TryParse(field.Text, NumberStyles.Number, CultureInfo.CurrentCulture, out var value) ||
+                    value < field.Minimum || value > field.Maximum)
+                    throw new FormatException($"Введите значение от {field.Minimum} до {field.Maximum}.");
+            }
+            else
+                ValidateVisibleValues(child);
+        }
     }
 
     private void Step(decimal amount)

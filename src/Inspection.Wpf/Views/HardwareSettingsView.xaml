@@ -15,10 +15,10 @@
                                             <Label Canvas.Left="3" Canvas.Top="0" x:Name="label68" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="262,33">
                                                 <TextBlock Text="Тек. настройки:" TextWrapping="Wrap" />
                                             </Label>
-                                            <ComboBox Canvas.Left="271" Canvas.Top="6" x:Name="cameraSettingsCmB" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Background="White" IsEnabled="False" controls:ProportionalPanel.DesignSize="112,20" />
-                                            <TextBox Canvas.Left="271" Canvas.Top="39" x:Name="cameraSettingsNameTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="" IsReadOnly="True" controls:ProportionalPanel.DesignSize="112,21" />
+                                            <ComboBox Canvas.Left="271" Canvas.Top="6" x:Name="cameraSettingsCmB" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Background="White" controls:ProportionalPanel.DesignSize="112,20" ItemsSource="{Binding CameraProfileNames}" SelectedItem="{Binding SelectedCameraProfile}" />
+                                            <TextBox Canvas.Left="271" Canvas.Top="39" x:Name="cameraSettingsNameTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding CameraProfileName, UpdateSourceTrigger=PropertyChanged}" controls:ProportionalPanel.DesignSize="112,21" />
                                         </controls:ProportionalPanel>
-                                        <Button Canvas.Left="415" Canvas.Top="16" x:Name="saveCameraSettingsNew" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Сохранить" IsEnabled="False" controls:ProportionalPanel.DesignSize="150,40" />
+                                        <Button Canvas.Left="415" Canvas.Top="16" x:Name="saveCameraSettingsNew" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Сохранить" controls:ProportionalPanel.DesignSize="150,40" Command="{Binding SaveCameraProfile}" />
                                     </controls:ProportionalPanel>
                                 </controls:ProportionalPanel>
                             </GroupBox>
@@ -80,10 +80,10 @@
                                             <Label Canvas.Left="3" Canvas.Top="0" x:Name="label65" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="262,36">
                                                 <TextBlock Text="Тек. настройки:" TextWrapping="Wrap" />
                                             </Label>
-                                            <ComboBox Canvas.Left="271" Canvas.Top="8" x:Name="prSettingsCmB" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Background="White" IsEnabled="False" controls:ProportionalPanel.DesignSize="112,20" />
-                                            <TextBox Canvas.Left="271" Canvas.Top="43" x:Name="prSettingsNameTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="" IsReadOnly="True" controls:ProportionalPanel.DesignSize="112,21" />
+                                            <ComboBox Canvas.Left="271" Canvas.Top="8" x:Name="prSettingsCmB" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Background="White" controls:ProportionalPanel.DesignSize="112,20" ItemsSource="{Binding ModuleProfileNames}" SelectedItem="{Binding SelectedModuleProfile}" />
+                                            <TextBox Canvas.Left="271" Canvas.Top="43" x:Name="prSettingsNameTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding ModuleProfileName, UpdateSourceTrigger=PropertyChanged}" controls:ProportionalPanel.DesignSize="112,21" />
                                         </controls:ProportionalPanel>
-                                        <Button Canvas.Left="415" Canvas.Top="19" x:Name="savePrSettingsNew" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Сохранить" IsEnabled="False" controls:ProportionalPanel.DesignSize="150,40" />
+                                        <Button Canvas.Left="415" Canvas.Top="19" x:Name="savePrSettingsNew" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Сохранить" controls:ProportionalPanel.DesignSize="150,40" Command="{Binding SaveModuleProfile}" />
                                     </controls:ProportionalPanel>
                                 </controls:ProportionalPanel>
                             </GroupBox>
@@ -92,17 +92,17 @@
                                     <controls:ProportionalPanel Background="White" ClipToBounds="True" controls:ProportionalPanel.DesignSize="586,151">
                                         <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel32" controls:ProportionalPanel.DesignSize="580,145">
                                             <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel5" controls:ProportionalPanel.DesignSize="381,139">
-                                                <CheckBox Canvas.Left="267" Canvas.Top="30" x:Name="soundSignalAllowCb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.00" Foreground="Black" IsChecked="False" IsEnabled="False" HorizontalContentAlignment="Center" controls:ProportionalPanel.DesignSize="111,21" />
+                                                <CheckBox Canvas.Left="267" Canvas.Top="30" x:Name="soundSignalAllowCb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.00" Foreground="Black" IsChecked="{Binding ModuleSoundEnabled}" HorizontalContentAlignment="Center" controls:ProportionalPanel.DesignSize="111,21" />
                                                 <Label Canvas.Left="3" Canvas.Top="27" x:Name="label78" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="258,27">
                                                     <TextBlock Text="Включить звуковой сигнал:" TextWrapping="Wrap" />
                                                 </Label>
-                                                <controls:NumericInput Canvas.Left="267" Canvas.Top="113" x:Name="breakerOffsetUd" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="0" Minimum="0" Maximum="65535" Increment="1" IsEnabled="False" controls:ProportionalPanel.DesignSize="111,21" />
-                                                <CheckBox Canvas.Left="267" Canvas.Top="3" x:Name="breakingAllowCb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.00" Foreground="Black" IsChecked="False" IsEnabled="False" HorizontalContentAlignment="Center" controls:ProportionalPanel.DesignSize="111,21" />
-                                                <controls:NumericInput Canvas.Left="267" Canvas.Top="84" x:Name="cameraOffsetUd" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="0" Minimum="0" Maximum="65535" Increment="1" IsEnabled="False" controls:ProportionalPanel.DesignSize="111,21" />
+                                                <controls:NumericInput Canvas.Left="267" Canvas.Top="113" x:Name="breakerOffsetUd" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding ModuleRejectOffset, ValidatesOnExceptions=True}" Minimum="0" Maximum="65535" Increment="1" controls:ProportionalPanel.DesignSize="111,21" />
+                                                <CheckBox Canvas.Left="267" Canvas.Top="3" x:Name="breakingAllowCb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.00" Foreground="Black" IsChecked="{Binding ModuleRejectEnabled}" HorizontalContentAlignment="Center" controls:ProportionalPanel.DesignSize="111,21" />
+                                                <controls:NumericInput Canvas.Left="267" Canvas.Top="84" x:Name="cameraOffsetUd" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding ModuleCameraOffset, ValidatesOnExceptions=True}" Minimum="0" Maximum="65535" Increment="1" controls:ProportionalPanel.DesignSize="111,21" />
                                                 <Label Canvas.Left="3" Canvas.Top="0" x:Name="label25" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="258,27">
                                                     <TextBlock Text="Включить сдув:" TextWrapping="Wrap" />
                                                 </Label>
-                                                <controls:NumericInput Canvas.Left="267" Canvas.Top="57" x:Name="breakingTimeUd" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="0" Minimum="0" Maximum="65535" Increment="1" IsEnabled="False" controls:ProportionalPanel.DesignSize="111,21" />
+                                                <controls:NumericInput Canvas.Left="267" Canvas.Top="57" x:Name="breakingTimeUd" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding ModulePulse, ValidatesOnExceptions=True}" Minimum="0" Maximum="65535" Increment="1" controls:ProportionalPanel.DesignSize="111,21" />
                                                 <Label Canvas.Left="3" Canvas.Top="54" x:Name="label27" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="258,27">
                                                     <TextBlock Text="Время сдува, мс" TextWrapping="Wrap" />
                                                 </Label>
@@ -115,9 +115,9 @@
                                             </controls:ProportionalPanel>
                                             <controls:ProportionalPanel Canvas.Left="390" Canvas.Top="3" x:Name="tableLayoutPanel55" controls:ProportionalPanel.DesignSize="187,139">
                                                 <Label Canvas.Left="50" Canvas.Top="92" x:Name="moduleSettingsStatusLabel" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="87,13">
-                                                    <TextBlock Text="Не применены" TextWrapping="Wrap" />
+                                                    <TextBlock Text="{Binding ModuleStatus}" TextWrapping="Wrap" />
                                                 </Label>
-                                                <Button Canvas.Left="18" Canvas.Top="33" x:Name="applyPrBreakerParamButton" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#0455BF" Content="Применить настройки" IsEnabled="False" controls:ProportionalPanel.DesignSize="150,56" />
+                                                <Button Canvas.Left="18" Canvas.Top="33" x:Name="applyPrBreakerParamButton" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#0455BF" Content="Сохранить локально" controls:ProportionalPanel.DesignSize="150,56" Command="{Binding RememberModule}" />
                                             </controls:ProportionalPanel>
                                         </controls:ProportionalPanel>
                                     </controls:ProportionalPanel>

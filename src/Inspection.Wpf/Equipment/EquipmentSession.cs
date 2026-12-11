@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
 using Inspection.Camera;
+using Inspection.Wpf.Settings;
 
 namespace Inspection.Wpf.Equipment;
 
@@ -11,7 +12,7 @@ internal sealed class EquipmentSession : IAsyncDisposable
 {
     private static readonly string DefaultSettingsPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "CapDefectDetectorWPF", "equipment.json");
+        "CapDefectDetectorWPF", "local_config.json");
 
     private readonly string settingsPath;
 
@@ -20,11 +21,14 @@ internal sealed class EquipmentSession : IAsyncDisposable
         Camera = camera;
         this.settingsPath = settingsPath ?? DefaultSettingsPath;
         Settings = LoadSettings();
+        if (!File.Exists(this.settingsPath))
+            Save(Settings);
     }
 
+    public string DataFolder => Path.GetDirectoryName(settingsPath)!;
     public CameraSession Camera { get; }
     public Pr205Session Controller { get; } = new();
-    public EquipmentSettings Settings { get; private set; }
+    public LocalConfig Settings { get; private set; }
     public string? SettingsWarning { get; private set; }
 
     public Task OpenSavedCameraAsync() =>
@@ -74,13 +78,15 @@ internal sealed class EquipmentSession : IAsyncDisposable
         throw new FormatException("Введите корректный IP-адрес IPv4.");
     }
 
-    private EquipmentSettings LoadSettings()
+    private LocalConfig LoadSettings()
     {
         try
         {
-            if (File.Exists(settingsPath))
+            string previous = Path.Combine(DataFolder, "equipment.json");
+            string source = File.Exists(settingsPath) ? settingsPath : previous;
+            if (File.Exists(source))
             {
-                var fields = JsonSerializer.Deserialize<EquipmentSettings>(File.ReadAllText(settingsPath));
+                var fields = JsonSettings.Read<LocalConfig>(source);
                 if (fields is { CameraSerial: not null, CameraAddress: not null, ControllerAddress: not null,
                                 ControllerPort: >= 1 and <= 65535 })
                     return fields;
@@ -93,16 +99,13 @@ internal sealed class EquipmentSession : IAsyncDisposable
         return new();
     }
 
-    private void Save(EquipmentSettings settings)
+    public void Save(LocalConfig settings)
     {
         Settings = settings;
         SettingsWarning = null;
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
-            string staging = settingsPath + ".tmp";
-            File.WriteAllText(staging, JsonSerializer.Serialize(settings));
-            File.Move(staging, settingsPath, overwrite: true);
+            JsonSettings.Write(settingsPath, settings);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -118,5 +121,11 @@ internal sealed class EquipmentSession : IAsyncDisposable
     }
 }
 
-internal sealed record EquipmentSettings(string CameraSerial = "", string CameraAddress = "169.254.205.254",
-    string ControllerAddress = "10.10.69.38", int ControllerPort = 502);
+internal sealed record LocalConfig(string CameraSerial = "", string CameraAddress = "169.254.205.254",
+    string ControllerAddress = "10.10.69.38", int ControllerPort = 502,
+    string? Recipe = null, string? Detectors = null, CameraOptions? CameraFrame = null,
+    int CaptureCycleHours = 6, string? CaptureFolder = null, bool SaveGood = false, bool SaveBad = true,
+    string? CameraProfile = null, string? ModuleProfile = null, ModuleOptions? Module = null);
+
+internal sealed record ModuleOptions(bool RejectEnabled = false, bool SoundEnabled = false,
+    int PulseMs = 0, int CameraOffset = 0, int RejectOffset = 0);

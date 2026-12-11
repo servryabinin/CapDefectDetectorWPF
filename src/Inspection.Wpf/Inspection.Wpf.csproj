@@ -3,10 +3,14 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <PlatformTarget>x64</PlatformTarget>
     <MvsDotNetDir Condition="'$(MvsDotNetDir)' == ''">$(MSBuildProgramFiles32)/MVS/Development/DotNet/win64/netstandard2.0</MvsDotNetDir>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="OpenCvSharp4" Version="4.7.0.20230115" />
+    <PackageReference Include="OpenCvSharp4.runtime.win" Version="4.7.0.20230115" />
+    <PackageReference Include="MathNet.Numerics" Version="5.0.0" />
     <Reference Include="MvCameraControl.Net" HintPath="$(MvsDotNetDir)/MvCameraControl.Net.dll" Private="true" />
     <Resource Include="Assets/*.png;Assets/*.ico" />
   </ItemGroup>

@@ -1,0 +1,133 @@
+using System.ComponentModel;
+using System.Windows.Input;
+using System.Windows.Media.Imaging;
+using Inspection.Wpf.Settings;
+using Inspection.Wpf.Vision;
+using Microsoft.Win32;
+using OpenCvSharp;
+
+namespace Inspection.Wpf.ViewModels;
+
+internal sealed class DetectorEditor : INotifyPropertyChanged
+{
+    private readonly CapRecipe recipe;
+    private readonly DefectSettings draft;
+    private BitmapSource? input;
+    private long revision;
+    private bool closed;
+
+    public DetectorEditor(DefectType type, CapRecipe recipe, DefectSettings draft, BitmapSource? input)
+    {
+        Type = type;
+        this.recipe = recipe;
+        this.draft = draft;
+        this.input = input;
+        LoadImage = new AsyncCommand(LoadAsync, () => !closed);
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    public DefectType Type { get; }
+    public string Title => $"Настройка параметров · {DisplayName(Type)}";
+    public string Status { get; private set; } = "Загрузите изображение";
+    public ICommand LoadImage { get; }
+    public StageImages Stages { get; private set; } = new(new());
+    public AdaptiveThresholdTypes[] AdaptiveTypes { get; } = Enum.GetValues<AdaptiveThresholdTypes>();
+    public ThresholdTypes[] ThresholdTypes { get; } = [OpenCvSharp.ThresholdTypes.Binary, OpenCvSharp.ThresholdTypes.BinaryInv];
+    public MorphTypes[] MorphTypes { get; } = Enum.GetValues<MorphTypes>();
+    public MorphShapes[] MorphShapes { get; } = Enum.GetValues<MorphShapes>();
+    public object Parameters => Type switch
+    {
+        DefectType.Ovality => draft.Ovality,
+        DefectType.Inclusion => draft.Inclusion,
+        DefectType.Paint => draft.Paint,
+        DefectType.Obloy => draft.Obloy,
+        DefectType.Underfill => draft.Underfill,
+        _ => throw new ArgumentOutOfRangeException(nameof(Type))
+    };
+
+    public static string DisplayName(DefectType type) => type switch
+    {
+        DefectType.Ovality => "Овальность",
+        DefectType.Inclusion => "Вкрапления",
+        DefectType.Paint => "Непрокрас",
+        DefectType.Obloy => "Облой",
+        DefectType.Underfill => "Недолив",
+        _ => throw new ArgumentOutOfRangeException(nameof(type))
+    };
+
+    private Task LoadAsync()
+    {
+        var dialog = new OpenFileDialog { Filter = "Изображения|*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff" };
+        if (dialog.ShowDialog() != true)
+            return Task.CompletedTask;
+        try
+        {
+            input = VisionImages.Frozen(BitmapFrame.Create(new Uri(dialog.FileName),
+                BitmapCreateOptions.None, BitmapCacheOption.OnLoad));
+            return RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            Report(ex.Message);
+            return Task.CompletedTask;
+        }
+    }
+
+    public void Validate() => InspectionProcessor.Validate(draft, [Type]);
+
+    public void Close()
+    {
+        closed = true;
+        revision++;
+    }
+
+    public void Report(string message)
+    {
+        revision++;
+        Status = message;
+        Notify();
+    }
+
+    public async Task RefreshAsync()
+    {
+        if (closed || input is not { } image)
+            return;
+        long request = ++revision;
+        try
+        {
+            Validate();
+            var snapshot = JsonSettings.Clone(draft);
+            var (views, failed) = await Task.Run(() =>
+            {
+                using var mat = VisionImages.Read(image);
+                var views = new Dictionary<string, BitmapSource>();
+                var result = InspectionProcessor.Inspect(mat, recipe, snapshot, [Type], _ => { },
+                    (name, stage) => views[name] = VisionImages.Write(stage));
+                return (views, result.Count > 0);
+            });
+            if (request != revision || closed)
+                return;
+            Stages = new(views);
+            Status = failed ? "NG" : "OK";
+        }
+        catch (Exception ex)
+        {
+            if (request != revision || closed)
+                return;
+            Stages = new(new() { ["Оригинал"] = image });
+            Status = ex.Message;
+        }
+        Notify();
+    }
+
+    public sealed class StageImages(Dictionary<string, BitmapSource> images)
+    {
+        public BitmapSource? this[string key] => images.GetValueOrDefault(key);
+    }
+
+    private void Notify()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Stages)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Status)));
+    }
+}

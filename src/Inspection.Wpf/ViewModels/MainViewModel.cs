@@ -11,7 +11,7 @@ using Microsoft.Win32;
 
 namespace Inspection.Wpf.ViewModels;
 
-internal sealed class MainViewModel : INotifyPropertyChanged
+internal sealed partial class MainViewModel : INotifyPropertyChanged
 {
     private readonly CameraSession session;
     private readonly DispatcherTimer timer;
@@ -24,9 +24,11 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     private bool closing;
     private CameraFrame? displayedFrame;
 
-    public MainViewModel(EquipmentSession equipment, Action configureCamera, Action configureController)
+    public MainViewModel(EquipmentSession equipment, Action configureCamera, Action configureController, Func<DetectorEditor, bool> showEditor, Action validateInputs)
     {
         this.equipment = equipment;
+        Vision = new VisionWorkspace(equipment, showEditor, validateInputs);
+        InitializeSettings();
         session = equipment.Camera;
         lastControllerStatus = equipment.Controller.IsConnected;
         commands =
@@ -43,16 +45,17 @@ internal sealed class MainViewModel : INotifyPropertyChanged
             new(() => RunAsync(ToggleStreamAsync), () => Idle && Connected),
             new(() => RunAsync(() => OpenImageAsync(image => Preview = image)), () => Idle && !running),
             new(() => RunAsync(ApplyCameraSettingsAsync), () => Idle && Connected && !running),
-            new(() => RunAsync(() => OpenImageAsync(image => RecipePreview = image)), () => Idle),
-            new(() => RunAsync(() => OpenImageAsync(image => TestPreview = image)), () => Idle),
-            new(() => RunAsync(() => CopyCameraPreviewAsync(image => RecipePreview = image)), () => Idle && displayedFrame != null),
-            new(() => RunAsync(() => CopyCameraPreviewAsync(image => TestPreview = image)), () => Idle && displayedFrame != null)
+            new(() => RunAsync(() => OpenImageAsync(image => Vision.SetRecipeImage((BitmapSource)image))), () => Idle),
+            new(() => RunAsync(() => OpenImageAsync(image => Vision.SetTestImage((BitmapSource)image))), () => Idle),
+            new(() => RunAsync(() => CopyCameraPreviewAsync(image => Vision.SetRecipeImage((BitmapSource)image))), () => Idle && displayedFrame != null),
+            new(() => RunAsync(() => CopyCameraPreviewAsync(image => Vision.SetTestImage((BitmapSource)image))), () => Idle && displayedFrame != null)
         ];
         timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         timer.Tick += (_, _) => RenderPreview();
         timer.Start();
     }
 
+    public VisionWorkspace Vision { get; }
     public event PropertyChangedEventHandler? PropertyChanged;
     public ICommand Connect => commands[0];
     public ICommand ConnectController => commands[1];
@@ -72,8 +75,6 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     public string Feedback { get; private set; } = "";
     public string FrameDetails { get; private set; } = "";
     public ImageSource? Preview { get; private set; }
-    public ImageSource? RecipePreview { get; private set; }
-    public ImageSource? TestPreview { get; private set; }
     public string CameraAddress => session.ConnectedCamera?.Address ?? equipment.Settings.CameraAddress;
     public string ControllerAddress => equipment.Settings.ControllerAddress;
     public int ControllerPort => equipment.Settings.ControllerPort;
@@ -118,6 +119,8 @@ internal sealed class MainViewModel : INotifyPropertyChanged
             return;
         }
 
+        if (equipment.Settings.CameraFrame is { } saved)
+            await session.ConfigureAsync(saved);
         await session.StartAsync();
         displayedFrame = null;
         Preview = null;
@@ -125,13 +128,20 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         running = true;
     }
 
-    private Task ApplyCameraSettingsAsync()
+    private CameraOptions ReadCameraFrame()
     {
         int width = ParseInteger(Width, 32, 500, "Ширина");
         int height = ParseInteger(Height, 32, 536, "Высота");
         int exposure = ParseInteger(Exposure, 15, 9999555, "Экспозиция");
         int saturation = ParseInteger(Saturation, 0, 255, "Сатурация");
-        return session.ConfigureAsync(new CameraOptions("", width, height, exposure, saturation));
+        return new CameraOptions("", width, height, exposure, saturation);
+    }
+
+    private async Task ApplyCameraSettingsAsync()
+    {
+        var cameraFrame = ReadCameraFrame();
+        await session.ConfigureAsync(cameraFrame);
+        equipment.Save(equipment.Settings with { CameraFrame = cameraFrame });
     }
 
     private static int ParseInteger(string text, int min, int max, string label)
@@ -216,7 +226,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     private void Notify()
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
-        foreach (var command in commands)
+        foreach (var command in commands.Concat(settingsCommands))
             command.Refresh();
     }
 }

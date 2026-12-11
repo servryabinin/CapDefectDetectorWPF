@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Windows;
+using System.Windows.Markup;
 using Inspection.Camera;
 using Inspection.Camera.Mvs;
 using Inspection.Wpf.Equipment;
@@ -10,6 +12,8 @@ public partial class App : Application
 {
     protected override async void OnStartup(StartupEventArgs e)
     {
+        FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement),
+            new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(CultureInfo.CurrentCulture.IetfLanguageTag)));
         base.OnStartup(e);
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
         var equipment = new EquipmentSession(new CameraSession(new MvsCameraProvider()));

@@ -88,7 +88,7 @@
                             <Label Canvas.Left="69" Canvas.Top="303" x:Name="Недолив" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="96,58">
                                 <TextBlock Text="Недолив" TextWrapping="Wrap" />
                             </Label>
-                            <CheckBox Canvas.Left="25" Canvas.Top="325" x:Name="underFillCb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="16.00" Foreground="White" IsChecked="True" IsEnabled="False" controls:ProportionalPanel.DesignSize="15,14" />
+                            <CheckBox Canvas.Left="25" Canvas.Top="325" x:Name="underFillCb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="16.00" Foreground="White" IsChecked="{Binding Vision.CheckUnderfill}" controls:ProportionalPanel.DesignSize="15,14" />
                             <TextBox Canvas.Left="284" Canvas.Top="204" x:Name="inpaintTime" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Background="White" Text="0" TextAlignment="Center" BorderThickness="0" IsReadOnly="True" controls:ProportionalPanel.DesignSize="67,14" />
                             <TextBox Canvas.Left="284" Canvas.Top="264" x:Name="obloyTime" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Background="White" Text="0" TextAlignment="Center" BorderThickness="0" IsReadOnly="True" controls:ProportionalPanel.DesignSize="67,14" />
                             <TextBox Canvas.Left="284" Canvas.Top="144" x:Name="inclusionTime" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Background="White" Text="0" TextAlignment="Center" BorderThickness="0" IsReadOnly="True" controls:ProportionalPanel.DesignSize="68,14" />
@@ -106,7 +106,7 @@
                             <Label Canvas.Left="174" Canvas.Top="3" x:Name="label52" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="90,57">
                                 <TextBlock Text="Количество" TextWrapping="Wrap" />
                             </Label>
-                            <CheckBox Canvas.Left="25" Canvas.Top="264" x:Name="obloyCB" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="16.00" Foreground="White" IsChecked="True" IsEnabled="False" controls:ProportionalPanel.DesignSize="15,14" />
+                            <CheckBox Canvas.Left="25" Canvas.Top="264" x:Name="obloyCB" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="16.00" Foreground="White" IsChecked="{Binding Vision.CheckObloy}" controls:ProportionalPanel.DesignSize="15,14" />
                             <Label Canvas.Left="273" Canvas.Top="3" x:Name="label53" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="90,57">
                                 <TextBlock Text="Время" TextWrapping="Wrap" />
                             </Label>
@@ -125,9 +125,9 @@
                             <Label Canvas.Left="69" Canvas.Top="243" x:Name="label58" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="96,57">
                                 <TextBlock Text="Облой" TextWrapping="Wrap" />
                             </Label>
-                            <CheckBox Canvas.Left="25" Canvas.Top="84" x:Name="ovalityCB" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="16.00" Foreground="White" IsChecked="True" IsEnabled="False" controls:ProportionalPanel.DesignSize="15,14" />
-                            <CheckBox Canvas.Left="25" Canvas.Top="144" x:Name="inclusionCB" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="16.00" Foreground="White" IsChecked="True" IsEnabled="False" controls:ProportionalPanel.DesignSize="15,14" />
-                            <CheckBox Canvas.Left="25" Canvas.Top="204" x:Name="inpaintCB" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="16.00" Foreground="White" IsChecked="True" IsEnabled="False" controls:ProportionalPanel.DesignSize="15,14" />
+                            <CheckBox Canvas.Left="25" Canvas.Top="84" x:Name="ovalityCB" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="16.00" Foreground="White" IsChecked="{Binding Vision.CheckOvality}" controls:ProportionalPanel.DesignSize="15,14" />
+                            <CheckBox Canvas.Left="25" Canvas.Top="144" x:Name="inclusionCB" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="16.00" Foreground="White" IsChecked="{Binding Vision.CheckInclusion}" controls:ProportionalPanel.DesignSize="15,14" />
+                            <CheckBox Canvas.Left="25" Canvas.Top="204" x:Name="inpaintCB" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="16.00" Foreground="White" IsChecked="{Binding Vision.CheckPaint}" controls:ProportionalPanel.DesignSize="15,14" />
                             <TextBox Canvas.Left="379" Canvas.Top="84" x:Name="percentOvalityCapsTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="0" TextAlignment="Center" BorderThickness="0" IsReadOnly="True" controls:ProportionalPanel.DesignSize="79,14" />
                             <TextBox Canvas.Left="379" Canvas.Top="144" x:Name="percentInclusionCapsTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="0" TextAlignment="Center" BorderThickness="0" IsReadOnly="True" controls:ProportionalPanel.DesignSize="79,14" />
                             <TextBox Canvas.Left="379" Canvas.Top="204" x:Name="percentInpaintCapsTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="0" TextAlignment="Center" BorderThickness="0" IsReadOnly="True" controls:ProportionalPanel.DesignSize="79,14" />
@@ -155,7 +155,7 @@
                             <Label Canvas.Left="186" Canvas.Top="0" x:Name="label35" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="47,42">
                                 <TextBlock Text="Рецепт:" TextWrapping="Wrap" />
                             </Label>
-                            <ComboBox Canvas.Left="239" Canvas.Top="10" x:Name="receptCapsCmB" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Background="White" IsEnabled="False" controls:ProportionalPanel.DesignSize="230,20" />
+                            <ComboBox Canvas.Left="239" Canvas.Top="10" x:Name="receptCapsCmB" IsEnabled="{Binding Vision.CanEdit}" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Background="White" controls:ProportionalPanel.DesignSize="230,20" ItemsSource="{Binding Vision.RecipeNames}" SelectedItem="{Binding Vision.SelectedRecipe}" />
                             <Label Canvas.Left="102" Canvas.Top="42" x:Name="label36" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" HorizontalContentAlignment="Right" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="131,42">
                                 <TextBlock Text="Общее кол-во крышек:" TextWrapping="Wrap" />
                             </Label>

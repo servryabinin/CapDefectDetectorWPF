@@ -1,6 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:controls="clr-namespace:Inspection.Wpf.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <DataTemplate x:Key="DefectSettingsView">
-        <controls:ProportionalPanel Background="White" ClipToBounds="True" controls:ProportionalPanel.DesignSize="618,863">
+        <controls:ProportionalPanel Background="White" ClipToBounds="True" controls:ProportionalPanel.DesignSize="618,863" IsEnabled="{Binding Vision.CanEdit}">
             <controls:ProportionalPanel Canvas.Left="0" Canvas.Top="0" x:Name="tableLayoutPanel22" controls:ProportionalPanel.DesignSize="618,863">
                 <GroupBox Canvas.Left="3" Canvas.Top="3" x:Name="groupBox7" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Header="Параметры" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="303,857">
                     <controls:ProportionalPanel controls:ProportionalPanel.DesignSize="303,857">
@@ -9,8 +9,8 @@
                                 <controls:ProportionalPanel controls:ProportionalPanel.DesignSize="291,108">
                                     <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="14" x:Name="tableLayoutPanel47" controls:ProportionalPanel.DesignSize="285,94">
                                         <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel46" controls:ProportionalPanel.DesignSize="191,88">
-                                            <ComboBox Canvas.Left="85" Canvas.Top="12" x:Name="paramDefCmB" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Background="White" IsEnabled="False" controls:ProportionalPanel.DesignSize="103,20" />
-                                            <TextBox Canvas.Left="85" Canvas.Top="55" x:Name="defectSettingsNameTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="" IsReadOnly="True" controls:ProportionalPanel.DesignSize="103,21" />
+                                            <ComboBox Canvas.Left="85" Canvas.Top="12" x:Name="paramDefCmB" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Background="White" controls:ProportionalPanel.DesignSize="103,20" ItemsSource="{Binding Vision.DetectorNames}" SelectedItem="{Binding Vision.SelectedDetectors}" />
+                                            <TextBox Canvas.Left="85" Canvas.Top="55" x:Name="defectSettingsNameTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.DetectorName, UpdateSourceTrigger=PropertyChanged}" controls:ProportionalPanel.DesignSize="103,21" />
                                             <Label Canvas.Left="3" Canvas.Top="59" x:Name="label64" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Right" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="76,13">
                                                 <TextBlock Text="Название:" TextWrapping="Wrap" />
                                             </Label>
@@ -18,7 +18,7 @@
                                                 <TextBlock Text="Тек. настройки:" TextWrapping="Wrap" />
                                             </Label>
                                         </controls:ProportionalPanel>
-                                        <Button Canvas.Left="200" Canvas.Top="18" x:Name="saveDefectSettingsNew" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Сохранить" IsEnabled="False" controls:ProportionalPanel.DesignSize="82,58" />
+                                        <Button Canvas.Left="200" Canvas.Top="18" x:Name="saveDefectSettingsNew" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Сохранить" controls:ProportionalPanel.DesignSize="82,58" Command="{Binding Vision.SaveDetectors}" />
                                     </controls:ProportionalPanel>
                                 </controls:ProportionalPanel>
                             </GroupBox>
@@ -31,83 +31,78 @@
                                             <Label Canvas.Left="3" Canvas.Top="5" x:Name="label62" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="203,13">
                                                 <TextBlock Text="Часть радиуса для обрезки коронки:" TextWrapping="Wrap" />
                                             </Label>
-                                            <controls:NumericInput Canvas.Left="3" Canvas.Top="75" x:Name="countCorrugationsNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="15" Minimum="1" Maximum="15" Increment="1" IsEnabled="False" controls:ProportionalPanel.DesignSize="100,21" />
+                                            <controls:NumericInput Canvas.Left="3" Canvas.Top="75" x:Name="countCorrugationsNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Settings.Underfill.CorrugationsCountForUnderFill, ValidatesOnExceptions=True}" Minimum="1" Maximum="15" Increment="1" controls:ProportionalPanel.DesignSize="100,21" />
                                             <Label Canvas.Left="3" Canvas.Top="53" x:Name="label61" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="177,13">
                                                 <TextBlock Text="Количество зубцов на коронке:" TextWrapping="Wrap" />
                                             </Label>
-                                            <controls:NumericInput Canvas.Left="3" Canvas.Top="27" x:Name="coefCapRadiusMaskUnderFillNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="0.8" Minimum="0.01" Maximum="1" Increment="0.01" IsEnabled="False" controls:ProportionalPanel.DesignSize="100,21" />
+                                            <controls:NumericInput Canvas.Left="3" Canvas.Top="27" x:Name="coefCapRadiusMaskUnderFillNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Settings.Underfill.CoefCapRadiusUnderFill, ValidatesOnExceptions=True}" Minimum="0.01" Maximum="1" Increment="0.01" controls:ProportionalPanel.DesignSize="100,21" />
                                         </controls:ProportionalPanel>
-                                        <Label Canvas.Left="115" Canvas.Top="6" x:Name="underfillParamLb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" FontWeight="Bold" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="55,13">
-                                            <TextBlock Text="Недолив" TextWrapping="Wrap" />
-                                        </Label>
+                                        <Button Canvas.Left="95" Canvas.Top="6" x:Name="underfillParamLb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" FontWeight="Bold" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="94,15" Content="Недолив" Command="{Binding Vision.EditUnderfill}" Background="Transparent" Cursor="Hand">
+                                            </Button>
                                     </controls:ProportionalPanel>
                                     <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="441" x:Name="tableLayoutPanel53" controls:ProportionalPanel.DesignSize="285,133">
                                         <Border BorderBrush="#B0B0B0" BorderThickness="1" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="285,133" />
                                         <Border Canvas.Top="21" Background="#D4D4D4" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="285,1" />
                                         <controls:ProportionalPanel Canvas.Left="2" Canvas.Top="24" x:Name="tableLayoutPanel44" controls:ProportionalPanel.DesignSize="281,107">
-                                            <controls:NumericInput Canvas.Left="3" Canvas.Top="29" x:Name="capFlashOffsetNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" Text="1" Minimum="1" Maximum="100" Increment="1" IsEnabled="False" controls:ProportionalPanel.DesignSize="68,22" />
+                                            <controls:NumericInput Canvas.Left="3" Canvas.Top="29" x:Name="capFlashOffsetNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" Text="{Binding Vision.Settings.Obloy.CapFlashOffset, ValidatesOnExceptions=True}" Minimum="1" Maximum="100" Increment="1" controls:ProportionalPanel.DesignSize="68,22" />
                                             <Label Canvas.Left="3" Canvas.Top="6" x:Name="label21" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="173,13">
                                                 <TextBlock Text="Смещение от контура крышки:" TextWrapping="Wrap" />
                                             </Label>
-                                            <controls:NumericInput Canvas.Left="3" Canvas.Top="81" x:Name="obloyPixCountNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="1000" Minimum="10" Maximum="10000" Increment="1" IsEnabled="False" controls:ProportionalPanel.DesignSize="100,21" />
+                                            <controls:NumericInput Canvas.Left="3" Canvas.Top="81" x:Name="obloyPixCountNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Settings.Obloy.MinAreaObloy, ValidatesOnExceptions=True}" Minimum="10" Maximum="10000" Increment="1" controls:ProportionalPanel.DesignSize="100,21" />
                                             <Label Canvas.Left="3" Canvas.Top="58" x:Name="label47" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="172,13">
                                                 <TextBlock Text="Минимальная площадь облоя:" TextWrapping="Wrap" />
                                             </Label>
                                         </controls:ProportionalPanel>
-                                        <Label Canvas.Left="121" Canvas.Top="5" x:Name="obloyParamLb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" FontWeight="Bold" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="43,13">
-                                            <TextBlock Text="Облой" TextWrapping="Wrap" />
-                                        </Label>
+                                        <Button Canvas.Left="95" Canvas.Top="5" x:Name="obloyParamLb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" FontWeight="Bold" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="94,15" Content="Облой" Command="{Binding Vision.EditObloy}" Background="Transparent" Cursor="Hand">
+                                            </Button>
                                     </controls:ProportionalPanel>
                                     <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="308" x:Name="tableLayoutPanel52" controls:ProportionalPanel.DesignSize="285,127">
                                         <Border BorderBrush="#B0B0B0" BorderThickness="1" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="285,127" />
                                         <Border Canvas.Top="19" Background="#D4D4D4" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="285,1" />
-                                        <Label Canvas.Left="109" Canvas.Top="4" x:Name="inpaintParamLb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" FontWeight="Bold" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="66,13">
-                                            <TextBlock Text="Непрокрас" TextWrapping="Wrap" />
-                                        </Label>
+                                        <Button Canvas.Left="95" Canvas.Top="4" x:Name="inpaintParamLb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" FontWeight="Bold" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="94,15" Content="Непрокрас" Command="{Binding Vision.EditPaint}" Background="Transparent" Cursor="Hand">
+                                            </Button>
                                         <controls:ProportionalPanel Canvas.Left="2" Canvas.Top="22" x:Name="tableLayoutPanel43" controls:ProportionalPanel.DesignSize="279,103">
-                                            <controls:NumericInput Canvas.Left="3" Canvas.Top="78" x:Name="whiteThresoldNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="10" Minimum="1" Maximum="255" Increment="1" IsEnabled="False" controls:ProportionalPanel.DesignSize="100,21" />
+                                            <controls:NumericInput Canvas.Left="3" Canvas.Top="78" x:Name="whiteThresoldNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Settings.Paint.MinInpaintWhiteThreshold, ValidatesOnExceptions=True}" Minimum="1" Maximum="255" Increment="1" controls:ProportionalPanel.DesignSize="100,21" />
                                             <Label Canvas.Left="3" Canvas.Top="6" x:Name="label29" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="203,13">
                                                 <TextBlock Text="Минимальная площадь непрокраса:" TextWrapping="Wrap" />
                                             </Label>
                                             <Label Canvas.Left="3" Canvas.Top="56" x:Name="label28" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="172,13">
                                                 <TextBlock Text="Близость к белому (от 1 до 255)" TextWrapping="Wrap" />
                                             </Label>
-                                            <controls:NumericInput Canvas.Left="3" Canvas.Top="28" x:Name="minSquareInpaintNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="500" Minimum="10" Maximum="10000" Increment="1" IsEnabled="False" controls:ProportionalPanel.DesignSize="100,21" />
+                                            <controls:NumericInput Canvas.Left="3" Canvas.Top="28" x:Name="minSquareInpaintNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Settings.Paint.MinAreaInpaintDefect, ValidatesOnExceptions=True}" Minimum="10" Maximum="10000" Increment="1" controls:ProportionalPanel.DesignSize="100,21" />
                                         </controls:ProportionalPanel>
                                     </controls:ProportionalPanel>
                                     <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="80" x:Name="tableLayoutPanel41" controls:ProportionalPanel.DesignSize="285,222">
                                         <Border BorderBrush="#B0B0B0" BorderThickness="1" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="285,222" />
                                         <Border Canvas.Top="18" Background="#D4D4D4" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="285,1" />
                                         <controls:ProportionalPanel Canvas.Left="2" Canvas.Top="21" x:Name="tableLayoutPanel42" controls:ProportionalPanel.DesignSize="279,199">
-                                            <controls:NumericInput Canvas.Left="3" Canvas.Top="27" x:Name="coefCapRadiusInclusionUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="0.70" Minimum="0.10" Maximum="0.99" Increment="0.01" IsEnabled="False" controls:ProportionalPanel.DesignSize="100,21" />
+                                            <controls:NumericInput Canvas.Left="3" Canvas.Top="27" x:Name="coefCapRadiusInclusionUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Settings.Inclusion.CoefCapRadiusInclusion, ValidatesOnExceptions=True}" Minimum="0.10" Maximum="0.99" Increment="0.01" controls:ProportionalPanel.DesignSize="100,21" />
                                             <Label Canvas.Left="3" Canvas.Top="5" x:Name="label60" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="191,13">
                                                 <TextBlock Text="Коэффициент от радиуса крышки:" TextWrapping="Wrap" />
                                             </Label>
                                             <Label Canvas.Left="3" Canvas.Top="53" x:Name="label23" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="203,13">
                                                 <TextBlock Text="Минимальная площадь вкрапления:" TextWrapping="Wrap" />
                                             </Label>
-                                            <controls:NumericInput Canvas.Left="3" Canvas.Top="75" x:Name="minSquareInclusionNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="200" Minimum="1" Maximum="10000" Increment="1" IsEnabled="False" controls:ProportionalPanel.DesignSize="100,21" />
-                                            <controls:NumericInput Canvas.Left="3" Canvas.Top="173" x:Name="circleCoefNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="0.8" Minimum="0.10" Maximum="1" Increment="0.01" IsEnabled="False" controls:ProportionalPanel.DesignSize="100,21" />
+                                            <controls:NumericInput Canvas.Left="3" Canvas.Top="75" x:Name="minSquareInclusionNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Settings.Inclusion.MinAreaInclusion, ValidatesOnExceptions=True}" Minimum="1" Maximum="10000" Increment="1" controls:ProportionalPanel.DesignSize="100,21" />
+                                            <controls:NumericInput Canvas.Left="3" Canvas.Top="173" x:Name="circleCoefNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Settings.Inclusion.InclusionThreshold, ValidatesOnExceptions=True}" Minimum="0.10" Maximum="1" Increment="0.01" controls:ProportionalPanel.DesignSize="100,21" />
                                             <Label Canvas.Left="3" Canvas.Top="101" x:Name="label22" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="206,13">
                                                 <TextBlock Text="Максимальная площадь вкрапления:" TextWrapping="Wrap" />
                                             </Label>
                                             <Label Canvas.Left="3" Canvas.Top="149" x:Name="label24" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="216,13">
                                                 <TextBlock Text="Коэффициент округлости вкраплений:" TextWrapping="Wrap" />
                                             </Label>
-                                            <controls:NumericInput Canvas.Left="3" Canvas.Top="123" x:Name="maxSquareInclusionNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="500" Minimum="1" Maximum="10000" Increment="1" IsEnabled="False" controls:ProportionalPanel.DesignSize="100,21" />
+                                            <controls:NumericInput Canvas.Left="3" Canvas.Top="123" x:Name="maxSquareInclusionNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Settings.Inclusion.MaxAreaInclusion, ValidatesOnExceptions=True}" Minimum="1" Maximum="10000" Increment="1" controls:ProportionalPanel.DesignSize="100,21" />
                                         </controls:ProportionalPanel>
-                                        <Label Canvas.Left="106" Canvas.Top="4" x:Name="inclusionParamLb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" FontWeight="Bold" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="73,13">
-                                            <TextBlock Text="Вкрапления" TextWrapping="Wrap" />
-                                        </Label>
+                                        <Button Canvas.Left="95" Canvas.Top="4" x:Name="inclusionParamLb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" FontWeight="Bold" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="94,15" Content="Вкрапления" Command="{Binding Vision.EditInclusion}" Background="Transparent" Cursor="Hand">
+                                            </Button>
                                     </controls:ProportionalPanel>
                                     <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel50" controls:ProportionalPanel.DesignSize="285,71">
                                         <Border BorderBrush="#B0B0B0" BorderThickness="1" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="285,71" />
                                         <Border Canvas.Top="18" Background="#D4D4D4" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="285,1" />
-                                        <Label Canvas.Left="107" Canvas.Top="3" x:Name="ovalityParamLb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" FontWeight="Bold" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="70,13">
-                                            <TextBlock Text="Овальность" TextWrapping="Wrap" />
-                                        </Label>
+                                        <Button Canvas.Left="95" Canvas.Top="3" x:Name="ovalityParamLb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" FontWeight="Bold" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="94,15" Content="Овальность" Command="{Binding Vision.EditOvality}" Background="Transparent" Cursor="Hand">
+                                            </Button>
                                         <controls:ProportionalPanel Canvas.Left="2" Canvas.Top="20" x:Name="tableLayoutPanel51" controls:ProportionalPanel.DesignSize="281,49">
-                                            <controls:NumericInput Canvas.Left="3" Canvas.Top="22" x:Name="ovalityCoefNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="0.96" Minimum="0.10" Maximum="1" Increment="0.001" IsEnabled="False" controls:ProportionalPanel.DesignSize="100,21" />
+                                            <controls:NumericInput Canvas.Left="3" Canvas.Top="22" x:Name="ovalityCoefNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Settings.Ovality.OvalityThreshold, ValidatesOnExceptions=True}" Minimum="0.10" Maximum="1" Increment="0.001" controls:ProportionalPanel.DesignSize="100,21" />
                                             <Label Canvas.Left="3" Canvas.Top="2" x:Name="label77" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="150,13">
                                                 <TextBlock Text="Коэффициент овальности:" TextWrapping="Wrap" />
                                             </Label>
@@ -121,8 +116,8 @@
                 <GroupBox Canvas.Left="312" Canvas.Top="3" x:Name="groupBox8" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Header="Тестирование" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="303,857">
                     <controls:ProportionalPanel controls:ProportionalPanel.DesignSize="303,857">
                         <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="17" x:Name="tableLayoutPanel27" controls:ProportionalPanel.DesignSize="297,837">
-                            <Button Canvas.Left="3" Canvas.Top="754" x:Name="testDefectParamBt" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#0455BF" Content="Протестировать" IsEnabled="False" controls:ProportionalPanel.DesignSize="291,80" />
-                            <Image Canvas.Left="3" Canvas.Top="362" x:Name="testingResultPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="291,303" />
+                            <Button Canvas.Left="3" Canvas.Top="754" x:Name="testDefectParamBt" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#0455BF" Content="Протестировать" controls:ProportionalPanel.DesignSize="291,80" Command="{Binding Vision.Test}" />
+                            <Image Canvas.Left="3" Canvas.Top="362" x:Name="testingResultPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="291,303" Source="{Binding Vision.TestOutput}" ToolTip="{Binding Vision.TestStatus}" />
                             <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="671" x:Name="tableLayoutPanel8" controls:ProportionalPanel.DesignSize="291,77">
                                 <Button Canvas.Left="148" Canvas.Top="3" x:Name="loadImageForTestDefectFromCameraBt" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Загрузить изображение с камеры" Command="{Binding PreviewForTest}" controls:ProportionalPanel.DesignSize="140,71" />
                                 <Button Canvas.Left="3" Canvas.Top="3" x:Name="loadImageTestBt" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Загрузить изображение с папки" Command="{Binding OpenTestImage}" controls:ProportionalPanel.DesignSize="139,71" />
@@ -130,9 +125,9 @@
                             <Label Canvas.Left="3" Canvas.Top="0" x:Name="label14" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="291,25">
                                 <TextBlock Text="Исходное изображение:" TextWrapping="Wrap" />
                             </Label>
-                            <Image Canvas.Left="3" Canvas.Top="28" x:Name="testingPb" Source="{Binding TestPreview}" Stretch="Uniform" controls:ProportionalPanel.DesignSize="291,303" />
+                            <Image Canvas.Left="3" Canvas.Top="28" x:Name="testingPb" Source="{Binding Vision.TestInput}" Stretch="Uniform" controls:ProportionalPanel.DesignSize="291,303" />
                             <Label Canvas.Left="3" Canvas.Top="334" x:Name="label17" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="291,25">
-                                <TextBlock Text="Результат тестирования:" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Vision.TestStatus, StringFormat=Результат тестирования: {0}}" TextWrapping="Wrap" />
                             </Label>
                         </controls:ProportionalPanel>
                     </controls:ProportionalPanel>

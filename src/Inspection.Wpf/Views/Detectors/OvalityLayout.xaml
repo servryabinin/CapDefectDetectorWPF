@@ -1,0 +1,46 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="clr-namespace:Inspection.Wpf.Controls">
+    <DataTemplate x:Key="OvalityLayout">
+        <controls:ProportionalPanel controls:ProportionalPanel.DesignSize="880,525" Background="White">
+            <controls:ProportionalPanel Canvas.Left="0" Canvas.Top="0" x:Name="tableLayoutPanel1" controls:ProportionalPanel.DesignSize="880,525" Background="White">
+                <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel2" controls:ProportionalPanel.DesignSize="874,519">
+                    <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="469" x:Name="tableLayoutPanel7" controls:ProportionalPanel.DesignSize="868,47">
+                        <Button Canvas.Left="3" Canvas.Top="3" x:Name="ovalitySettings_loadImageForOvalitySettingsBt" controls:ProportionalPanel.DesignSize="263,41" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Загрузить изображение с папки" Command="{Binding LoadImage}" />
+                        <Button Canvas.Left="580" Canvas.Top="3" x:Name="ovalitySettings_okBt" controls:ProportionalPanel.DesignSize="139,41" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="OK" Tag="Accept" IsDefault="True" />
+                        <Button Canvas.Left="725" Canvas.Top="3" x:Name="ovalitySettings_cancelBt" controls:ProportionalPanel.DesignSize="140,41" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Отмена" IsCancel="True" />
+                    </controls:ProportionalPanel>
+                    <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="54" x:Name="tableLayoutPanel4" controls:ProportionalPanel.DesignSize="868,409">
+                        <Border BorderBrush="#B0B0B0" BorderThickness="1" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="868,409"/>
+                        <Image Canvas.Left="582" Canvas.Top="6" x:Name="ovalitySettings_ovalityResultPb" controls:ProportionalPanel.DesignSize="280,311" Source="{Binding Stages[Итог]}" Stretch="Uniform" />
+                        <Image Canvas.Left="294" Canvas.Top="6" x:Name="ovalitySettings_ovalityCoefPb" controls:ProportionalPanel.DesignSize="279,311" Source="{Binding Stages[Коэффициент овальности]}" Stretch="Uniform" />
+                        <Image Canvas.Left="6" Canvas.Top="6" x:Name="ovalitySettings_ovalityOriginPb" controls:ProportionalPanel.DesignSize="279,311" Source="{Binding Stages[Оригинал]}" Stretch="Uniform" />
+                        <Label Canvas.Left="114" Canvas.Top="335" x:Name="label1" controls:ProportionalPanel.DesignSize="62,15" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
+                            <TextBlock Text="Оригинал" TextWrapping="Wrap" />
+                        </Label>
+                        <Label Canvas.Left="376" Canvas.Top="335" x:Name="label3" controls:ProportionalPanel.DesignSize="115,15" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
+                            <TextBlock Text="Оценка овальности" TextWrapping="Wrap" />
+                        </Label>
+                        <Label Canvas.Left="705" Canvas.Top="335" x:Name="label4" controls:ProportionalPanel.DesignSize="33,15" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
+                            <TextBlock Text="Итог" TextWrapping="Wrap" />
+                        </Label>
+                        <controls:ProportionalPanel Canvas.Left="294" Canvas.Top="368" x:Name="tableLayoutPanel3" controls:ProportionalPanel.DesignSize="279,35">
+                            <controls:NumericInput Canvas.Left="188" Canvas.Top="6" x:Name="ovalitySettings_ovalityCoefNumUd" controls:ProportionalPanel.DesignSize="83,23" Text="{Binding Parameters.OvalityThreshold, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0.1" Maximum="1" Increment="0.001" />
+                            <Label Canvas.Left="3" Canvas.Top="11" x:Name="label21" controls:ProportionalPanel.DesignSize="150,13" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
+                                <TextBlock Text="Коэффициент овальности:" TextWrapping="Wrap" />
+                            </Label>
+                        </controls:ProportionalPanel>
+                        <controls:ProportionalPanel Canvas.Left="582" Canvas.Top="368" x:Name="tableLayoutPanel5" controls:ProportionalPanel.DesignSize="280,35">
+                            <Label Canvas.Left="103" Canvas.Top="2" x:Name="ovalitySettings_resultLabel" controls:ProportionalPanel.DesignSize="74,30" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="21.00" FontWeight="Bold" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" ToolTip="{Binding Status}">
+                                <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
+                            </Label>
+                        </controls:ProportionalPanel>
+                    </controls:ProportionalPanel>
+                    <Label Canvas.Left="0" Canvas.Top="0" x:Name="label2" controls:ProportionalPanel.DesignSize="874,51" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="16.00" FontWeight="Bold" Foreground="White" Background="#0455BF" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                        <TextBlock Text="Настройка параметров Овальности" TextWrapping="Wrap" />
+                    </Label>
+                </controls:ProportionalPanel>
+            </controls:ProportionalPanel>
+        </controls:ProportionalPanel>
+    </DataTemplate>
+</ResourceDictionary>
