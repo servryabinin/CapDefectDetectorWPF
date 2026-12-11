@@ -25,11 +25,11 @@
                         <ColumnDefinition/>
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-                    <Button x:Name="CameraSettings" Content="..." Background="White" Foreground="Black" Width="66"
+                    <Button x:Name="CameraSettings" Content="..." Background="White" Foreground="Black" BorderBrush="#7A7A7A" BorderThickness="1" Width="66"
                             HorizontalAlignment="Right" FontWeight="Bold" ToolTip="Настройка подключения к камере" Click="OpenCameraSettings"/>
                     <TextBlock x:Name="CameraStatus" Text="Подключение камеры..." Grid.Column="1" Margin="8,0,0,0"
                                VerticalAlignment="Center" TextWrapping="Wrap"/>
-                    <Button x:Name="ControllerSettings" Grid.Row="1" Content="..." Background="White" Foreground="Black" Width="66"
+                    <Button x:Name="ControllerSettings" Grid.Row="1" Content="..." Background="White" Foreground="Black" BorderBrush="#7A7A7A" BorderThickness="1" Width="66"
                             HorizontalAlignment="Right" FontWeight="Bold" ToolTip="Настройка подключения к ПР205" Click="OpenControllerSettings"/>
                     <TextBlock x:Name="ControllerStatus" Text="Подключение ПР205..." Grid.Row="1" Grid.Column="1" Margin="8,0,0,0"
                                VerticalAlignment="Center" TextWrapping="Wrap"/>
@@ -38,7 +38,7 @@
             <UniformGrid x:Name="Actions" Grid.Row="2" Columns="3">
                 <Button Content="✖" Background="#E57373" FontSize="26" FontWeight="Bold" Margin="3"
                         ToolTip="Выход" AutomationProperties.Name="Выход" Click="Exit"/>
-                <Button Content="↺" Background="White" Foreground="Black" FontSize="26" FontWeight="Bold" Margin="3"
+                <Button Content="↺" Background="White" Foreground="Black" BorderBrush="#7A7A7A" BorderThickness="1" FontSize="26" FontWeight="Bold" Margin="3"
                         ToolTip="Повторить подключение" AutomationProperties.Name="Повторить подключение" Click="Retry"/>
                 <Button Content="➔" Background="#0078D7" FontSize="26" FontWeight="Bold" Margin="3"
                         ToolTip="Продолжить" AutomationProperties.Name="Продолжить" Click="Continue"/>

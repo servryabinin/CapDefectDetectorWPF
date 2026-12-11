@@ -87,9 +87,9 @@
                 <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition Width="*"/><ColumnDefinition Width="120"/></Grid.ColumnDefinitions>
                 <TextBlock Text="Последние настройки:" VerticalAlignment="Center"/>
                 <ComboBox Grid.Column="1" ItemsSource="{Binding CameraProfileNames}" SelectedItem="{Binding SelectedCameraProfile}" Height="28" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <TextBlock Grid.Row="1" Text="Имя файла:" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="1" Text="Имя файла для сохранения:" VerticalAlignment="Center"/>
                 <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding CameraProfileName, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,8,2" Height="28" VerticalContentAlignment="Center"/>
-                <Button Grid.Row="1" Grid.Column="2" Content="Сохранить профиль" Command="{Binding SaveCameraProfile}" Height="28"/>
+                <Button Grid.Row="1" Grid.Column="2" Content="Сохранить" Command="{Binding SaveCameraProfile}" Height="28"/>
             </Grid>
         </GroupBox>
     </Grid>
