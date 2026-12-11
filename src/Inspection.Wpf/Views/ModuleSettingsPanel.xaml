@@ -8,7 +8,7 @@
         Background="White" FontFamily="Segoe UI" FontSize="12">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="16">
-            <GroupBox Header="Подключение ПР205" FontWeight="Bold" Padding="18">
+            <GroupBox Header="Подключение модуля" FontWeight="Bold" Padding="18">
                 <Grid Margin="12,20,12,10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="165"/>
@@ -26,10 +26,9 @@
                     <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ControllerAddress}" VerticalAlignment="Center"/>
                     <TextBlock Grid.Row="2" Text="Порт:" VerticalAlignment="Center"/>
                     <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding ControllerPort}" VerticalAlignment="Center"/>
-                    <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="Проверять соединение" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                        <CheckBox IsChecked="{Binding MonitorModule, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center"/>
-                    </StackPanel>
+                    <CheckBox Grid.Row="3" Grid.ColumnSpan="2" Content="Проверять соединение"
+                              IsChecked="{Binding MonitorModule, UpdateSourceTrigger=PropertyChanged}"
+                              VerticalAlignment="Center" Margin="0,6,0,6"/>
                 </Grid>
             </GroupBox>
 
