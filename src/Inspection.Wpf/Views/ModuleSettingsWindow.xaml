@@ -7,15 +7,22 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="16">
             <GroupBox Header="Подключение ПР205" FontWeight="Bold" Padding="12">
-                <Grid>
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="105"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions><RowDefinition Height="28"/><RowDefinition Height="28"/><RowDefinition Height="28"/></Grid.RowDefinitions>
-                    <TextBlock Text="Состояние:" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="1" Text="{Binding ControllerStatus}" VerticalAlignment="Center" FontWeight="SemiBold"/>
-                    <TextBlock Grid.Row="1" Text="IP-адрес:" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ControllerAddress}" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Row="2" Text="Порт:" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding ControllerPort}" VerticalAlignment="Center"/>
+                <Grid Height="150">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="105"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="50"/>
+                        <RowDefinition Height="50"/>
+                        <RowDefinition/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="Состояние:" VerticalAlignment="Top" Height="16" Margin="0,24,0,0"/>
+                    <TextBlock Grid.Column="1" Text="{Binding ControllerStatus}" VerticalAlignment="Center" FontWeight="SemiBold" Height="16"/>
+                    <TextBlock Grid.Row="1" Text="IP-адрес:" VerticalAlignment="Center" Height="16"/>
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ControllerAddress}" VerticalAlignment="Top" Height="16" Margin="0,6,0,0"/>
+                    <TextBlock Grid.Row="2" Text="Порт:" VerticalAlignment="Center" Height="16"/>
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ControllerPort}" VerticalAlignment="Top" Height="16" Margin="0,24,0,0"/>
                 </Grid>
             </GroupBox>
 
@@ -39,8 +46,14 @@
                                     </Grid>
                                 </Grid>
                                 <DataTemplate.Triggers>
-                                    <DataTrigger Binding="{Binding IsSignal}" Value="True"><Setter TargetName="Signal" Property="Visibility" Value="Visible"/><Setter TargetName="Number" Property="Visibility" Value="Collapsed"/></DataTrigger>
-                                    <DataTrigger Binding="{Binding IsBoolean}" Value="True"><Setter TargetName="Flag" Property="Visibility" Value="Visible"/><Setter TargetName="Number" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding IsSignal}" Value="True">
+                                        <Setter TargetName="Signal" Property="Visibility" Value="Visible"/>
+                                        <Setter TargetName="Number" Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsBoolean}" Value="True">
+                                        <Setter TargetName="Flag" Property="Visibility" Value="Visible"/>
+                                        <Setter TargetName="Number" Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
                                 </DataTemplate.Triggers>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
@@ -56,22 +69,34 @@
             </DataGrid>
 
             <Grid Margin="0,12,0,0">
-                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
                 <Button Content="Расчёт расстояний…" Command="{Binding CalibrateEncoder}" Height="40" Margin="0,0,6,0"/>
                 <Button Grid.Column="1" Content="Применить" Command="{Binding RememberModule}" Height="40" Margin="6,0,0,0"/>
             </Grid>
 
             <GroupBox Header="Сохранение настроек модуля" FontWeight="Bold" Padding="12" Margin="0,12,0,0" MinHeight="112">
                 <Grid>
-                    <Grid.RowDefinitions><RowDefinition Height="34"/><RowDefinition Height="34"/></Grid.RowDefinitions>
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                    <TextBlock Text="Последние настройки:" VerticalAlignment="Center"/>
-                    <ComboBox Grid.Column="1" ItemsSource="{Binding ModuleProfileNames}" SelectedItem="{Binding SelectedModuleProfile}"/>
-                    <TextBlock Grid.Row="1" Text="Имя файла для сохранения:" VerticalAlignment="Center"/>
-                    <Grid Grid.Row="1" Grid.Column="1">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="150"/></Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="55"/>
+                        <RowDefinition Height="57"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="185"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Последние настройки:" VerticalAlignment="Top" Height="16" Margin="0,27,0,0"/>
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding ModuleProfileNames}" SelectedItem="{Binding SelectedModuleProfile}" Margin="0,20,159,5"/>
+                    <TextBlock Grid.Row="1" Text="Имя файла для сохранения:" VerticalAlignment="Center" Height="16"/>
+                    <Grid Grid.Row="1" Grid.Column="1" Margin="1,23,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="150"/>
+                        </Grid.ColumnDefinitions>
                         <TextBox Text="{Binding ModuleProfileName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0"/>
-                        <Button Grid.Column="1" Content="Сохранить" Command="{Binding SaveModuleProfile}" Height="30"/>
+                        <Button Grid.Column="1" Content="Сохранить" Command="{Binding SaveModuleProfile}" Margin="0,-1,0,0"/>
                     </Grid>
                 </Grid>
             </GroupBox>
