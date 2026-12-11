@@ -271,23 +271,18 @@ public sealed class CameraSession(ICameraProvider provider)
 
     private void Capture(ICamera device, CancellationToken token)
     {
-        var previewClock = Stopwatch.StartNew();
         try
         {
             while (!token.IsCancellationRequested)
             {
-                bool previewDue = previewClock.ElapsedMilliseconds >= 33;
                 var handler = FrameReceived;
-                var frame = device.Grab(previewDue || handler is not null);
+                var frame = device.Grab(handler is not null);
                 if (frame is null)
                     continue;
 
-                handler?.Invoke(frame);
-                if (previewDue && frame.PreviewBgr24 is not null)
-                {
+                if (frame.PreviewBgr24 is not null)
                     Volatile.Write(ref latestPreview, frame);
-                    previewClock.Restart();
-                }
+                handler?.Invoke(frame);
             }
         }
         finally

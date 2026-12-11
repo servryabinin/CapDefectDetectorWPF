@@ -9,7 +9,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="16">
             <GroupBox Header="Подключение ПР205" FontWeight="Bold" Padding="18">
-                <Grid Margin="0,8,0,0">
+                <Grid Margin="12,20,12,10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="165"/>
                         <ColumnDefinition Width="*"/>
@@ -91,18 +91,18 @@
             </Grid>
 
             <GroupBox Header="Сохранение настроек модуля" FontWeight="Bold" Padding="18" Margin="0,12,0,0" MinHeight="104">
-                <Grid Margin="0,8,0,0" HorizontalAlignment="Left">
+                <Grid Margin="12,18,12,10">
                     <Grid.RowDefinitions><RowDefinition Height="32"/><RowDefinition Height="32"/></Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="190"/>
-                        <ColumnDefinition Width="350"/>
-                        <ColumnDefinition Width="140"/>
+                        <ColumnDefinition Width="170"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="120"/>
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="Последние настройки:" VerticalAlignment="Center"/>
-                    <ComboBox Grid.Column="1" ItemsSource="{Binding ModuleProfileNames}" SelectedItem="{Binding SelectedModuleProfile}" Width="350" Height="28" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding ModuleProfileNames}" SelectedItem="{Binding SelectedModuleProfile}" Height="28" VerticalAlignment="Center" Margin="0,0,8,0"/>
                     <TextBlock Grid.Row="1" Text="Имя файла для сохранения:" VerticalAlignment="Center"/>
-                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ModuleProfileName, UpdateSourceTrigger=PropertyChanged}" Width="350" Margin="0,2,0,2" Height="28" HorizontalAlignment="Left" VerticalContentAlignment="Center"/>
-                    <Button Grid.Row="1" Grid.Column="2" Content="Сохранить" Command="{Binding SaveModuleProfile}" Width="140" Height="28"/>
+                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ModuleProfileName, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,8,2" Height="28" VerticalContentAlignment="Center"/>
+                    <Button Grid.Row="1" Grid.Column="2" Content="Сохранить" Command="{Binding SaveModuleProfile}" Height="28"/>
                 </Grid>
             </GroupBox>
         </StackPanel>

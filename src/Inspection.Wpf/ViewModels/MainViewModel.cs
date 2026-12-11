@@ -31,6 +31,8 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     private long displayedInspectionSequence;
     private string displayedInspectionMode = "";
     private bool connectionLossHandling;
+    private CameraFrame? pendingRawPreview;
+    private int rawPreviewUpdatePending;
 
     public MainViewModel(EquipmentSession equipment, Action configureCamera, Action configureController, Func<DetectorEditor, bool> showEditor, Action validateInputs, Func<EncoderCalibration, EncoderCalibration?> calibrate)
     {
@@ -38,6 +40,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         Vision = new VisionWorkspace(equipment, showEditor, validateInputs, CaptureSetupImageAsync);
         InitializeSettings(calibrate);
         session = equipment.Camera;
+        session.FrameReceived += OnCameraFrameReceived;
         lastControllerStatus = equipment.Controller.IsConnected;
         lastCameraStatus = equipment.Camera.IsConnected;
         commands =
@@ -338,6 +341,40 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         if (frame?.PreviewBgr24 is not { } pixels || ReferenceEquals(frame, displayedFrame))
             return;
 
+        ShowRawCameraFrame(frame, pixels);
+    }
+
+    private void OnCameraFrameReceived(CameraFrame frame)
+    {
+        if (closing || inspection is not null || capturingSetup || frame.PreviewBgr24 is null)
+            return;
+
+        Volatile.Write(ref pendingRawPreview, frame);
+        if (Interlocked.Exchange(ref rawPreviewUpdatePending, 1) != 0)
+            return;
+
+        try
+        {
+            timer.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                Interlocked.Exchange(ref rawPreviewUpdatePending, 0);
+                if (closing || inspection is not null || capturingSetup)
+                    return;
+                var latest = Volatile.Read(ref pendingRawPreview);
+                if (latest?.PreviewBgr24 is { } pixels)
+                    ShowRawCameraFrame(latest, pixels);
+            }), DispatcherPriority.Render);
+        }
+        catch (InvalidOperationException)
+        {
+            Interlocked.Exchange(ref rawPreviewUpdatePending, 0);
+        }
+    }
+
+    private void ShowRawCameraFrame(CameraFrame frame, byte[] pixels)
+    {
+        if (ReferenceEquals(frame, displayedFrame))
+            return;
         var info = frame.Info;
         Preview = BitmapSource.Create(info.Width, info.Height, 96, 96,
             PixelFormats.Bgr24, null, pixels, info.Width * 3);
@@ -367,6 +404,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             return;
         closing = true;
         timer.Stop();
+        session.FrameReceived -= OnCameraFrameReceived;
         Notify();
         if (operation != null)
             await operation;
