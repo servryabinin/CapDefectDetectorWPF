@@ -1,78 +1,105 @@
-<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:controls="clr-namespace:Inspection.Wpf.Controls">
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:controls="clr-namespace:Inspection.Wpf.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <DataTemplate x:Key="PaintLayout">
-        <controls:ProportionalPanel controls:ProportionalPanel.DesignSize="1308,586" Background="White">
-            <controls:ProportionalPanel Canvas.Left="0" Canvas.Top="0" x:Name="tableLayoutPanel1" controls:ProportionalPanel.DesignSize="1308,586" Background="White">
-                <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel2" controls:ProportionalPanel.DesignSize="1302,580">
-                    <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="61" x:Name="tableLayoutPanel4" controls:ProportionalPanel.DesignSize="1296,458">
-                        <Border BorderBrush="#B0B0B0" BorderThickness="1" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="1296,458"/>
-                        <Label Canvas.Left="790" Canvas.Top="290" x:Name="label15" controls:ProportionalPanel.DesignSize="229,13" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                            <TextBlock Text="Ограничения характеристик непрокраса" TextWrapping="Wrap" />
-                        </Label>
-                        <Label Canvas.Left="587" Canvas.Top="289" x:Name="label23" controls:ProportionalPanel.DesignSize="118,15" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                            <TextBlock Text="Обрезка по крышке" TextWrapping="Wrap" />
-                        </Label>
-                        <Image Canvas.Left="780" Canvas.Top="6" x:Name="inpaintSettings_paintContoursPb" controls:ProportionalPanel.DesignSize="249,269" Source="{Binding Stages[Контуры]}" Stretch="Uniform" />
-                        <Image Canvas.Left="522" Canvas.Top="6" x:Name="inpaintSettings_paintMaskedDefectsPb" controls:ProportionalPanel.DesignSize="249,269" Source="{Binding Stages[Область поиска непрокраса]}" Stretch="Uniform" />
-                        <Image Canvas.Left="1038" Canvas.Top="6" x:Name="inpaintSettings_inpaintResultPb" controls:ProportionalPanel.DesignSize="252,269" Source="{Binding Stages[Итог]}" Stretch="Uniform" />
-                        <Image Canvas.Left="6" Canvas.Top="6" x:Name="inpaintSettings_inpaintOriginPb" controls:ProportionalPanel.DesignSize="249,269" Source="{Binding Stages[Оригинал]}" Stretch="Uniform" />
-                        <Label Canvas.Left="99" Canvas.Top="289" x:Name="label1" controls:ProportionalPanel.DesignSize="62,15" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                            <TextBlock Text="Оригинал" TextWrapping="Wrap" />
-                        </Label>
-                        <Label Canvas.Left="1147" Canvas.Top="289" x:Name="label4" controls:ProportionalPanel.DesignSize="33,15" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                            <TextBlock Text="Итог" TextWrapping="Wrap" />
-                        </Label>
-                        <Label Canvas.Left="296" Canvas.Top="289" x:Name="label3" controls:ProportionalPanel.DesignSize="184,15" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                            <TextBlock Text="Ограничение значений каналов" TextWrapping="Wrap" />
-                        </Label>
-                        <controls:ProportionalPanel Canvas.Left="264" Canvas.Top="319" x:Name="tableLayoutPanel3" controls:ProportionalPanel.DesignSize="249,133">
-                            <Border BorderBrush="#B0B0B0" BorderThickness="1" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="249,133"/>
-                            <Label Canvas.Left="6" Canvas.Top="108" x:Name="label7" controls:ProportionalPanel.DesignSize="124,13" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                                <TextBlock Text="Макс. коэф. V-канала:" TextWrapping="Wrap" />
-                            </Label>
-                            <Label Canvas.Left="6" Canvas.Top="75" x:Name="label6" controls:ProportionalPanel.DesignSize="121,13" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                                <TextBlock Text="Мин. коэф. V-канала:" TextWrapping="Wrap" />
-                            </Label>
-                            <Label Canvas.Left="6" Canvas.Top="43" x:Name="label5" controls:ProportionalPanel.DesignSize="123,13" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                                <TextBlock Text="Макс. коэф. S-канала:" TextWrapping="Wrap" />
-                            </Label>
-                            <controls:NumericInput Canvas.Left="165" Canvas.Top="6" x:Name="inpaintSettings_sMinNumUd" controls:ProportionalPanel.DesignSize="78,23" Text="{Binding Parameters.SMin, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0.01" Maximum="1" Increment="0.01" />
-                            <Label Canvas.Left="6" Canvas.Top="11" x:Name="label21" controls:ProportionalPanel.DesignSize="120,13" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                                <TextBlock Text="Мин. коэф. S-канала:" TextWrapping="Wrap" />
-                            </Label>
-                            <controls:NumericInput Canvas.Left="165" Canvas.Top="38" x:Name="inpaintSettings_sMaxNumUd" controls:ProportionalPanel.DesignSize="78,23" Text="{Binding Parameters.SMax, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0.01" Maximum="1" Increment="0.01" />
-                            <controls:NumericInput Canvas.Left="165" Canvas.Top="70" x:Name="inpaintSettings_vMinNumUd" controls:ProportionalPanel.DesignSize="78,23" Text="{Binding Parameters.VMin, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0.01" Maximum="1" Increment="0.01" />
-                            <controls:NumericInput Canvas.Left="165" Canvas.Top="103" x:Name="inpaintSettings_vMaxNumUd" controls:ProportionalPanel.DesignSize="78,23" Text="{Binding Parameters.VMax, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0.01" Maximum="1" Increment="0.01" />
-                        </controls:ProportionalPanel>
-                        <Image Canvas.Left="264" Canvas.Top="6" x:Name="inpaintSettings_paintWhiteMaskPb" controls:ProportionalPanel.DesignSize="249,269" Source="{Binding Stages[Маска белого]}" Stretch="Uniform" />
-                        <controls:ProportionalPanel Canvas.Left="780" Canvas.Top="319" x:Name="tableLayoutPanel15" controls:ProportionalPanel.DesignSize="249,133">
-                            <Border BorderBrush="#B0B0B0" BorderThickness="1" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="249,133"/>
-                            <Label Canvas.Left="6" Canvas.Top="36" x:Name="label28" controls:ProportionalPanel.DesignSize="148,26" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                                <TextBlock Text="Близость к белому (от 1 до 255)" TextWrapping="Wrap" />
-                            </Label>
-                            <Label Canvas.Left="6" Canvas.Top="4" x:Name="label29" controls:ProportionalPanel.DesignSize="136,26" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                                <TextBlock Text="Минимальная площадь непрокраса:" TextWrapping="Wrap" />
-                            </Label>
-                            <controls:NumericInput Canvas.Left="165" Canvas.Top="6" x:Name="inpaintSettings_inpaintMinAreaNumUd" controls:ProportionalPanel.DesignSize="78,23" Text="{Binding Parameters.MinAreaInpaintDefect, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="1" Maximum="10000" Increment="1" />
-                            <controls:NumericInput Canvas.Left="165" Canvas.Top="38" x:Name="inpaintSettings_inpaintWhiteThresholdNumUd" controls:ProportionalPanel.DesignSize="78,23" Text="{Binding Parameters.MinInpaintWhiteThreshold, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="1" Maximum="255" Increment="1" />
-                        </controls:ProportionalPanel>
-                        <controls:ProportionalPanel Canvas.Left="1038" Canvas.Top="319" x:Name="tableLayoutPanel8" controls:ProportionalPanel.DesignSize="252,133">
-                            <Label Canvas.Left="89" Canvas.Top="51" x:Name="inpaintSettings_resultLabel" controls:ProportionalPanel.DesignSize="74,30" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="21.00" FontWeight="Bold" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" ToolTip="{Binding Status}">
-                                <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
-                            </Label>
-                        </controls:ProportionalPanel>
-                    </controls:ProportionalPanel>
-                    <Label Canvas.Left="0" Canvas.Top="0" x:Name="label2" controls:ProportionalPanel.DesignSize="1302,58" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="16.00" FontWeight="Bold" Foreground="White" Background="#0455BF" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
-                        <TextBlock Text="Настройка параметров Непрокраса" TextWrapping="Wrap" />
-                    </Label>
-                    <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="525" x:Name="tableLayoutPanel7" controls:ProportionalPanel.DesignSize="1296,52">
-                        <Button Canvas.Left="3" Canvas.Top="3" x:Name="inpaintSettings_loadImageForInpaintSettingsBt" controls:ProportionalPanel.DesignSize="263,46" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Загрузить изображение с папки" Command="{Binding LoadImage}" />
-                        <Button Canvas.Left="1039" Canvas.Top="3" x:Name="inpaintSettings_okBt" controls:ProportionalPanel.DesignSize="123,46" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="OK" Tag="Accept" IsDefault="True" />
-                        <Button Canvas.Left="1168" Canvas.Top="3" x:Name="inpaintSettings_cancelBt" controls:ProportionalPanel.DesignSize="125,46" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Отмена" IsCancel="True" />
-                    </controls:ProportionalPanel>
-                </controls:ProportionalPanel>
-            </controls:ProportionalPanel>
-        </controls:ProportionalPanel>
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+            <Grid Width="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" Margin="0,6" MinWidth="850">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" MinHeight="155" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Image x:Name="inpaintSettings_inpaintOriginPb" Source="{Binding Stages[Оригинал]}" Stretch="Uniform" MaxHeight="220" Grid.Column="0" Margin="4" />
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="0">
+                    <TextBlock Text="Оригинал" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
+                </Border>
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,0,1,1" Padding="5" Margin="2,0" Grid.Row="2" Grid.Column="0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="76" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions />
+                    </Grid>
+                </Border>
+                <Image x:Name="inpaintSettings_paintWhiteMaskPb" Source="{Binding Stages[Маска белого]}" Stretch="Uniform" MaxHeight="220" Grid.Column="1" Margin="4" />
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="1">
+                    <TextBlock Text="Маска белого" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
+                </Border>
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,0,1,1" Padding="5" Margin="2,0" Grid.Row="2" Grid.Column="1">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="76" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" MinHeight="31" />
+                            <RowDefinition Height="Auto" MinHeight="31" />
+                            <RowDefinition Height="Auto" MinHeight="31" />
+                            <RowDefinition Height="Auto" MinHeight="31" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Мин. коэф. S-канала:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="0" />
+                        <controls:NumericInput x:Name="inpaintSettings_sMinNumUd" Text="{Binding Parameters.SMin, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0.01" Maximum="1" Increment="0.01" Grid.Column="1" MinHeight="24" Grid.Row="0" Margin="0,4" VerticalAlignment="Center" />
+                        <TextBlock Text="Макс. коэф. S-канала:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="1" />
+                        <controls:NumericInput x:Name="inpaintSettings_sMaxNumUd" Text="{Binding Parameters.SMax, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0.01" Maximum="1" Increment="0.01" Grid.Column="1" MinHeight="24" Grid.Row="1" Margin="0,4" VerticalAlignment="Center" />
+                        <TextBlock Text="Мин. коэф. V-канала:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="2" />
+                        <controls:NumericInput x:Name="inpaintSettings_vMinNumUd" Text="{Binding Parameters.VMin, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0.01" Maximum="1" Increment="0.01" Grid.Column="1" MinHeight="24" Grid.Row="2" Margin="0,4" VerticalAlignment="Center" />
+                        <TextBlock Text="Макс. коэф. V-канала:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="3" />
+                        <controls:NumericInput x:Name="inpaintSettings_vMaxNumUd" Text="{Binding Parameters.VMax, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0.01" Maximum="1" Increment="0.01" Grid.Column="1" MinHeight="24" Grid.Row="3" Margin="0,4" VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+                <Image x:Name="inpaintSettings_paintMaskedDefectsPb" Source="{Binding Stages[Область поиска непрокраса]}" Stretch="Uniform" MaxHeight="220" Grid.Column="2" Margin="4" />
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="2">
+                    <TextBlock Text="Область поиска непрокраса" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
+                </Border>
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,0,1,1" Padding="5" Margin="2,0" Grid.Row="2" Grid.Column="2">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="76" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions />
+                    </Grid>
+                </Border>
+                <Image x:Name="inpaintSettings_paintContoursPb" Source="{Binding Stages[Контуры]}" Stretch="Uniform" MaxHeight="220" Grid.Column="3" Margin="4" />
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="3">
+                    <TextBlock Text="Контуры" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
+                </Border>
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,0,1,1" Padding="5" Margin="2,0" Grid.Row="2" Grid.Column="3">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="76" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" MinHeight="31" />
+                            <RowDefinition Height="Auto" MinHeight="31" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Минимальная площадь непрокраса:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="0" />
+                        <controls:NumericInput x:Name="inpaintSettings_inpaintMinAreaNumUd" Text="{Binding Parameters.MinAreaInpaintDefect, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="1" Maximum="10000" Increment="1" Grid.Column="1" MinHeight="24" Grid.Row="0" Margin="0,4" VerticalAlignment="Center" />
+                        <TextBlock Text="Близость к белому (от 1 до 255)" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="1" />
+                        <controls:NumericInput x:Name="inpaintSettings_inpaintWhiteThresholdNumUd" Text="{Binding Parameters.MinInpaintWhiteThreshold, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="1" Maximum="255" Increment="1" Grid.Column="1" MinHeight="24" Grid.Row="1" Margin="0,4" VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+                <Image x:Name="inpaintSettings_inpaintResultPb" Source="{Binding Stages[Итог]}" Stretch="Uniform" MaxHeight="220" Grid.Column="4" Margin="4" />
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="4">
+                    <TextBlock Text="Итог" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
+                </Border>
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,0,1,1" Padding="5" Margin="2,0" Grid.Row="2" Grid.Column="4">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="76" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions />
+                    </Grid>
+                </Border>
+            </Grid>
+        </ScrollViewer>
     </DataTemplate>
 </ResourceDictionary>

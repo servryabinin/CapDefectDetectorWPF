@@ -12,6 +12,7 @@ public interface ICamera : IDisposable
     void Configure(CameraOptions options);
     void Start();
     CameraFrame? Grab(bool includePreview);
+    CameraFrame CaptureSingle();
     void Stop();
 }
 
@@ -20,3 +21,5 @@ public interface ICameraProvider
     IReadOnlyList<CameraInfo> Discover();
     ICamera Open(CameraInfo camera);
 }
+
+internal sealed class CameraRestoreException(string message, Exception innerException) : System.IO.IOException(message, innerException);

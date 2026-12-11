@@ -2,9 +2,10 @@ using System.Diagnostics;
 
 namespace Inspection.Camera;
 
-// The presentation layer serializes lifecycle calls. Only the acquisition worker grabs frames.
+// Lifecycle operations share the device. Only the active capture operation reads its stream.
 public sealed class CameraSession(ICameraProvider provider)
 {
+    private readonly SemaphoreSlim lifecycle = new(1, 1);
     private ICamera? camera;
     private CancellationTokenSource? cancellation;
     private Task? worker;
@@ -19,12 +20,32 @@ public sealed class CameraSession(ICameraProvider provider)
 
     public Task<IReadOnlyList<CameraInfo>> DiscoverAsync() => Task.Run(provider.Discover);
 
-    public async Task ConnectAsync(CameraInfo selected)
+    public Task ConnectAsync(CameraInfo selected) => WithDeviceAsync(() => ConnectCoreAsync(selected));
+    public Task ConfigureAsync(CameraOptions options) => WithDeviceAsync(() => ConfigureCoreAsync(options));
+    public Task StartAsync() => WithDeviceAsync(StartCoreAsync);
+    public Task StopAsync() => WithDeviceAsync(StopCoreAsync);
+    public Task DisconnectAsync() => WithDeviceAsync(DisconnectCoreAsync);
+
+    public async Task<CameraFrame> CaptureSingleAsync()
+    {
+        await lifecycle.WaitAsync();
+        try { return await CaptureSingleCoreAsync(); }
+        finally { lifecycle.Release(); }
+    }
+
+    private async Task WithDeviceAsync(Func<Task> action)
+    {
+        await lifecycle.WaitAsync();
+        try { await action(); }
+        finally { lifecycle.Release(); }
+    }
+
+    private async Task ConnectCoreAsync(CameraInfo selected)
     {
         var next = await Task.Run(() => provider.Open(selected));
         try
         {
-            await DisconnectAsync();
+            await DisconnectCoreAsync();
             camera = next;
         }
         catch
@@ -34,7 +55,7 @@ public sealed class CameraSession(ICameraProvider provider)
         }
     }
 
-    public Task ConfigureAsync(CameraOptions options)
+    private Task ConfigureCoreAsync(CameraOptions options)
     {
         var device = camera ?? throw new InvalidOperationException("Сначала подключите камеру.");
         if (worker != null)
@@ -43,7 +64,7 @@ public sealed class CameraSession(ICameraProvider provider)
         return Task.Run(() => device.Configure(options));
     }
 
-    public async Task StartAsync()
+    private async Task StartCoreAsync()
     {
         var device = camera ?? throw new InvalidOperationException("Сначала подключите камеру.");
         if (worker != null)
@@ -65,12 +86,13 @@ public sealed class CameraSession(ICameraProvider provider)
             while (!token.IsCancellationRequested)
             {
                 bool previewDue = previewClock.ElapsedMilliseconds >= 100;
-                var frame = device.Grab(previewDue);
+                var handler = FrameReceived;
+                var frame = device.Grab(previewDue || handler is not null);
                 if (frame is null)
                     continue;
 
-                FrameReceived?.Invoke(frame);
-                if (frame.PreviewBgr24 is not null)
+                handler?.Invoke(frame);
+                if (previewDue && frame.PreviewBgr24 is not null)
                 {
                     Volatile.Write(ref latestPreview, frame);
                     previewClock.Restart();
@@ -83,7 +105,32 @@ public sealed class CameraSession(ICameraProvider provider)
         }
     }
 
-    public async Task StopAsync()
+    private async Task<CameraFrame> CaptureSingleCoreAsync()
+    {
+        var device = camera ?? throw new InvalidOperationException("Сначала подключите камеру.");
+        bool resume = worker != null;
+        if (resume)
+            await StopCoreAsync();
+
+        try
+        {
+            return await Task.Run(device.CaptureSingle);
+        }
+        catch (CameraRestoreException)
+        {
+            resume = false;
+            try { await DisconnectCoreAsync(); }
+            catch (Exception ex) { Trace.TraceError(ex.ToString()); }
+            throw;
+        }
+        finally
+        {
+            if (resume)
+                await StartCoreAsync();
+        }
+    }
+
+    private async Task StopCoreAsync()
     {
         if (worker == null)
             return;
@@ -100,11 +147,11 @@ public sealed class CameraSession(ICameraProvider provider)
         }
     }
 
-    public async Task DisconnectAsync()
+    private async Task DisconnectCoreAsync()
     {
         try
         {
-            await StopAsync();
+            await StopCoreAsync();
         }
         finally
         {

@@ -19,14 +19,14 @@ internal static class JsonSettings
     public static T Clone<T>(T value) => JsonSerializer.Deserialize<T>(
         JsonSerializer.SerializeToUtf8Bytes(value, Options), Options)!;
 
-    public static void Write<T>(string path, T value)
+    public static void Write<T>(string path, T value, bool overwrite = true)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             File.WriteAllText(temporary, JsonSerializer.Serialize(value, Options));
-            File.Move(temporary, path, overwrite: true);
+            File.Move(temporary, path, overwrite);
         }
         finally
         {
@@ -74,7 +74,10 @@ internal sealed class Profiles<T>(string directory, Func<string, T?> read) where
 
     public T Read(string name) => read(FilePath(name)) ?? throw new InvalidDataException("Файл настроек пуст.");
 
-    public void Write(string name, T profile) => JsonSettings.Write(FilePath(name), profile);
+    public bool Exists(string name) => File.Exists(FilePath(name));
+
+    public void Write(string name, T profile, bool overwrite = false) =>
+        JsonSettings.Write(FilePath(name), profile, overwrite);
 
     private string FilePath(string name)
     {

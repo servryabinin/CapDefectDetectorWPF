@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using Inspection.Wpf.Equipment;
+using Inspection.Wpf.Vision;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -23,12 +24,14 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     private bool running;
     private bool closing;
     private CameraFrame? displayedFrame;
+    private InspectionRun? inspection;
+    private bool capturingSetup;
 
-    public MainViewModel(EquipmentSession equipment, Action configureCamera, Action configureController, Func<DetectorEditor, bool> showEditor, Action validateInputs)
+    public MainViewModel(EquipmentSession equipment, Action configureCamera, Action configureController, Func<DetectorEditor, bool> showEditor, Action validateInputs, Func<EncoderCalibration, EncoderCalibration?> calibrate)
     {
         this.equipment = equipment;
-        Vision = new VisionWorkspace(equipment, showEditor, validateInputs);
-        InitializeSettings();
+        Vision = new VisionWorkspace(equipment, showEditor, validateInputs, CaptureSetupImageAsync);
+        InitializeSettings(calibrate);
         session = equipment.Camera;
         lastControllerStatus = equipment.Controller.IsConnected;
         commands =
@@ -47,8 +50,9 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             new(() => RunAsync(ApplyCameraSettingsAsync), () => Idle && Connected && !running),
             new(() => RunAsync(() => OpenImageAsync(image => Vision.SetRecipeImage((BitmapSource)image))), () => Idle),
             new(() => RunAsync(() => OpenImageAsync(image => Vision.SetTestImage((BitmapSource)image))), () => Idle),
-            new(() => RunAsync(() => CopyCameraPreviewAsync(image => Vision.SetRecipeImage((BitmapSource)image))), () => Idle && displayedFrame != null),
-            new(() => RunAsync(() => CopyCameraPreviewAsync(image => Vision.SetTestImage((BitmapSource)image))), () => Idle && displayedFrame != null)
+            new(() => RunAsync(() => CaptureSetupAsync(image => Vision.SetRecipeImage(image))), () => Idle),
+            new(() => RunAsync(() => CaptureSetupAsync(image => Vision.SetTestImage(image))), () => Idle),
+            new(() => RunAsync(ToggleInspectionAsync), () => Idle && running)
         ];
         timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         timer.Tick += (_, _) => RenderPreview();
@@ -66,6 +70,10 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     public ICommand OpenTestImage => commands[6];
     public ICommand PreviewForRecipe => commands[7];
     public ICommand PreviewForTest => commands[8];
+
+    public ICommand ToggleInspection => commands[9];
+    public string InspectionLabel => inspection is null ? "Начать анализ" : "Остановить анализ";
+    public InspectionCounts Counts { get; private set; } = new();
 
     public bool Idle => !closing && operation == null;
     public bool CanEdit => Idle && !running;
@@ -115,7 +123,8 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         if (running)
         {
             running = false;
-            await session.StopAsync();
+            try { await StopInspectionAsync(); }
+            finally { await session.StopAsync(); }
             return;
         }
 
@@ -168,11 +177,53 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         return Task.CompletedTask;
     }
 
-    private Task CopyCameraPreviewAsync(Action<ImageSource> display)
+    private async Task CaptureSetupAsync(Action<BitmapSource> display) => display(await CaptureSetupImageAsync());
+
+    private async Task<BitmapSource> CaptureSetupImageAsync()
     {
-        if (displayedFrame is not null && Preview is not null)
-            display(Preview);
-        return Task.CompletedTask;
+        if (capturingSetup)
+            throw new InvalidOperationException("Съёмка уже выполняется.");
+        capturingSetup = true;
+        try
+        {
+            var frame = await session.CaptureSingleAsync();
+            var info = frame.Info;
+            var bitmap = BitmapSource.Create(info.Width, info.Height, 96, 96,
+                PixelFormats.Bgr24, null, frame.PreviewBgr24!, info.Width * 3);
+            bitmap.Freeze();
+            return bitmap;
+        }
+        finally
+        {
+            capturingSetup = false;
+            if (running && session.Completion is null)
+            {
+                running = false;
+                await StopInspectionAsync();
+            }
+            Notify();
+        }
+    }
+
+    private async Task ToggleInspectionAsync()
+    {
+        if (inspection is null)
+        {
+            inspection = Vision.BeginInspection(session);
+            Counts = new();
+        }
+        else
+            await StopInspectionAsync();
+    }
+
+    private async Task StopInspectionAsync()
+    {
+        var current = inspection;
+        inspection = null;
+        if (current is null)
+            return;
+        try { await current.DisposeAsync(); }
+        finally { Counts = current.Counts; }
     }
 
     private void RenderPreview()
@@ -183,7 +234,18 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             Notify();
         }
 
-        if (!running || closing)
+        if (inspection is { } run)
+        {
+            if (Counts != run.Counts)
+            {
+                Counts = run.Counts;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Counts)));
+            }
+            if (run.Completion.IsCompleted)
+                _ = RunAsync(StopInspectionAsync);
+        }
+
+        if (!running || closing || capturingSetup)
             return;
 
         if (session.Completion is { IsCompleted: true })
@@ -191,7 +253,8 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             _ = RunAsync(async () =>
             {
                 running = false;
-                await session.DisconnectAsync();
+                try { await StopInspectionAsync(); }
+                finally { await session.DisconnectAsync(); }
             });
             return;
         }
@@ -207,7 +270,8 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         FrameDetails = $"Кадр {info.Number} · {info.Width} × {info.Height} · "
             + $"{info.PixelFormat.Replace("PixelType_Gvsp_", "")} · триггер {info.TriggerIndex}\n"
             + $"Метка камеры {info.DeviceTimestamp} · потеряно пакетов {info.LostPackets}";
-        Notify();
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Preview)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FrameDetails)));
     }
 
     public async Task ShutdownAsync()
@@ -219,6 +283,8 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         Notify();
         if (operation != null)
             await operation;
+        try { await StopInspectionAsync(); }
+        catch (Exception ex) { System.Diagnostics.Trace.TraceError(ex.ToString()); }
         try { await equipment.DisposeAsync(); }
         catch (Exception ex) { System.Diagnostics.Trace.TraceError(ex.ToString()); }
     }

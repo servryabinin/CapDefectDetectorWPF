@@ -6,6 +6,8 @@ using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Inspection.Wpf.Equipment;
+using Inspection.Camera;
+using Inspection.Wpf.Archive;
 using Inspection.Wpf.Settings;
 using Inspection.Wpf.Vision;
 using Microsoft.Win32;
@@ -19,23 +21,35 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
     private readonly Profiles<DefectSettings> detectors;
     private readonly Func<DetectorEditor, bool> showEditor;
     private readonly Action validateInputs;
+    private readonly Func<Task<BitmapSource>> captureImage;
+    private readonly ImageArchive archive;
     private bool busy;
+    private readonly DispatcherTimer previewTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
+    private bool refreshing;
+    private bool recipePreviewPending;
+    private bool detectorPreviewPending;
+    private long editRevision;
     private CapRecipe recipe = new();
     private DefectSettings settings = new();
+    private readonly HashSet<DefectType> enabledDetectors;
     private string? selectedRecipe;
     private string? selectedDetectors;
     private BitmapSource? recipeInput;
     private Dictionary<ContourStage, BitmapSource> contourStages = [];
     private readonly List<AsyncCommand> commands = [];
 
-    public VisionWorkspace(EquipmentSession equipment, Func<DetectorEditor, bool> showEditor, Action validateInputs)
+    public VisionWorkspace(EquipmentSession equipment, Func<DetectorEditor, bool> showEditor, Action validateInputs, Func<Task<BitmapSource>> captureImage)
     {
         this.equipment = equipment;
+        enabledDetectors = (equipment.Settings.EnabledDetectors ?? Enum.GetValues<DefectType>()).ToHashSet();
         OpenStage = new StageCommand(ShowStage);
         this.showEditor = showEditor;
         this.validateInputs = validateInputs;
-        recipes = new(Path.Combine(equipment.DataFolder, "recipes"), JsonSettings.ReadRecipe);
-        detectors = new(Path.Combine(equipment.DataFolder, "detectors"), JsonSettings.Read<DefectSettings>);
+        this.captureImage = captureImage;
+        previewTimer.Tick += async (_, _) => await RefreshPreviewsAsync();
+        archive = new ImageArchive(equipment.Files.ImagesFolder);
+        recipes = equipment.Files.Profiles(ApplicationFiles.RecipeFolder, JsonSettings.ReadRecipe);
+        detectors = equipment.Files.Profiles(ApplicationFiles.DetectorsFolder, JsonSettings.Read<DefectSettings>);
         FindContour = Add(FindContourAsync, () => recipeInput is not null, validate: true);
         Test = Add(TestAsync, () => TestInput is not null, validate: true);
         SaveRecipe = Add(() => Completed(StoreRecipe), validate: true);
@@ -56,7 +70,12 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         Try(() =>
         {
             if (equipment.Settings.Detectors is { } name && DetectorNames.Contains(name, StringComparer.OrdinalIgnoreCase))
-                LoadDetectors(name);
+                LoadDetectors(name, remember: false);
+            if (equipment.Settings.DetectorDraft is { } draft)
+            {
+                InspectionProcessor.Validate(draft);
+                settings = JsonSettings.Clone(draft);
+            }
         });
     }
 
@@ -83,11 +102,11 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
     public ICommand EditObloy { get; }
     public ICommand EditUnderfill { get; }
 
-    public bool CheckOvality { get; set; } = true;
-    public bool CheckInclusion { get; set; } = true;
-    public bool CheckPaint { get; set; } = true;
-    public bool CheckObloy { get; set; } = true;
-    public bool CheckUnderfill { get; set; } = true;
+    public bool CheckOvality { get => enabledDetectors.Contains(DefectType.Ovality); set => SelectDetector(DefectType.Ovality, value); }
+    public bool CheckInclusion { get => enabledDetectors.Contains(DefectType.Inclusion); set => SelectDetector(DefectType.Inclusion, value); }
+    public bool CheckPaint { get => enabledDetectors.Contains(DefectType.Paint); set => SelectDetector(DefectType.Paint, value); }
+    public bool CheckObloy { get => enabledDetectors.Contains(DefectType.Obloy); set => SelectDetector(DefectType.Obloy, value); }
+    public bool CheckUnderfill { get => enabledDetectors.Contains(DefectType.Underfill); set => SelectDetector(DefectType.Underfill, value); }
     public BitmapSource? TestInput { get; private set; }
     public BitmapSource? TestOutput { get; private set; }
     public BitmapSource? RecipePreview { get; private set; }
@@ -173,6 +192,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
 
     public void SetTestImage(BitmapSource image)
     {
+        editRevision++;
         TestInput = VisionImages.Frozen(image);
         TestOutput = null;
         TestStatus = "";
@@ -196,18 +216,70 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         TestOutput = null;
         TestStatus = "";
         Notify();
-        if (recipeInput is not null)
+        QueueRecipePreview();
+    }
+
+    public void QueueRecipePreview()
+    {
+        if (recipeInput is null)
+            return;
+        recipePreviewPending = true;
+        QueueRefresh();
+    }
+
+    public void QueueDetectorPreview()
+    {
+        if (TestInput is null)
+            return;
+        detectorPreviewPending = true;
+        QueueRefresh();
+    }
+
+    private void QueueRefresh()
+    {
+        editRevision++;
+        previewTimer.Stop();
+        previewTimer.Start();
+    }
+
+    private async Task RefreshPreviewsAsync()
+    {
+        if (refreshing || busy)
+            return;
+        previewTimer.Stop();
+        refreshing = true;
+        try
         {
-            _ = Dispatcher.CurrentDispatcher.InvokeAsync(() =>
-            {
-                if (FindContour.CanExecute(null))
-                    FindContour.Execute(null);
-            }, DispatcherPriority.Background);
+            validateInputs();
+            bool contour = recipePreviewPending;
+            bool test = detectorPreviewPending;
+            recipePreviewPending = detectorPreviewPending = false;
+            if (contour)
+                await FindContourAsync();
+            if (test)
+                await PreviewTestAsync(save: false);
         }
+        catch (Exception ex)
+        {
+            recipePreviewPending = detectorPreviewPending = false;
+            Status = TestStatus = ex.Message;
+            TestOutput = null;
+            NotifyPreviews();
+        }
+        finally { refreshing = false; }
+    }
+
+    private void NotifyPreviews()
+    {
+        foreach (var name in new[] { nameof(Status), nameof(RecipePreview), nameof(Original), nameof(Saturation),
+                     nameof(Color), nameof(Window), nameof(Morphology), nameof(Median), nameof(Canny), nameof(Corrected),
+                     nameof(TestOutput), nameof(TestStatus) })
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 
     private async Task FindContourAsync()
     {
+        long revision = editRevision;
         var input = recipeInput!;
         var snapshot = recipe with { };
         var stages = new Dictionary<ContourStage, BitmapSource>();
@@ -216,52 +288,79 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
             using var image = VisionImages.Read(input);
             return InspectionProcessor.PreviewContour(image, snapshot, (stage, mat) => stages[stage] = VisionImages.Write(mat));
         });
+        if (revision != editRevision)
+            return;
         contourStages = stages;
         RecipePreview = Corrected;
-        Status = found ? "Контур найден" : "Контур крышки не найден";
+        Status = found ? "" : "Контур крышки не найден";
+        NotifyPreviews();
     }
 
-    private async Task TestAsync()
+    private Task TestAsync() => PreviewTestAsync(save: true);
+
+    private async Task PreviewTestAsync(bool save)
     {
         TestOutput = null;
         TestStatus = "";
-        Notify();
+        NotifyPreviews();
+        long revision = editRevision;
         var input = TestInput!;
         var currentRecipe = recipe with { };
         var currentSettings = JsonSettings.Clone(settings);
         var selected = EnabledDetectors();
-        if (selected.Count == 0)
+        if (selected.Length == 0)
             throw new InvalidOperationException("Выберите хотя бы один детектор в таблице результатов.");
         BitmapSource? output = null;
         var defects = await Task.Run(() =>
         {
             using var image = VisionImages.Read(input);
-            return InspectionProcessor.Inspect(image, currentRecipe, currentSettings, selected, mat => output = VisionImages.Write(mat));
+            var result = InspectionProcessor.Inspect(image, currentRecipe, currentSettings, selected, mat => output = VisionImages.Write(mat));
+            if (save)
+                archive.Save(image, result.Count == 0 ? ImageCategory.OK : ImageCategory.NG, equipment.Settings, DateTimeOffset.Now);
+            return result;
         });
+        if (revision != editRevision)
+            return;
         TestOutput = output;
         TestStatus = defects.Count == 0 ? "OK" : "NG · " + string.Join(", ", defects.Select(DetectorEditor.DisplayName));
+        NotifyPreviews();
     }
 
-    private List<DefectType> EnabledDetectors()
+    public InspectionRun BeginInspection(CameraSession camera)
     {
-        var result = new List<DefectType>();
-        if (CheckOvality) result.Add(DefectType.Ovality);
-        if (CheckInclusion) result.Add(DefectType.Inclusion);
-        if (CheckPaint) result.Add(DefectType.Paint);
-        if (CheckObloy) result.Add(DefectType.Obloy);
-        if (CheckUnderfill) result.Add(DefectType.Underfill);
-        return result;
+        validateInputs();
+        var snapshot = recipe with { };
+        var detectors = JsonSettings.Clone(settings);
+        var selected = EnabledDetectors();
+        if (selected.Length == 0)
+            throw new InvalidOperationException("Выберите хотя бы один детектор.");
+        InspectionProcessor.Validate(snapshot);
+        InspectionProcessor.Validate(detectors, selected);
+        return new InspectionRun(camera, snapshot, detectors, selected, archive, () => equipment.Settings);
+    }
+
+    private DefectType[] EnabledDetectors() => Enum.GetValues<DefectType>().Where(enabledDetectors.Contains).ToArray();
+
+    private void SelectDetector(DefectType type, bool enabled)
+    {
+        if (enabled ? enabledDetectors.Add(type) : enabledDetectors.Remove(type))
+        {
+            equipment.Save(equipment.Settings with { EnabledDetectors = EnabledDetectors() });
+            QueueDetectorPreview();
+        }
     }
 
     private void Edit(DefectType type)
     {
         var draft = JsonSettings.Clone(settings);
-        var editor = new DetectorEditor(type, recipe with { }, draft, TestInput ?? recipeInput);
+        var editor = new DetectorEditor(type, recipe with { }, draft, TestInput ?? recipeInput, captureImage);
         if (showEditor(editor))
         {
             settings = draft;
+            equipment.Save(equipment.Settings with { DetectorDraft = JsonSettings.Clone(draft) });
             TestOutput = null;
             TestStatus = "";
+            QueueDetectorPreview();
         }
     }
 
@@ -275,7 +374,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         InvalidateContour();
     }
 
-    private void LoadDetectors(string name)
+    private void LoadDetectors(string name, bool remember = true)
     {
         var loaded = detectors.Read(name);
         InspectionProcessor.Validate(loaded);
@@ -283,20 +382,23 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         settings = loaded;
         TestOutput = null;
         TestStatus = "";
-        equipment.Save(equipment.Settings with { Detectors = name });
+        if (remember)
+            equipment.Save(equipment.Settings with { Detectors = name, DetectorDraft = null });
         Notify();
+        QueueDetectorPreview();
     }
 
     private void StoreRecipe()
     {
         InspectionProcessor.Validate(recipe);
         var named = recipe with { Name = RecipeName.Trim() };
-        recipes.Write(named.Name, named);
+        if (!ProfileDialogs.Save(recipes, named.Name, named, "рецепта"))
+            return;
         recipe = named;
         selectedRecipe = RecipeName = named.Name;
         RefreshProfiles();
         equipment.Save(equipment.Settings with { Recipe = named.Name });
-        Status = equipment.SettingsWarning ?? "Рецепт сохранён";
+        ProfileDialogs.Saved("рецепта", equipment.SettingsWarning);
     }
 
     private void StoreDetectors()
@@ -304,12 +406,13 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         InspectionProcessor.Validate(settings);
         var copy = JsonSettings.Clone(settings);
         copy.Name = DetectorName.Trim();
-        detectors.Write(copy.Name, copy);
+        if (!ProfileDialogs.Save(detectors, copy.Name, copy, "детекторов"))
+            return;
         settings = copy;
         selectedDetectors = DetectorName = copy.Name;
         RefreshProfiles();
-        equipment.Save(equipment.Settings with { Detectors = copy.Name });
-        TestStatus = equipment.SettingsWarning ?? "Настройки детекторов сохранены";
+        equipment.Save(equipment.Settings with { Detectors = copy.Name, DetectorDraft = null });
+        ProfileDialogs.Saved("детекторов", equipment.SettingsWarning);
     }
 
     private void RefreshProfiles()

@@ -16,10 +16,11 @@ public partial class App : Application
             new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(CultureInfo.CurrentCulture.IetfLanguageTag)));
         base.OnStartup(e);
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
-        var equipment = new EquipmentSession(new CameraSession(new MvsCameraProvider()));
+        EquipmentSession? equipment = null;
         bool handedOff = false;
         try
         {
+            equipment = new EquipmentSession(new CameraSession(new MvsCameraProvider()));
             if (new InitializationWindow(equipment).ShowDialog() != true)
                 return;
 
@@ -36,7 +37,7 @@ public partial class App : Application
         {
             if (!handedOff)
             {
-                try { await equipment.DisposeAsync(); }
+                try { if (equipment is not null) await equipment.DisposeAsync(); }
                 catch (Exception ex) { Trace.TraceError(ex.ToString()); }
                 Shutdown();
             }

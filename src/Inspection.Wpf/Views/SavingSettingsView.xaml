@@ -5,12 +5,12 @@
                 <controls:ProportionalPanel controls:ProportionalPanel.DesignSize="612,165">
                     <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="17" x:Name="tableLayoutPanel37" controls:ProportionalPanel.DesignSize="587,145">
                         <controls:ProportionalPanel Canvas.Left="391" Canvas.Top="106" x:Name="tableLayoutPanel39" controls:ProportionalPanel.DesignSize="95,29">
-                            <Button Canvas.Left="50" Canvas.Top="3" x:Name="openCurrentFolderBtn" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="White" Background="#4285F4" Content="📂" controls:ProportionalPanel.DesignSize="42,23" Command="{Binding OpenCaptureFolder}" />
-                            <Button Canvas.Left="3" Canvas.Top="3" x:Name="chooseBaseFolderBtn" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="White" Background="#4285F4" Content="..." controls:ProportionalPanel.DesignSize="41,23" Command="{Binding ChooseCaptureFolder}" />
+                            <Button Canvas.Left="3" Canvas.Top="3" x:Name="openCurrentFolderBtn" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="White" Background="#4285F4" Content="📂" controls:ProportionalPanel.DesignSize="42,23" Command="{Binding OpenCaptureFolder}" />
                         </controls:ProportionalPanel>
-                        <controls:ProportionalPanel Canvas.Left="194" Canvas.Top="51" x:Name="tableLayoutPanel38" controls:ProportionalPanel.DesignSize="191,42">
+                        <controls:ProportionalPanel Canvas.Left="194" Canvas.Top="51" x:Name="tableLayoutPanel38" controls:ProportionalPanel.DesignSize="355,42">
                             <CheckBox Canvas.Left="14" Canvas.Top="12" x:Name="okCapsSaveCb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" IsChecked="{Binding SaveGood}" Content="Хорошие" controls:ProportionalPanel.DesignSize="75,17" />
                             <CheckBox Canvas.Left="114" Canvas.Top="12" x:Name="ngCapsSaveCb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" IsChecked="{Binding SaveBad}" Content="Плохие" controls:ProportionalPanel.DesignSize="65,17" />
+                            <CheckBox Canvas.Left="190" Canvas.Top="12" Content="Дубликаты" IsChecked="{Binding SaveDuplicate}" controls:ProportionalPanel.DesignSize="120,17" />
                         </controls:ProportionalPanel>
                         <Label Canvas.Left="26" Canvas.Top="17" x:Name="label18" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="162,13">
                             <TextBlock Text="Цикл создания новой папки:" TextWrapping="Wrap" />

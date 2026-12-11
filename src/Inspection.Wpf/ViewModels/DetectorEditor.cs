@@ -12,16 +12,20 @@ internal sealed class DetectorEditor : INotifyPropertyChanged
 {
     private readonly CapRecipe recipe;
     private readonly DefectSettings draft;
+    private readonly Func<Task<BitmapSource>> captureImage;
+    private bool grabbing;
     private BitmapSource? input;
     private long revision;
     private bool closed;
 
-    public DetectorEditor(DefectType type, CapRecipe recipe, DefectSettings draft, BitmapSource? input)
+    public DetectorEditor(DefectType type, CapRecipe recipe, DefectSettings draft, BitmapSource? input, Func<Task<BitmapSource>> captureImage)
     {
         Type = type;
         this.recipe = recipe;
         this.draft = draft;
         this.input = input;
+        this.captureImage = captureImage;
+        LoadCamera = new AsyncCommand(LoadCameraAsync, () => !closed && !grabbing);
         LoadImage = new AsyncCommand(LoadAsync, () => !closed);
     }
 
@@ -30,6 +34,7 @@ internal sealed class DetectorEditor : INotifyPropertyChanged
     public string Title => $"Настройка параметров · {DisplayName(Type)}";
     public string Status { get; private set; } = "Загрузите изображение";
     public ICommand LoadImage { get; }
+    public AsyncCommand LoadCamera { get; }
     public StageImages Stages { get; private set; } = new(new());
     public AdaptiveThresholdTypes[] AdaptiveTypes { get; } = Enum.GetValues<AdaptiveThresholdTypes>();
     public ThresholdTypes[] ThresholdTypes { get; } = [OpenCvSharp.ThresholdTypes.Binary, OpenCvSharp.ThresholdTypes.BinaryInv];
@@ -54,6 +59,23 @@ internal sealed class DetectorEditor : INotifyPropertyChanged
         DefectType.Underfill => "Недолив",
         _ => throw new ArgumentOutOfRangeException(nameof(type))
     };
+
+    private async Task LoadCameraAsync()
+    {
+        grabbing = true;
+        LoadCamera.Refresh();
+        try
+        {
+            input = await captureImage();
+            await RefreshAsync();
+        }
+        catch (Exception ex) { Report(ex.Message); }
+        finally
+        {
+            grabbing = false;
+            LoadCamera.Refresh();
+        }
+    }
 
     private Task LoadAsync()
     {

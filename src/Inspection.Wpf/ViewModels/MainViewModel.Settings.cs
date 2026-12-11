@@ -16,6 +16,7 @@ internal sealed partial class MainViewModel
     private readonly List<AsyncCommand> settingsCommands = [];
     private string? selectedCameraProfile;
     private string? selectedModuleProfile;
+    private EncoderCalibration calibration = new();
 
     public IReadOnlyList<string> CameraProfileNames { get; private set; } = [];
     public IReadOnlyList<string> ModuleProfileNames { get; private set; } = [];
@@ -27,7 +28,7 @@ internal sealed partial class MainViewModel
     public int ModulePulse { get; set; }
     public int ModuleCameraOffset { get; set; }
     public int ModuleRejectOffset { get; set; }
-    public string CaptureFolder => equipment.Settings.CaptureFolder ?? Path.Combine(equipment.DataFolder, "captures");
+    public string CaptureFolder => equipment.Files.ImagesFolder;
 
     public int CycleHours
     {
@@ -56,8 +57,14 @@ internal sealed partial class MainViewModel
     public ICommand SaveCameraProfile => settingsCommands[0];
     public ICommand SaveModuleProfile => settingsCommands[1];
     public ICommand RememberModule => settingsCommands[2];
-    public ICommand ChooseCaptureFolder => settingsCommands[3];
-    public ICommand OpenCaptureFolder => settingsCommands[4];
+    public bool SaveDuplicate
+    {
+        get => equipment.Settings.SaveDuplicate;
+        set { if (value != SaveDuplicate) equipment.Save(equipment.Settings with { SaveDuplicate = value }); }
+    }
+
+    public ICommand OpenCaptureFolder => settingsCommands[3];
+    public ICommand CalibrateEncoder => settingsCommands[4];
 
     public string? SelectedCameraProfile
     {
@@ -95,10 +102,10 @@ internal sealed partial class MainViewModel
         }
     }
 
-    private void InitializeSettings()
+    private void InitializeSettings(Func<EncoderCalibration, EncoderCalibration?> calibrate)
     {
-        cameraProfiles = new(Path.Combine(equipment.DataFolder, "cameras"), JsonSettings.Read<CameraOptions>);
-        moduleProfiles = new(Path.Combine(equipment.DataFolder, "modules"), JsonSettings.Read<ModuleOptions>);
+        cameraProfiles = equipment.Files.Profiles(ApplicationFiles.CameraFolder, JsonSettings.Read<CameraOptions>);
+        moduleProfiles = equipment.Files.Profiles(ApplicationFiles.ModuleFolder, JsonSettings.Read<ModuleOptions>);
         CameraProfileNames = cameraProfiles.Names();
         ModuleProfileNames = moduleProfiles.Names();
         selectedCameraProfile = equipment.Settings.CameraProfile;
@@ -113,40 +120,47 @@ internal sealed partial class MainViewModel
         {
             var profile = ReadCameraFrame();
             var name = CameraProfileName.Trim();
-            cameraProfiles.Write(name, profile);
+            if (!ProfileDialogs.Save(cameraProfiles, name, profile, "камеры"))
+                return Task.CompletedTask;
             selectedCameraProfile = CameraProfileName = name;
             CameraProfileNames = cameraProfiles.Names();
             equipment.Save(equipment.Settings with { CameraProfile = name, CameraFrame = profile });
+            ProfileDialogs.Saved("камеры", equipment.SettingsWarning);
             return Task.CompletedTask;
         }), () => CanEdit));
         settingsCommands.Add(new(() => RunAsync(() =>
         {
             var profile = ReadModule();
             var name = ModuleProfileName.Trim();
-            moduleProfiles.Write(name, profile);
+            if (!ProfileDialogs.Save(moduleProfiles, name, profile, "модуля"))
+                return Task.CompletedTask;
             selectedModuleProfile = ModuleProfileName = name;
             ModuleProfileNames = moduleProfiles.Names();
             SaveModule(profile);
+            ProfileDialogs.Saved("модуля", equipment.SettingsWarning);
             return Task.CompletedTask;
         }), () => Idle));
         settingsCommands.Add(new(() => RunAsync(() =>
         {
             SaveModule(ReadModule());
-            return Task.CompletedTask;
-        }), () => Idle));
-        settingsCommands.Add(new(() => RunAsync(() =>
-        {
-            var dialog = new OpenFolderDialog { Title = "Папка для сохранения крышек" };
-            if (Directory.Exists(CaptureFolder))
-                dialog.InitialDirectory = CaptureFolder;
-            if (dialog.ShowDialog() == true)
-                equipment.Save(equipment.Settings with { CaptureFolder = dialog.FolderName });
+            ProfileDialogs.Saved("модуля", equipment.SettingsWarning);
             return Task.CompletedTask;
         }), () => Idle));
         settingsCommands.Add(new(() => RunAsync(() =>
         {
             Directory.CreateDirectory(CaptureFolder);
             Process.Start(new ProcessStartInfo(CaptureFolder) { UseShellExecute = true });
+            return Task.CompletedTask;
+        }), () => Idle));
+        settingsCommands.Add(new(() => RunAsync(() =>
+        {
+            if (calibrate(calibration) is { } result)
+            {
+                calibration = result;
+                ModuleCameraOffset = (int)result.CameraTicks;
+                ModuleRejectOffset = (int)result.RejectTicks;
+                SaveModule(ReadModule());
+            }
             return Task.CompletedTask;
         }), () => Idle));
     }
@@ -163,6 +177,7 @@ internal sealed partial class MainViewModel
     {
         ModuleRejectEnabled = module.RejectEnabled;
         ModuleSoundEnabled = module.SoundEnabled;
+        calibration = module.Calibration ?? new();
         ModulePulse = module.PulseMs;
         ModuleCameraOffset = module.CameraOffset;
         ModuleRejectOffset = module.RejectOffset;
@@ -172,7 +187,7 @@ internal sealed partial class MainViewModel
     {
         if (ModulePulse is < 0 or > 65535 || ModuleCameraOffset is < 0 or > 65535 || ModuleRejectOffset is < 0 or > 65535)
             throw new ArgumentException("Введите значения ПР205 от 0 до 65535.");
-        return new(ModuleRejectEnabled, ModuleSoundEnabled, ModulePulse, ModuleCameraOffset, ModuleRejectOffset);
+        return new(ModuleRejectEnabled, ModuleSoundEnabled, ModulePulse, ModuleCameraOffset, ModuleRejectOffset, calibration);
     }
 
     private void SaveModule(ModuleOptions profile)

@@ -39,10 +39,12 @@ internal sealed class MvsCamera(IDevice device, CameraInfo info, Action releaseS
 
     public void Start() => Check(device.StreamGrabber.StartGrabbing(), "Запуск получения кадров");
 
-    public CameraFrame? Grab(bool includePreview)
+    public CameraFrame? Grab(bool includePreview) => Grab(includePreview, 200);
+
+    private CameraFrame? Grab(bool includePreview, uint timeoutMs)
     {
         var stream = device.StreamGrabber;
-        int result = stream.GetImageBuffer(200, out var buffer);
+        int result = stream.GetImageBuffer(timeoutMs, out var buffer);
         if (result == MvError.MV_E_NODATA && device.IsConnected)
             return null;
 
@@ -63,6 +65,70 @@ internal sealed class MvsCamera(IDevice device, CameraInfo info, Action releaseS
         {
             Check(stream.FreeImageBuffer(buffer), "Освобождение буфера кадра");
         }
+    }
+
+    public CameraFrame CaptureSingle()
+    {
+        var parameters = device.Parameters;
+        uint previousSelector = ReadEnum("TriggerSelector");
+        uint previousAcquisition = ReadEnum("AcquisitionMode");
+        uint? previousMode = null;
+        uint? previousSource = null;
+        bool started = false;
+        CameraFrame? frame = null;
+        Exception? captureError = null;
+        try
+        {
+            Check(parameters.SetEnumValueByString("TriggerSelector", "FrameStart"), "Выбор триггера кадра");
+            previousMode = ReadEnum("TriggerMode");
+            previousSource = ReadEnum("TriggerSource");
+            Check(parameters.SetEnumValueByString("AcquisitionMode", "Continuous"), "Режим получения");
+            Check(parameters.SetEnumValueByString("TriggerMode", "Off"), "Отключение триггера");
+            Check(parameters.SetEnumValueByString("TriggerSource", "Software"), "Программный триггер");
+            Check(parameters.SetEnumValueByString("TriggerMode", "On"), "Включение триггера");
+            Start();
+            started = true;
+            Check(device.StreamGrabber.ClearImageBuffer(), "Очистка буфера камеры");
+            Check(parameters.SetCommandValue("TriggerSoftware"), "Команда съёмки");
+            frame = Grab(true, 2000) ?? throw new TimeoutException("Камера не вернула кадр за 2 секунды.");
+        }
+        catch (Exception ex) { captureError = ex; }
+
+        var restoreErrors = new List<Exception>();
+        void Restore(Action action)
+        {
+            try { action(); }
+            catch (Exception error) { restoreErrors.Add(error); }
+        }
+
+        if (started)
+            Restore(Stop);
+        if (previousSource is uint source)
+        {
+            Restore(() => Check(parameters.SetEnumValueByString("TriggerMode", "Off"), "Восстановление режима триггера"));
+            Restore(() => Check(parameters.SetEnumValue("TriggerSource", source), "Восстановление источника триггера"));
+        }
+        if (previousMode is uint mode)
+            Restore(() => Check(parameters.SetEnumValue("TriggerMode", mode), "Восстановление триггера"));
+        Restore(() => Check(parameters.SetEnumValue("TriggerSelector", previousSelector), "Восстановление селектора триггера"));
+        Restore(() => Check(parameters.SetEnumValue("AcquisitionMode", previousAcquisition), "Восстановление режима получения"));
+        if (restoreErrors.Count > 0)
+        {
+            if (captureError is not null)
+                restoreErrors.Insert(0, captureError);
+            throw new CameraRestoreException("Не удалось восстановить исходный режим камеры. Проверьте настройки MVS и подключитесь снова.",
+                new AggregateException(restoreErrors));
+        }
+        if (captureError is not null)
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(captureError);
+
+        return frame!;
+    }
+
+    private uint ReadEnum(string node)
+    {
+        Check(device.Parameters.GetEnumValue(node, out var value), $"Чтение настройки {node}");
+        return value.CurEnumEntry.Value;
     }
 
     private byte[] ConvertPreview(IImage image, byte[] raw, int width, int height)

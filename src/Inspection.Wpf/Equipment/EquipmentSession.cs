@@ -5,27 +5,23 @@ using System.Net.Sockets;
 using System.Text.Json;
 using Inspection.Camera;
 using Inspection.Wpf.Settings;
+using Inspection.Wpf.Vision;
 
 namespace Inspection.Wpf.Equipment;
 
 internal sealed class EquipmentSession : IAsyncDisposable
 {
-    private static readonly string DefaultSettingsPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "CapDefectDetectorWPF", "local_config.json");
-
-    private readonly string settingsPath;
-
     public EquipmentSession(CameraSession camera, string? settingsPath = null)
     {
         Camera = camera;
-        this.settingsPath = settingsPath ?? DefaultSettingsPath;
+        Files = new ApplicationFiles(settingsPath ?? ApplicationFiles.DefaultSettingsPath);
+        Files.Initialize(migrate: settingsPath is null);
         Settings = LoadSettings();
-        if (!File.Exists(this.settingsPath))
+        if (!File.Exists(Files.SettingsPath))
             Save(Settings);
     }
 
-    public string DataFolder => Path.GetDirectoryName(settingsPath)!;
+    public ApplicationFiles Files { get; }
     public CameraSession Camera { get; }
     public Pr205Session Controller { get; } = new();
     public LocalConfig Settings { get; private set; }
@@ -82,11 +78,9 @@ internal sealed class EquipmentSession : IAsyncDisposable
     {
         try
         {
-            string previous = Path.Combine(DataFolder, "equipment.json");
-            string source = File.Exists(settingsPath) ? settingsPath : previous;
-            if (File.Exists(source))
+            if (File.Exists(Files.SettingsPath))
             {
-                var fields = JsonSettings.Read<LocalConfig>(source);
+                var fields = JsonSettings.Read<LocalConfig>(Files.SettingsPath);
                 if (fields is { CameraSerial: not null, CameraAddress: not null, ControllerAddress: not null,
                                 ControllerPort: >= 1 and <= 65535 })
                     return fields;
@@ -105,7 +99,7 @@ internal sealed class EquipmentSession : IAsyncDisposable
         SettingsWarning = null;
         try
         {
-            JsonSettings.Write(settingsPath, settings);
+            JsonSettings.Write(Files.SettingsPath, settings);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -124,8 +118,8 @@ internal sealed class EquipmentSession : IAsyncDisposable
 internal sealed record LocalConfig(string CameraSerial = "", string CameraAddress = "169.254.205.254",
     string ControllerAddress = "10.10.69.38", int ControllerPort = 502,
     string? Recipe = null, string? Detectors = null, CameraOptions? CameraFrame = null,
-    int CaptureCycleHours = 6, string? CaptureFolder = null, bool SaveGood = false, bool SaveBad = true,
-    string? CameraProfile = null, string? ModuleProfile = null, ModuleOptions? Module = null);
+    int CaptureCycleHours = 6, bool SaveGood = false, bool SaveBad = true, bool SaveDuplicate = false,
+    string? CameraProfile = null, string? ModuleProfile = null, ModuleOptions? Module = null, DefectSettings? DetectorDraft = null, DefectType[]? EnabledDetectors = null);
 
 internal sealed record ModuleOptions(bool RejectEnabled = false, bool SoundEnabled = false,
-    int PulseMs = 0, int CameraOffset = 0, int RejectOffset = 0);
+    int PulseMs = 0, int CameraOffset = 0, int RejectOffset = 0, EncoderCalibration? Calibration = null);

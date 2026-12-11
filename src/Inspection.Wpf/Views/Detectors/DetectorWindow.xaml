@@ -14,5 +14,27 @@
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Window.Resources>
-    <ContentControl x:Name="EditorContent" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="46"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="52"/>
+        </Grid.RowDefinitions>
+        <Border Background="#0455BF">
+            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="White" FontSize="16"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <ContentControl x:Name="EditorContent" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+        <TextBlock Grid.Row="2" Margin="10,4" Text="{Binding Status}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+        <DockPanel Grid.Row="3" LastChildFill="False" Margin="6">
+            <Button Content="Загрузить изображение с папки" Padding="10,6" Margin="4"
+                    Width="208" Command="{Binding LoadImage}"/>
+            <Button Content="Загрузить изображение с камеры" Padding="10,6" Margin="4"
+                    Width="215" Command="{Binding LoadCamera}"/>
+            <Button Content="Отмена" DockPanel.Dock="Right" Width="100" Margin="4" IsCancel="True"/>
+            <Button x:Name="AcceptButton" Content="ОК" DockPanel.Dock="Right" Width="100" Margin="4"
+                    IsDefault="True" Click="Accept"/>
+        </DockPanel>
+    </Grid>
 </Window>

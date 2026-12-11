@@ -47,7 +47,7 @@
                                                 <MouseBinding MouseAction="LeftClick" Command="{Binding Vision.OpenStage}" CommandParameter="{x:Static vision:ContourStage.Window}" />
                                             </Image.InputBindings>
                                         </Image>
-                                        <controls:NumericInput Canvas.Left="174" Canvas.Top="240" x:Name="capcolorUpDown" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Recipe.CapsColor, ValidatesOnExceptions=True}" Minimum="1" Maximum="255" Increment="1" controls:ProportionalPanel.DesignSize="75,21" />
+                                        <controls:NumericInput Canvas.Left="174" Canvas.Top="240" x:Name="capcolorUpDown" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Recipe.CapsColor, ValidatesOnExceptions=True, UpdateSourceTrigger=PropertyChanged}" Minimum="1" Maximum="255" Increment="1" controls:ProportionalPanel.DesignSize="75,21" />
                                         <Image Canvas.Left="342" Canvas.Top="6" x:Name="morphColorReceptParamSmallPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="75,170" Source="{Binding Vision.Morphology}" Cursor="Hand">
                                             <Image.InputBindings>
                                                 <MouseBinding MouseAction="LeftClick" Command="{Binding Vision.OpenStage}" CommandParameter="{x:Static vision:ContourStage.Morphology}" />
@@ -58,7 +58,7 @@
                                                 <MouseBinding MouseAction="LeftClick" Command="{Binding Vision.OpenStage}" CommandParameter="{x:Static vision:ContourStage.Corrected}" />
                                             </Image.InputBindings>
                                         </Image>
-                                        <controls:NumericInput Canvas.Left="90" Canvas.Top="240" x:Name="saturationColorUpDown" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Recipe.CameraSaturation, ValidatesOnExceptions=True}" Minimum="128" Maximum="255" Increment="1" controls:ProportionalPanel.DesignSize="75,21" />
+                                        <controls:NumericInput Canvas.Left="90" Canvas.Top="240" x:Name="saturationColorUpDown" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Recipe.CameraSaturation, ValidatesOnExceptions=True, UpdateSourceTrigger=PropertyChanged}" Minimum="128" Maximum="255" Increment="1" controls:ProportionalPanel.DesignSize="75,21" />
                                         <Label Canvas.Left="6" Canvas.Top="182" x:Name="label13" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="75,44">
                                             <TextBlock Text="Оригинал" TextWrapping="Wrap" />
                                         </Label>
@@ -77,7 +77,7 @@
                                         <Label Canvas.Left="510" Canvas.Top="182" x:Name="label49" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="76,44">
                                             <TextBlock Text="Контур" TextWrapping="Wrap" />
                                         </Label>
-                                        <controls:NumericInput Canvas.Left="426" Canvas.Top="240" x:Name="contourCorrectionColorUpDown" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Recipe.ContourCorrectionColor, ValidatesOnExceptions=True}" Minimum="0.50" Maximum="2" Increment="0.05" controls:ProportionalPanel.DesignSize="75,21" />
+                                        <controls:NumericInput Canvas.Left="426" Canvas.Top="240" x:Name="contourCorrectionColorUpDown" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Recipe.ContourCorrectionColor, ValidatesOnExceptions=True, UpdateSourceTrigger=PropertyChanged}" Minimum="0.50" Maximum="2" Increment="0.05" controls:ProportionalPanel.DesignSize="75,21" />
                                     </controls:ProportionalPanel>
                                 </controls:ProportionalPanel>
                             </TabItem>
@@ -125,7 +125,7 @@
                                                 <MouseBinding MouseAction="LeftClick" Command="{Binding Vision.OpenStage}" CommandParameter="{x:Static vision:ContourStage.Corrected}" />
                                             </Image.InputBindings>
                                         </Image>
-                                        <controls:NumericInput Canvas.Left="208" Canvas.Top="246" x:Name="medianFilterUpDown" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Recipe.MedianFilter, ValidatesOnExceptions=True}" Minimum="1" Maximum="9" Increment="2" controls:ProportionalPanel.DesignSize="81,21" />
+                                        <controls:NumericInput Canvas.Left="208" Canvas.Top="246" x:Name="medianFilterUpDown" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Recipe.MedianFilter, ValidatesOnExceptions=True, UpdateSourceTrigger=PropertyChanged}" Minimum="1" Maximum="9" Increment="2" controls:ProportionalPanel.DesignSize="81,21" />
                                         <Label Canvas.Left="6" Canvas.Top="186" x:Name="label69" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="90,45">
                                             <TextBlock Text="Оригинал" TextWrapping="Wrap" />
                                         </Label>
@@ -141,9 +141,9 @@
                                         <Label Canvas.Left="501" Canvas.Top="186" x:Name="label74" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="91,45">
                                             <TextBlock Text="Контур" TextWrapping="Wrap" />
                                         </Label>
-                                        <controls:NumericInput Canvas.Left="406" Canvas.Top="246" x:Name="contourCorrectionBlackOrBrownUpDown" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Recipe.ContourCorrectionBlackOrBrown, ValidatesOnExceptions=True}" Minimum="0.50" Maximum="2" Increment="0.05" controls:ProportionalPanel.DesignSize="81,21" />
-                                        <controls:NumericInput Canvas.Left="307" Canvas.Top="246" x:Name="cannyUpDown" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Recipe.CannyThreshold, ValidatesOnExceptions=True}" Minimum="0" Maximum="255" Increment="1" controls:ProportionalPanel.DesignSize="81,21" />
-                                        <controls:NumericInput Canvas.Left="112" Canvas.Top="246" x:Name="saturationBlackOrBrownUpDown" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Recipe.CameraSaturationBlackOrBrown, ValidatesOnExceptions=True}" Minimum="128" Maximum="255" Increment="1" controls:ProportionalPanel.DesignSize="75,21" />
+                                        <controls:NumericInput Canvas.Left="406" Canvas.Top="246" x:Name="contourCorrectionBlackOrBrownUpDown" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Recipe.ContourCorrectionBlackOrBrown, ValidatesOnExceptions=True, UpdateSourceTrigger=PropertyChanged}" Minimum="0.50" Maximum="2" Increment="0.05" controls:ProportionalPanel.DesignSize="81,21" />
+                                        <controls:NumericInput Canvas.Left="307" Canvas.Top="246" x:Name="cannyUpDown" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Recipe.CannyThreshold, ValidatesOnExceptions=True, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Maximum="255" Increment="1" controls:ProportionalPanel.DesignSize="81,21" />
+                                        <controls:NumericInput Canvas.Left="112" Canvas.Top="246" x:Name="saturationBlackOrBrownUpDown" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Recipe.CameraSaturationBlackOrBrown, ValidatesOnExceptions=True, UpdateSourceTrigger=PropertyChanged}" Minimum="128" Maximum="255" Increment="1" controls:ProportionalPanel.DesignSize="75,21" />
                                     </controls:ProportionalPanel>
                                 </controls:ProportionalPanel>
                             </TabItem>
@@ -176,7 +176,6 @@
                                             <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Vision.SelectedCapType}" ItemsSource="{Binding Vision.CapTypes}" Canvas.Left="7" Canvas.Top="32" controls:ProportionalPanel.DesignSize="271,27" />
                                             <TextBlock Text="Контрастность крышки" Canvas.Left="7" Canvas.Top="72" controls:ProportionalPanel.DesignSize="271,18" />
                                             <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Vision.SelectedContrast}" ItemsSource="{Binding Vision.Contrasts}" IsEnabled="{Binding Vision.CanChooseContrast}" Canvas.Left="7" Canvas.Top="92" controls:ProportionalPanel.DesignSize="271,27" />
-                                            <TextBlock Text="{Binding Vision.Status}" TextWrapping="Wrap" Canvas.Left="7" Canvas.Top="130" controls:ProportionalPanel.DesignSize="271,60" />
                                         </controls:ProportionalPanel>
                                     </controls:ProportionalPanel>
                                 </GroupBox>

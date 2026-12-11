@@ -1,0 +1,36 @@
+<Window x:Class="Inspection.Wpf.EncoderCalibrationWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Настройка расстояний" Width="560" SizeToContent="Height"
+        ResizeMode="NoResize" WindowStartupLocation="CenterOwner" Background="White"
+        FontFamily="Segoe UI" FontSize="13">
+    <Grid Margin="12">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="130"/></Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="33"/><RowDefinition Height="33"/><RowDefinition Height="33"/><RowDefinition Height="33"/>
+            <RowDefinition Height="30"/><RowDefinition Height="30"/><RowDefinition Height="30"/><RowDefinition Height="30"/>
+            <RowDefinition Height="Auto"/><RowDefinition Height="40"/>
+        </Grid.RowDefinitions>
+        <Label Target="{Binding ElementName=Diameter}" Content="Диаметр колеса энкодера, мм" VerticalContentAlignment="Center"/>
+        <TextBox x:Name="Diameter" Grid.Column="1" Margin="4" TextChanged="Recalculate"/>
+        <Label Target="{Binding ElementName=Pulses}" Grid.Row="1" Content="Разрядность энкодера, тиков на оборот" VerticalContentAlignment="Center"/>
+        <TextBox x:Name="Pulses" Grid.Row="1" Grid.Column="1" Margin="4" TextChanged="Recalculate"/>
+        <Label Target="{Binding ElementName=ToCamera}" Grid.Row="2" Content="Расстояние от датчика до камеры, мм" VerticalContentAlignment="Center"/>
+        <TextBox x:Name="ToCamera" Grid.Row="2" Grid.Column="1" Margin="4" TextChanged="Recalculate"/>
+        <Label Target="{Binding ElementName=ToReject}" Grid.Row="3" Content="Расстояние от датчика до отбраковщика, мм" VerticalContentAlignment="Center"/>
+        <TextBox x:Name="ToReject" Grid.Row="3" Grid.Column="1" Margin="4" TextChanged="Recalculate"/>
+        <TextBlock Grid.Row="4" VerticalAlignment="Center" Text="Миллиметров на тик"/>
+        <TextBlock x:Name="MillimetersPerTick" Grid.Row="4" Grid.Column="1" VerticalAlignment="Center" Margin="4"/>
+        <TextBlock Grid.Row="5" VerticalAlignment="Center" Text="Тиков на миллиметр"/>
+        <TextBlock x:Name="TicksPerMillimeter" Grid.Row="5" Grid.Column="1" VerticalAlignment="Center" Margin="4"/>
+        <TextBlock Grid.Row="6" VerticalAlignment="Center" Text="До камеры, тиков"/>
+        <TextBlock x:Name="CameraTicks" Grid.Row="6" Grid.Column="1" VerticalAlignment="Center" Margin="4"/>
+        <TextBlock Grid.Row="7" VerticalAlignment="Center" Text="До отбраковщика, тиков"/>
+        <TextBlock x:Name="RejectTicks" Grid.Row="7" Grid.Column="1" VerticalAlignment="Center" Margin="4"/>
+        <TextBlock x:Name="Status" Grid.Row="8" Grid.ColumnSpan="2" Foreground="Firebrick" TextWrapping="Wrap"/>
+        <StackPanel Grid.Row="9" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button x:Name="AcceptButton" Content="ОК" Width="100" Margin="4" IsDefault="True" Click="Accept"/>
+            <Button Content="Отмена" Width="100" Margin="4" IsCancel="True"/>
+        </StackPanel>
+    </Grid>
+</Window>

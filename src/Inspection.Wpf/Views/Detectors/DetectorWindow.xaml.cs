@@ -18,6 +18,7 @@ public partial class DetectorWindow : Window
         this.editor = editor;
         InitializeComponent();
         Title = editor.Title;
+        DataContext = editor;
         var (width, height) = editor.Type switch
         {
             DefectType.Ovality => (880, 525),
@@ -38,7 +39,6 @@ public partial class DetectorWindow : Window
         AddHandler(ComboBox.SelectionChangedEvent, new SelectionChangedEventHandler((_, _) => QueuePreview()));
         AddHandler(CheckBox.CheckedEvent, new RoutedEventHandler((_, _) => QueuePreview()));
         AddHandler(CheckBox.UncheckedEvent, new RoutedEventHandler((_, _) => QueuePreview()));
-        AddHandler(Button.ClickEvent, new RoutedEventHandler(OnButtonClick));
     }
 
     private async void OnFirstRender(object? sender, EventArgs e)
@@ -70,10 +70,8 @@ public partial class DetectorWindow : Window
         finally { rendering = false; }
     }
 
-    private void OnButtonClick(object sender, RoutedEventArgs e)
+    private void Accept(object sender, RoutedEventArgs e)
     {
-        if (e.Source is not Button { Tag: "Accept" })
-            return;
         try
         {
             NumericInput.ValidateVisibleValues(EditorContent);

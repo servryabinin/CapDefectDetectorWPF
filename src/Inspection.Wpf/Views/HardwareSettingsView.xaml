@@ -106,12 +106,8 @@
                                                 <Label Canvas.Left="3" Canvas.Top="54" x:Name="label27" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="258,27">
                                                     <TextBlock Text="Время сдува, мс" TextWrapping="Wrap" />
                                                 </Label>
-                                                <Label Canvas.Left="3" Canvas.Top="81" x:Name="distanceFromSensorToCameraLb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="258,27">
-                                                    <TextBlock Text="Расстояние от датчика до камеры, шаги:" TextWrapping="Wrap" />
-                                                </Label>
-                                                <Label Canvas.Left="3" Canvas.Top="108" x:Name="distanceFromSensorToBreakerLb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="258,31">
-                                                    <TextBlock Text="Расстояние от датчика до сдува, шаги" TextWrapping="Wrap" />
-                                                </Label>
+                                                <Button Canvas.Left="3" Canvas.Top="81" x:Name="distanceFromSensorToCameraLb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" controls:ProportionalPanel.DesignSize="258,27" Content="Расстояние от датчика до камеры, шаги:" Command="{Binding CalibrateEncoder}" Background="Transparent" Foreground="#0455BF" Cursor="Hand" />
+                                                <Button Canvas.Left="3" Canvas.Top="108" x:Name="distanceFromSensorToBreakerLb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" controls:ProportionalPanel.DesignSize="258,31" Content="Расстояние от датчика до сдува, шаги" Command="{Binding CalibrateEncoder}" Background="Transparent" Foreground="#0455BF" Cursor="Hand" />
                                             </controls:ProportionalPanel>
                                             <controls:ProportionalPanel Canvas.Left="390" Canvas.Top="3" x:Name="tableLayoutPanel55" controls:ProportionalPanel.DesignSize="187,139">
                                                 <Label Canvas.Left="50" Canvas.Top="92" x:Name="moduleSettingsStatusLabel" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="87,13">

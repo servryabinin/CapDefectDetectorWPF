@@ -1,110 +1,139 @@
-<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:controls="clr-namespace:Inspection.Wpf.Controls">
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:controls="clr-namespace:Inspection.Wpf.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <DataTemplate x:Key="InclusionLayout">
-        <controls:ProportionalPanel controls:ProportionalPanel.DesignSize="1437,558" Background="White">
-            <controls:ProportionalPanel Canvas.Left="0" Canvas.Top="0" x:Name="tableLayoutPanel2" controls:ProportionalPanel.DesignSize="1437,558" Background="White">
-                <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="58" x:Name="tableLayoutPanel4" controls:ProportionalPanel.DesignSize="1431,450">
-                    <Border BorderBrush="#B0B0B0" BorderThickness="1" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="1431,450"/>
-                    <Label Canvas.Left="967" Canvas.Top="285" x:Name="label15" controls:ProportionalPanel.DesignSize="204,13" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                        <TextBlock Text="Ограничения размеров вкраплений" TextWrapping="Wrap" />
-                    </Label>
-                    <Label Canvas.Left="793" Canvas.Top="285" x:Name="label10" controls:ProportionalPanel.DesignSize="78,13" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                        <TextBlock Text="Морфология" TextWrapping="Wrap" />
-                    </Label>
-                    <Label Canvas.Left="522" Canvas.Top="285" x:Name="label3" controls:ProportionalPanel.DesignSize="145,13" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                        <TextBlock Text="Адаптивная бинаризация" TextWrapping="Wrap" />
-                    </Label>
-                    <Image Canvas.Left="1192" Canvas.Top="6" x:Name="inclusionSettings_inclusionResultPb" controls:ProportionalPanel.DesignSize="233,264" Source="{Binding Stages[Итог]}" Stretch="Uniform" />
-                    <Image Canvas.Left="955" Canvas.Top="6" x:Name="inclusionSettings_inclusionContoursPb" controls:ProportionalPanel.DesignSize="228,264" Source="{Binding Stages[Ограничения размеров вкраплений]}" Stretch="Uniform" />
-                    <Image Canvas.Left="718" Canvas.Top="6" x:Name="inclusionSettings_inclusionMorphologyPb" controls:ProportionalPanel.DesignSize="228,264" Source="{Binding Stages[Морфология]}" Stretch="Uniform" />
-                    <Image Canvas.Left="244" Canvas.Top="6" x:Name="inclusionSettings_inclusionCroppedPb" controls:ProportionalPanel.DesignSize="228,264" Source="{Binding Stages[Регион]}" Stretch="Uniform" />
-                    <Image Canvas.Left="6" Canvas.Top="6" x:Name="inclusionSettings_inclusionOriginalPb" controls:ProportionalPanel.DesignSize="229,264" Source="{Binding Stages[Оригинал]}" Stretch="Uniform" />
-                    <Image Canvas.Left="481" Canvas.Top="6" x:Name="inclusionSettings_inclusionBinaryPb" controls:ProportionalPanel.DesignSize="228,264" Source="{Binding Stages[Адаптивная бинаризация]}" Stretch="Uniform" />
-                    <Label Canvas.Left="89" Canvas.Top="284" x:Name="label1" controls:ProportionalPanel.DesignSize="62,15" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                        <TextBlock Text="Оригинал" TextWrapping="Wrap" />
-                    </Label>
-                    <Label Canvas.Left="1292" Canvas.Top="284" x:Name="label4" controls:ProportionalPanel.DesignSize="33,15" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                        <TextBlock Text="Итог" TextWrapping="Wrap" />
-                    </Label>
-                    <Label Canvas.Left="335" Canvas.Top="285" x:Name="label60" controls:ProportionalPanel.DesignSize="45,13" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                        <TextBlock Text="Регион" TextWrapping="Wrap" />
-                    </Label>
-                    <controls:ProportionalPanel Canvas.Left="244" Canvas.Top="314" x:Name="tableLayoutPanel1" controls:ProportionalPanel.DesignSize="228,130">
-                        <Border BorderBrush="#B0B0B0" BorderThickness="1" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="228,130"/>
-                        <Label Canvas.Left="24" Canvas.Top="4" x:Name="label9" controls:ProportionalPanel.DesignSize="100,26" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                            <TextBlock Text="Коэффициент от радиуса крышки:" TextWrapping="Wrap" />
-                        </Label>
-                        <controls:NumericInput Canvas.Left="151" Canvas.Top="6" x:Name="inclusionSettings_circleCoefNumUpD" controls:ProportionalPanel.DesignSize="71,21" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Parameters.CoefCapRadiusInclusion, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0.10" Maximum="0.99" Increment="0.01" />
-                    </controls:ProportionalPanel>
-                    <controls:ProportionalPanel Canvas.Left="481" Canvas.Top="314" x:Name="tableLayoutPanel3" controls:ProportionalPanel.DesignSize="228,130">
-                        <Border BorderBrush="#B0B0B0" BorderThickness="1" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="228,130"/>
-                        <controls:NumericInput Canvas.Left="151" Canvas.Top="101" x:Name="inclusionSettings_cNumUd" controls:ProportionalPanel.DesignSize="71,21" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Parameters.C, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="-20" Maximum="20" Increment="1" />
-                        <controls:NumericInput Canvas.Left="151" Canvas.Top="68" x:Name="inclusionSettings_blockSizeNumUd" controls:ProportionalPanel.DesignSize="71,21" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Parameters.BlockSize, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="3" Maximum="51" Increment="2" />
-                        <Label Canvas.Left="6" Canvas.Top="41" x:Name="label6" controls:ProportionalPanel.DesignSize="106,13" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                            <TextBlock Text="Тип бинаризации:" TextWrapping="Wrap" />
-                        </Label>
-                        <Label Canvas.Left="6" Canvas.Top="10" x:Name="label5" controls:ProportionalPanel.DesignSize="90,13" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                            <TextBlock Text="Тип алгоритма:" TextWrapping="Wrap" />
-                        </Label>
-                        <Label Canvas.Left="6" Canvas.Top="72" x:Name="label7" controls:ProportionalPanel.DesignSize="77,13" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                            <TextBlock Text="Размер окна:" TextWrapping="Wrap" />
-                        </Label>
-                        <Label Canvas.Left="6" Canvas.Top="105" x:Name="label8" controls:ProportionalPanel.DesignSize="90,13" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                            <TextBlock Text="Сдвиг фильтра:" TextWrapping="Wrap" />
-                        </Label>
-                        <ComboBox Canvas.Left="151" Canvas.Top="6" x:Name="inclusionSettings_adaptiveThresholdTypesCb" controls:ProportionalPanel.DesignSize="71,23" SelectedItem="{Binding Parameters.AdaptiveType}" ItemsSource="{Binding AdaptiveTypes}" />
-                        <ComboBox Canvas.Left="151" Canvas.Top="37" x:Name="inclusionSettings_thresholdTypesCb" controls:ProportionalPanel.DesignSize="71,23" SelectedItem="{Binding Parameters.ThresholdType}" ItemsSource="{Binding ThresholdTypes}" />
-                    </controls:ProportionalPanel>
-                    <controls:ProportionalPanel Canvas.Left="718" Canvas.Top="314" x:Name="tableLayoutPanel5" controls:ProportionalPanel.DesignSize="228,130">
-                        <Border BorderBrush="#B0B0B0" BorderThickness="1" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="228,130"/>
-                        <controls:NumericInput Canvas.Left="151" Canvas.Top="101" x:Name="inclusionSettings_iterationsNumUd" controls:ProportionalPanel.DesignSize="71,21" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Parameters.MorphIterations, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="1" Maximum="10" Increment="1" />
-                        <controls:NumericInput Canvas.Left="151" Canvas.Top="37" x:Name="inclusionSettings_kernelSizeNumUd" controls:ProportionalPanel.DesignSize="71,21" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Parameters.KernelSize, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="1" Maximum="15" Increment="2" />
-                        <ComboBox Canvas.Left="151" Canvas.Top="6" x:Name="inclusionSettings_morphTypesCb" controls:ProportionalPanel.DesignSize="71,23" SelectedItem="{Binding Parameters.MorphType}" ItemsSource="{Binding MorphTypes}" />
-                        <Label Canvas.Left="6" Canvas.Top="41" x:Name="label11" controls:ProportionalPanel.DesignSize="76,13" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                            <TextBlock Text="Размер ядра:" TextWrapping="Wrap" />
-                        </Label>
-                        <Label Canvas.Left="6" Canvas.Top="10" x:Name="label12" controls:ProportionalPanel.DesignSize="103,13" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                            <TextBlock Text="Тип морфологии:" TextWrapping="Wrap" />
-                        </Label>
-                        <Label Canvas.Left="6" Canvas.Top="66" x:Name="label13" controls:ProportionalPanel.DesignSize="133,26" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                            <TextBlock Text="Тип структурирующего элемента:" TextWrapping="Wrap" />
-                        </Label>
-                        <Label Canvas.Left="6" Canvas.Top="105" x:Name="label14" controls:ProportionalPanel.DesignSize="127,13" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                            <TextBlock Text="Количество итераций:" TextWrapping="Wrap" />
-                        </Label>
-                        <ComboBox Canvas.Left="151" Canvas.Top="68" x:Name="inclusionSettings_morphShapesCb" controls:ProportionalPanel.DesignSize="71,23" SelectedItem="{Binding Parameters.MorphShape}" ItemsSource="{Binding MorphShapes}" />
-                    </controls:ProportionalPanel>
-                    <controls:ProportionalPanel Canvas.Left="955" Canvas.Top="314" x:Name="tableLayoutPanel6" controls:ProportionalPanel.DesignSize="228,130">
-                        <Border BorderBrush="#B0B0B0" BorderThickness="1" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="228,130"/>
-                        <Label Canvas.Left="6" Canvas.Top="35" x:Name="label22" controls:ProportionalPanel.DesignSize="136,26" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                            <TextBlock Text="Максимальная площадь вкрапления:" TextWrapping="Wrap" />
-                        </Label>
-                        <Label Canvas.Left="6" Canvas.Top="4" x:Name="label23" controls:ProportionalPanel.DesignSize="136,26" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                            <TextBlock Text="Минимальная площадь вкрапления:" TextWrapping="Wrap" />
-                        </Label>
-                        <Label Canvas.Left="6" Canvas.Top="65" x:Name="label24" controls:ProportionalPanel.DesignSize="85,28" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                            <TextBlock Text="Коэффициент округлости вкраплений:" TextWrapping="Wrap" />
-                        </Label>
-                        <controls:NumericInput Canvas.Left="151" Canvas.Top="68" x:Name="inclusionSettings_inclusionCircleCoefNumUd" controls:ProportionalPanel.DesignSize="71,21" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Parameters.InclusionThreshold, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0.1" Maximum="1" Increment="0.01" />
-                        <controls:NumericInput Canvas.Left="151" Canvas.Top="6" x:Name="inclusionSettings_inclusionMinSquareNumUd" controls:ProportionalPanel.DesignSize="71,21" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Parameters.MinAreaInclusion, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="1" Maximum="10000" Increment="1" />
-                        <controls:NumericInput Canvas.Left="151" Canvas.Top="37" x:Name="inclusionSettings_inclusionMaxSquareNumUd" controls:ProportionalPanel.DesignSize="71,21" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Parameters.MaxAreaInclusion, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="1" Maximum="10000" Increment="1" />
-                    </controls:ProportionalPanel>
-                    <controls:ProportionalPanel Canvas.Left="1192" Canvas.Top="314" x:Name="tableLayoutPanel8" controls:ProportionalPanel.DesignSize="233,130">
-                        <Label Canvas.Left="79" Canvas.Top="50" x:Name="inclusionSettings_resultLabel" controls:ProportionalPanel.DesignSize="74,30" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="21.00" FontWeight="Bold" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" ToolTip="{Binding Status}">
-                            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
-                        </Label>
-                    </controls:ProportionalPanel>
-                </controls:ProportionalPanel>
-                <Label Canvas.Left="0" Canvas.Top="0" x:Name="label2" controls:ProportionalPanel.DesignSize="1437,55" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="16.00" FontWeight="Bold" Foreground="White" Background="#0455BF" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
-                    <TextBlock Text="Настройка параметров Вкрапления" TextWrapping="Wrap" />
-                </Label>
-                <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="514" x:Name="tableLayoutPanel7" controls:ProportionalPanel.DesignSize="1431,41">
-                    <Button Canvas.Left="3" Canvas.Top="3" x:Name="inclusionSettings_loadImageForInclusionSettingsBt" controls:ProportionalPanel.DesignSize="241,35" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Загрузить изображение с папки" Command="{Binding LoadImage}" />
-                    <Button Canvas.Left="1190" Canvas.Top="3" x:Name="inclusionSettings_okBt" controls:ProportionalPanel.DesignSize="115,35" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="OK" Tag="Accept" IsDefault="True" />
-                    <Button Canvas.Left="1311" Canvas.Top="3" x:Name="inclusionSettings_cancelBt" controls:ProportionalPanel.DesignSize="117,35" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Отмена" IsCancel="True" />
-                </controls:ProportionalPanel>
-            </controls:ProportionalPanel>
-        </controls:ProportionalPanel>
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+            <Grid Width="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" Margin="0,6" MinWidth="1020">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" MinHeight="155" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Image x:Name="inclusionSettings_inclusionOriginalPb" Source="{Binding Stages[Оригинал]}" Stretch="Uniform" MaxHeight="220" Grid.Column="0" Margin="4" />
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="0">
+                    <TextBlock Text="Оригинал" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
+                </Border>
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,0,1,1" Padding="5" Margin="2,0" Grid.Row="2" Grid.Column="0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="76" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions />
+                    </Grid>
+                </Border>
+                <Image x:Name="inclusionSettings_inclusionCroppedPb" Source="{Binding Stages[Регион]}" Stretch="Uniform" MaxHeight="220" Grid.Column="1" Margin="4" />
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="1">
+                    <TextBlock Text="Регион" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
+                </Border>
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,0,1,1" Padding="5" Margin="2,0" Grid.Row="2" Grid.Column="1">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="76" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" MinHeight="31" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Коэффициент от радиуса крышки:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="0" />
+                        <controls:NumericInput x:Name="inclusionSettings_circleCoefNumUpD" Text="{Binding Parameters.CoefCapRadiusInclusion, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0.10" Maximum="0.99" Increment="0.01" Grid.Column="1" MinHeight="24" Grid.Row="0" Margin="0,4" VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+                <Image x:Name="inclusionSettings_inclusionBinaryPb" Source="{Binding Stages[Адаптивная бинаризация]}" Stretch="Uniform" MaxHeight="220" Grid.Column="2" Margin="4" />
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="2">
+                    <TextBlock Text="Адаптивная бинаризация" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
+                </Border>
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,0,1,1" Padding="5" Margin="2,0" Grid.Row="2" Grid.Column="2">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="76" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" MinHeight="31" />
+                            <RowDefinition Height="Auto" MinHeight="31" />
+                            <RowDefinition Height="Auto" MinHeight="31" />
+                            <RowDefinition Height="Auto" MinHeight="31" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Тип алгоритма:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="0" />
+                        <ComboBox x:Name="inclusionSettings_adaptiveThresholdTypesCb" SelectedItem="{Binding Parameters.AdaptiveType}" ItemsSource="{Binding AdaptiveTypes}" Grid.Column="1" MinHeight="24" Grid.Row="0" Margin="0,4" VerticalAlignment="Center" />
+                        <TextBlock Text="Тип бинаризации:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="1" />
+                        <ComboBox x:Name="inclusionSettings_thresholdTypesCb" SelectedItem="{Binding Parameters.ThresholdType}" ItemsSource="{Binding ThresholdTypes}" Grid.Column="1" MinHeight="24" Grid.Row="1" Margin="0,4" VerticalAlignment="Center" />
+                        <TextBlock Text="Размер окна:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="2" />
+                        <controls:NumericInput x:Name="inclusionSettings_blockSizeNumUd" Text="{Binding Parameters.BlockSize, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="3" Maximum="51" Increment="2" Grid.Column="1" MinHeight="24" Grid.Row="2" Margin="0,4" VerticalAlignment="Center" />
+                        <TextBlock Text="Сдвиг фильтра:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="3" />
+                        <controls:NumericInput x:Name="inclusionSettings_cNumUd" Text="{Binding Parameters.C, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="-20" Maximum="20" Increment="1" Grid.Column="1" MinHeight="24" Grid.Row="3" Margin="0,4" VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+                <Image x:Name="inclusionSettings_inclusionMorphologyPb" Source="{Binding Stages[Морфология]}" Stretch="Uniform" MaxHeight="220" Grid.Column="3" Margin="4" />
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="3">
+                    <TextBlock Text="Морфология" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
+                </Border>
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,0,1,1" Padding="5" Margin="2,0" Grid.Row="2" Grid.Column="3">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="76" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" MinHeight="31" />
+                            <RowDefinition Height="Auto" MinHeight="31" />
+                            <RowDefinition Height="Auto" MinHeight="31" />
+                            <RowDefinition Height="Auto" MinHeight="31" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Тип морфологии:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="0" />
+                        <ComboBox x:Name="inclusionSettings_morphTypesCb" SelectedItem="{Binding Parameters.MorphType}" ItemsSource="{Binding MorphTypes}" Grid.Column="1" MinHeight="24" Grid.Row="0" Margin="0,4" VerticalAlignment="Center" />
+                        <TextBlock Text="Размер ядра:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="1" />
+                        <controls:NumericInput x:Name="inclusionSettings_kernelSizeNumUd" Text="{Binding Parameters.KernelSize, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="1" Maximum="15" Increment="2" Grid.Column="1" MinHeight="24" Grid.Row="1" Margin="0,4" VerticalAlignment="Center" />
+                        <TextBlock Text="Форма ядра:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="2" />
+                        <ComboBox x:Name="inclusionSettings_morphShapesCb" SelectedItem="{Binding Parameters.MorphShape}" ItemsSource="{Binding MorphShapes}" Grid.Column="1" MinHeight="24" Grid.Row="2" Margin="0,4" VerticalAlignment="Center" />
+                        <TextBlock Text="Количество итераций:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="3" />
+                        <controls:NumericInput x:Name="inclusionSettings_iterationsNumUd" Text="{Binding Parameters.MorphIterations, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="1" Maximum="10" Increment="1" Grid.Column="1" MinHeight="24" Grid.Row="3" Margin="0,4" VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+                <Image x:Name="inclusionSettings_inclusionContoursPb" Source="{Binding Stages[Ограничения размеров вкраплений]}" Stretch="Uniform" MaxHeight="220" Grid.Column="4" Margin="4" />
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="4">
+                    <TextBlock Text="Ограничения размеров вкраплений" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
+                </Border>
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,0,1,1" Padding="5" Margin="2,0" Grid.Row="2" Grid.Column="4">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="76" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" MinHeight="31" />
+                            <RowDefinition Height="Auto" MinHeight="31" />
+                            <RowDefinition Height="Auto" MinHeight="31" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Минимальная площадь вкрапления:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="0" />
+                        <controls:NumericInput x:Name="inclusionSettings_inclusionMinSquareNumUd" Text="{Binding Parameters.MinAreaInclusion, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="1" Maximum="10000" Increment="1" Grid.Column="1" MinHeight="24" Grid.Row="0" Margin="0,4" VerticalAlignment="Center" />
+                        <TextBlock Text="Максимальная площадь вкрапления:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="1" />
+                        <controls:NumericInput x:Name="inclusionSettings_inclusionMaxSquareNumUd" Text="{Binding Parameters.MaxAreaInclusion, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="1" Maximum="10000" Increment="1" Grid.Column="1" MinHeight="24" Grid.Row="1" Margin="0,4" VerticalAlignment="Center" />
+                        <TextBlock Text="Коэффициент округлости вкраплений:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="2" />
+                        <controls:NumericInput x:Name="inclusionSettings_inclusionCircleCoefNumUd" Text="{Binding Parameters.InclusionThreshold, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0.1" Maximum="1" Increment="0.01" Grid.Column="1" MinHeight="24" Grid.Row="2" Margin="0,4" VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+                <Image x:Name="inclusionSettings_inclusionResultPb" Source="{Binding Stages[Итог]}" Stretch="Uniform" MaxHeight="220" Grid.Column="5" Margin="4" />
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="5">
+                    <TextBlock Text="Итог" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
+                </Border>
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,0,1,1" Padding="5" Margin="2,0" Grid.Row="2" Grid.Column="5">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="76" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions />
+                    </Grid>
+                </Border>
+            </Grid>
+        </ScrollViewer>
     </DataTemplate>
 </ResourceDictionary>

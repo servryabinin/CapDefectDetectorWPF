@@ -1,107 +1,142 @@
-<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:controls="clr-namespace:Inspection.Wpf.Controls">
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:controls="clr-namespace:Inspection.Wpf.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <DataTemplate x:Key="UnderfillLayout">
-        <controls:ProportionalPanel controls:ProportionalPanel.DesignSize="1587,550" Background="White">
-            <controls:ProportionalPanel Canvas.Left="0" Canvas.Top="0" x:Name="tableLayoutPanel1" controls:ProportionalPanel.DesignSize="1587,550" Background="White">
-                <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel2" controls:ProportionalPanel.DesignSize="1581,544">
-                    <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="492" x:Name="tableLayoutPanel7" controls:ProportionalPanel.DesignSize="1575,49">
-                        <Button Canvas.Left="3" Canvas.Top="3" x:Name="underfillSettings_loadImageForUnderfillSettingsBt" controls:ProportionalPanel.DesignSize="225,43" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Загрузить изображение с папки" Command="{Binding LoadImage}" />
-                        <Button Canvas.Left="1347" Canvas.Top="3" x:Name="underfillSettings_okBt" controls:ProportionalPanel.DesignSize="113,43" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="OK" Tag="Accept" IsDefault="True" />
-                        <Button Canvas.Left="1466" Canvas.Top="3" x:Name="underfillSettings_cancelBt" controls:ProportionalPanel.DesignSize="106,43" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Отмена" IsCancel="True" />
-                    </controls:ProportionalPanel>
-                    <Label Canvas.Left="0" Canvas.Top="0" x:Name="label2" controls:ProportionalPanel.DesignSize="1581,54" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="16.00" FontWeight="Bold" Foreground="White" Background="#0455BF" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
-                        <TextBlock Text="Настройка параметров Недолива" TextWrapping="Wrap" />
-                    </Label>
-                    <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="57" x:Name="tableLayoutPanel3" controls:ProportionalPanel.DesignSize="1575,429">
-                        <Border BorderBrush="#B0B0B0" BorderThickness="1" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="1575,429"/>
-                        <Image Canvas.Left="1350" Canvas.Top="6" x:Name="underfillSettings_underfillResultPb" controls:ProportionalPanel.DesignSize="219,251" Source="{Binding Stages[Итог]}" Stretch="Uniform" />
-                        <Image Canvas.Left="1126" Canvas.Top="6" x:Name="underfillSettings_underfillSignalPb" controls:ProportionalPanel.DesignSize="215,251" Source="{Binding Stages[Сигнал]}" Stretch="Uniform" />
-                        <Image Canvas.Left="902" Canvas.Top="6" x:Name="underfillSettings_underfillStripePb" controls:ProportionalPanel.DesignSize="215,251" Source="{Binding Stages[Развёртка]}" Stretch="Uniform" />
-                        <Image Canvas.Left="678" Canvas.Top="6" x:Name="underfillSettings_underfillMaskPb" controls:ProportionalPanel.DesignSize="215,251" Source="{Binding Stages[Маска коронки]}" Stretch="Uniform" />
-                        <Image Canvas.Left="454" Canvas.Top="6" x:Name="underfillSettings_underfillEllipsePb" controls:ProportionalPanel.DesignSize="215,251" Source="{Binding Stages[Эллипсы]}" Stretch="Uniform" />
-                        <Image Canvas.Left="230" Canvas.Top="6" x:Name="underfillSettings_underfillColorCorrectedPb" controls:ProportionalPanel.DesignSize="215,251" Source="{Binding Stages[Коррекция цвета]}" Stretch="Uniform" />
-                        <Image Canvas.Left="6" Canvas.Top="6" x:Name="underfillSettings_underfillOriginPb" controls:ProportionalPanel.DesignSize="215,251" Source="{Binding Stages[Оригинал]}" Stretch="Uniform" />
-                        <Label Canvas.Left="82" Canvas.Top="270" x:Name="label1" controls:ProportionalPanel.DesignSize="62,15" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                            <TextBlock Text="Оригинал" TextWrapping="Wrap" />
-                        </Label>
-                        <Label Canvas.Left="263" Canvas.Top="270" x:Name="label3" controls:ProportionalPanel.DesignSize="148,15" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                            <TextBlock Text="Цветокоррекция крышки" TextWrapping="Wrap" />
-                        </Label>
-                        <controls:ProportionalPanel Canvas.Left="230" Canvas.Top="299" x:Name="tableLayoutPanel4" controls:ProportionalPanel.DesignSize="215,124">
-                            <Border BorderBrush="#B0B0B0" BorderThickness="1" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="215,124"/>
-                            <Label Canvas.Left="6" Canvas.Top="39" x:Name="label9" controls:ProportionalPanel.DesignSize="106,15" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                                <TextBlock Text="Обесцветить фон:" TextWrapping="Wrap" />
-                            </Label>
-                            <controls:NumericInput Canvas.Left="142" Canvas.Top="6" x:Name="underfillSettings_UnderFillcapsColorNumUd" controls:ProportionalPanel.DesignSize="67,23" Text="{Binding Parameters.CapsColor, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0" Maximum="255" Increment="1" />
-                            <Label Canvas.Left="6" Canvas.Top="9" x:Name="label4" controls:ProportionalPanel.DesignSize="122,15" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                                <TextBlock Text="Цветокорр. крышки:" TextWrapping="Wrap" />
-                            </Label>
-                            <Label Canvas.Left="6" Canvas.Top="69" x:Name="label10" controls:ProportionalPanel.DesignSize="91,15" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                                <TextBlock Text="Норм. яркость:" TextWrapping="Wrap" />
-                            </Label>
-                            <Label Canvas.Left="6" Canvas.Top="99" x:Name="label11" controls:ProportionalPanel.DesignSize="87,15" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                                <TextBlock Text="Сохр. деталей:" TextWrapping="Wrap" />
-                            </Label>
-                            <CheckBox Canvas.Left="168" Canvas.Top="39" x:Name="underfillSettings_decolorizeBackgroundChb" controls:ProportionalPanel.DesignSize="15,14" Content="" IsChecked="{Binding Parameters.DecolorizeBackground}" />
-                            <CheckBox Canvas.Left="168" Canvas.Top="69" x:Name="underfillSettings_normalizeBrightnessChb" controls:ProportionalPanel.DesignSize="15,14" Content="" IsChecked="{Binding Parameters.NormalizeBrightness}" />
-                            <CheckBox Canvas.Left="168" Canvas.Top="100" x:Name="underfillSettings_preserveDetailsChb" controls:ProportionalPanel.DesignSize="15,14" Content="" IsChecked="{Binding Parameters.PreserveDetails}" />
-                        </controls:ProportionalPanel>
-                        <Label Canvas.Left="510" Canvas.Top="270" x:Name="label5" controls:ProportionalPanel.DesignSize="103,15" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                            <TextBlock Text="Обрезка коронки" TextWrapping="Wrap" />
-                        </Label>
-                        <controls:ProportionalPanel Canvas.Left="454" Canvas.Top="299" x:Name="tableLayoutPanel5" controls:ProportionalPanel.DesignSize="215,124">
-                            <Border BorderBrush="#B0B0B0" BorderThickness="1" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="215,124"/>
-                            <controls:NumericInput Canvas.Left="142" Canvas.Top="6" x:Name="underfillSettings_coefCapRadiusUnderFillNumUd" controls:ProportionalPanel.DesignSize="67,23" Text="{Binding Parameters.CoefCapRadiusUnderFill, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0.01" Maximum="1" Increment="0.01" />
-                            <Label Canvas.Left="6" Canvas.Top="3" x:Name="label62" controls:ProportionalPanel.DesignSize="105,26" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                                <TextBlock Text="Часть радиуса для обрезки коронки:" TextWrapping="Wrap" />
-                            </Label>
-                        </controls:ProportionalPanel>
-                        <Label Canvas.Left="743" Canvas.Top="270" x:Name="label21" controls:ProportionalPanel.DesignSize="84,15" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                            <TextBlock Text="Маска кольца" TextWrapping="Wrap" />
-                        </Label>
-                        <controls:ProportionalPanel Canvas.Left="678" Canvas.Top="299" x:Name="tableLayoutPanel6" controls:ProportionalPanel.DesignSize="215,124">
-                            <Border BorderBrush="#B0B0B0" BorderThickness="1" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="215,124"/>
-                            <controls:NumericInput Canvas.Left="144" Canvas.Top="36" x:Name="underfillSettings_rectHeightCoefNumUd" controls:ProportionalPanel.DesignSize="62,23" Text="{Binding Parameters.RectHeightCoef, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0" Maximum="1" Increment="0.01" />
-                            <controls:NumericInput Canvas.Left="145" Canvas.Top="6" x:Name="underfillSettings_innerOffsetNumUd" controls:ProportionalPanel.DesignSize="61,23" Text="{Binding Parameters.InnerOffset, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0" Maximum="30" Increment="1" />
-                            <Label Canvas.Left="6" Canvas.Top="10" x:Name="label6" controls:ProportionalPanel.DesignSize="111,13" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                                <TextBlock Text="Внутренний отступ:" TextWrapping="Wrap" />
-                            </Label>
-                            <Label Canvas.Left="6" Canvas.Top="33" x:Name="label7" controls:ProportionalPanel.DesignSize="127,26" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                                <TextBlock Text="Коэффициент высоты коронки:" TextWrapping="Wrap" />
-                            </Label>
-                        </controls:ProportionalPanel>
-                        <Label Canvas.Left="956" Canvas.Top="270" x:Name="label25" controls:ProportionalPanel.DesignSize="107,15" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                            <TextBlock Text="Разворот коронки" TextWrapping="Wrap" />
-                        </Label>
-                        <controls:ProportionalPanel Canvas.Left="902" Canvas.Top="299" x:Name="tableLayoutPanel8" controls:ProportionalPanel.DesignSize="215,124">
-                            <Border BorderBrush="#B0B0B0" BorderThickness="1" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="215,124"/>
-                            <controls:NumericInput Canvas.Left="148" Canvas.Top="6" x:Name="underfillSettings_underFillRectWidthNumUd" controls:ProportionalPanel.DesignSize="54,23" Text="{Binding Parameters.UnderfillRectWidth, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="64" Maximum="1024" Increment="32" />
-                            <Label Canvas.Left="6" Canvas.Top="3" x:Name="label8" controls:ProportionalPanel.DesignSize="124,26" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                                <TextBlock Text="Ширина вырезанной коронки:" TextWrapping="Wrap" />
-                            </Label>
-                        </controls:ProportionalPanel>
-                        <Label Canvas.Left="1195" Canvas.Top="270" x:Name="label27" controls:ProportionalPanel.DesignSize="76,15" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                            <TextBlock Text="Сигнал (FFT)" TextWrapping="Wrap" />
-                        </Label>
-                        <controls:ProportionalPanel Canvas.Left="1126" Canvas.Top="299" x:Name="tableLayoutPanel9" controls:ProportionalPanel.DesignSize="215,124">
-                            <Border BorderBrush="#B0B0B0" BorderThickness="1" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="215,124"/>
-                            <controls:NumericInput Canvas.Left="148" Canvas.Top="6" x:Name="underfillSettings_corrugationsCountForUnderFillNumUd" controls:ProportionalPanel.DesignSize="54,23" Text="{Binding Parameters.CorrugationsCountForUnderFill, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="1" Maximum="20" Increment="1" />
-                            <Label Canvas.Left="6" Canvas.Top="3" x:Name="label61" controls:ProportionalPanel.DesignSize="125,26" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                                <TextBlock Text="Количество зубцов на коронке:" TextWrapping="Wrap" />
-                            </Label>
-                        </controls:ProportionalPanel>
-                        <Label Canvas.Left="1443" Canvas.Top="270" x:Name="label29" controls:ProportionalPanel.DesignSize="33,15" HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
-                            <TextBlock Text="Итог" TextWrapping="Wrap" />
-                        </Label>
-                        <controls:ProportionalPanel Canvas.Left="1350" Canvas.Top="299" x:Name="tableLayoutPanel10" controls:ProportionalPanel.DesignSize="219,124">
-                            <Label Canvas.Left="72" Canvas.Top="47" x:Name="underfillSettings_resultLabel" controls:ProportionalPanel.DesignSize="74,30" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="21.00" FontWeight="Bold" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" ToolTip="{Binding Status}">
-                                <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
-                            </Label>
-                        </controls:ProportionalPanel>
-                    </controls:ProportionalPanel>
-                </controls:ProportionalPanel>
-            </controls:ProportionalPanel>
-        </controls:ProportionalPanel>
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+            <Grid Width="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" Margin="0,6" MinWidth="1190">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" MinHeight="155" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Image x:Name="underfillSettings_underfillOriginPb" Source="{Binding Stages[Оригинал]}" Stretch="Uniform" MaxHeight="220" Grid.Column="0" Margin="4" />
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="0">
+                    <TextBlock Text="Оригинал" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
+                </Border>
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,0,1,1" Padding="5" Margin="2,0" Grid.Row="2" Grid.Column="0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="76" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions />
+                    </Grid>
+                </Border>
+                <Image x:Name="underfillSettings_underfillColorCorrectedPb" Source="{Binding Stages[Коррекция цвета]}" Stretch="Uniform" MaxHeight="220" Grid.Column="1" Margin="4" />
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="1">
+                    <TextBlock Text="Коррекция цвета" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
+                </Border>
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,0,1,1" Padding="5" Margin="2,0" Grid.Row="2" Grid.Column="1">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="76" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" MinHeight="31" />
+                            <RowDefinition Height="Auto" MinHeight="31" />
+                            <RowDefinition Height="Auto" MinHeight="31" />
+                            <RowDefinition Height="Auto" MinHeight="31" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Цветокорр. крышки:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="0" />
+                        <controls:NumericInput x:Name="underfillSettings_UnderFillcapsColorNumUd" Text="{Binding Parameters.CapsColor, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0" Maximum="255" Increment="1" Grid.Column="1" MinHeight="24" Grid.Row="0" Margin="0,4" VerticalAlignment="Center" />
+                        <CheckBox x:Name="underfillSettings_decolorizeBackgroundChb" IsChecked="{Binding Parameters.DecolorizeBackground}" Grid.ColumnSpan="2" VerticalAlignment="Center" Grid.Row="1" Margin="0,4"><TextBlock Text="Обесцвечивать фон" TextWrapping="Wrap"/></CheckBox>
+                        <CheckBox x:Name="underfillSettings_normalizeBrightnessChb" IsChecked="{Binding Parameters.NormalizeBrightness}" Grid.ColumnSpan="2" VerticalAlignment="Center" Grid.Row="2" Margin="0,4"><TextBlock Text="Нормализовать яркость" TextWrapping="Wrap"/></CheckBox>
+                        <CheckBox x:Name="underfillSettings_preserveDetailsChb" IsChecked="{Binding Parameters.PreserveDetails}" Grid.ColumnSpan="2" VerticalAlignment="Center" Grid.Row="3" Margin="0,4"><TextBlock Text="Сохранять детали" TextWrapping="Wrap"/></CheckBox>
+                    </Grid>
+                </Border>
+                <Image x:Name="underfillSettings_underfillEllipsePb" Source="{Binding Stages[Эллипсы]}" Stretch="Uniform" MaxHeight="220" Grid.Column="2" Margin="4" />
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="2">
+                    <TextBlock Text="Эллипсы" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
+                </Border>
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,0,1,1" Padding="5" Margin="2,0" Grid.Row="2" Grid.Column="2">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="76" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" MinHeight="31" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Часть радиуса для обрезки коронки:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="0" />
+                        <controls:NumericInput x:Name="underfillSettings_coefCapRadiusUnderFillNumUd" Text="{Binding Parameters.CoefCapRadiusUnderFill, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0.01" Maximum="1" Increment="0.01" Grid.Column="1" MinHeight="24" Grid.Row="0" Margin="0,4" VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+                <Image x:Name="underfillSettings_underfillMaskPb" Source="{Binding Stages[Маска коронки]}" Stretch="Uniform" MaxHeight="220" Grid.Column="3" Margin="4" />
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="3">
+                    <TextBlock Text="Маска коронки" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
+                </Border>
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,0,1,1" Padding="5" Margin="2,0" Grid.Row="2" Grid.Column="3">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="76" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" MinHeight="31" />
+                            <RowDefinition Height="Auto" MinHeight="31" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Внутренний отступ:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="0" />
+                        <controls:NumericInput x:Name="underfillSettings_innerOffsetNumUd" Text="{Binding Parameters.InnerOffset, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0" Maximum="30" Increment="1" Grid.Column="1" MinHeight="24" Grid.Row="0" Margin="0,4" VerticalAlignment="Center" />
+                        <TextBlock Text="Коэффициент высоты коронки:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="1" />
+                        <controls:NumericInput x:Name="underfillSettings_rectHeightCoefNumUd" Text="{Binding Parameters.RectHeightCoef, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0" Maximum="1" Increment="0.01" Grid.Column="1" MinHeight="24" Grid.Row="1" Margin="0,4" VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+                <Image x:Name="underfillSettings_underfillStripePb" Source="{Binding Stages[Развёртка]}" Stretch="Uniform" MaxHeight="220" Grid.Column="4" Margin="4" />
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="4">
+                    <TextBlock Text="Развёртка" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
+                </Border>
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,0,1,1" Padding="5" Margin="2,0" Grid.Row="2" Grid.Column="4">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="76" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" MinHeight="31" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Ширина вырезанной коронки:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="0" />
+                        <controls:NumericInput x:Name="underfillSettings_underFillRectWidthNumUd" Text="{Binding Parameters.UnderfillRectWidth, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="64" Maximum="1024" Increment="32" Grid.Column="1" MinHeight="24" Grid.Row="0" Margin="0,4" VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+                <Image x:Name="underfillSettings_underfillSignalPb" Source="{Binding Stages[Сигнал]}" Stretch="Uniform" MaxHeight="220" Grid.Column="5" Margin="4" />
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="5">
+                    <TextBlock Text="Сигнал" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
+                </Border>
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,0,1,1" Padding="5" Margin="2,0" Grid.Row="2" Grid.Column="5">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="76" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" MinHeight="31" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Количество зубцов на коронке:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="0" />
+                        <controls:NumericInput x:Name="underfillSettings_corrugationsCountForUnderFillNumUd" Text="{Binding Parameters.CorrugationsCountForUnderFill, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="1" Maximum="20" Increment="1" Grid.Column="1" MinHeight="24" Grid.Row="0" Margin="0,4" VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+                <Image x:Name="underfillSettings_underfillResultPb" Source="{Binding Stages[Итог]}" Stretch="Uniform" MaxHeight="220" Grid.Column="6" Margin="4" />
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="6">
+                    <TextBlock Text="Итог" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
+                </Border>
+                <Border BorderBrush="#D0D0D0" BorderThickness="0,0,1,1" Padding="5" Margin="2,0" Grid.Row="2" Grid.Column="6">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="76" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions />
+                    </Grid>
+                </Border>
+            </Grid>
+        </ScrollViewer>
     </DataTemplate>
 </ResourceDictionary>
