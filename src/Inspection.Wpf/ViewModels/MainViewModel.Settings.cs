@@ -265,7 +265,7 @@ internal sealed partial class MainViewModel
         Add(ModuleRegisterKey.RejectEnabled, "Разрешить отбраковку", moduleRejectEnabled ? "1" : "0", registers.BreakerAllowRegister);
         Add(ModuleRegisterKey.SoundEnabled, "Разрешить звуковой сигнал", moduleSoundEnabled ? "1" : "0", registers.SoundSignalAllowRegister);
         Add(ModuleRegisterKey.ConnectTest, "Проверка соединения", "—", registers.ConnectTestRegister, signal: true);
-        Add(ModuleRegisterKey.QualitySignal, "Результат крышки", "—", registers.QualitySignalRegister, signal: true);
+        Add(ModuleRegisterKey.QualitySignal, "Сигнал качества", "—", registers.QualitySignalRegister, signal: true);
         Add(ModuleRegisterKey.StartRecognition, "Анализ: запущен/отключен", "—", registers.StartRecognizeProcessingRegister, signal: true);
         Add(ModuleRegisterKey.ApplicationActive, "ПО: включено/запущено", "—", registers.IsApplicationActiveRegister, signal: true);
 

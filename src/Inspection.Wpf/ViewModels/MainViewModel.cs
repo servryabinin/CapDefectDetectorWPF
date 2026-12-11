@@ -90,6 +90,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     public string ControllerAddress => equipment.ModuleSettings.Address;
     public int ControllerPort => equipment.ModuleSettings.Port;
     public string ControllerStatus => equipment.Controller.IsConnected ? "Подключён" : "Не подключён";
+    public Brush ControllerStatusBrush => equipment.Controller.IsConnected ? Brushes.ForestGreen : Brushes.Firebrick;
     public string? ControllerError => equipment.Controller.Error;
     public string Width { get; set; } = "496";
     public string Height { get; set; } = "532";
