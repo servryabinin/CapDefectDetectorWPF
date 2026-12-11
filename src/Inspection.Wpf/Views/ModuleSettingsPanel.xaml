@@ -1,9 +1,11 @@
-<Window x:Class="Inspection.Wpf.ModuleSettingsWindow"
+<UserControl x:Class="Inspection.Wpf.ModuleSettingsPanel"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:Inspection.Wpf.Controls"
-        Title="Настройки модуля ПР205" Width="860" Height="720" MinWidth="700" MinHeight="560"
-        WindowStartupLocation="CenterOwner" Background="White" FontFamily="Segoe UI" FontSize="12">
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="860" d:DesignHeight="720"
+        Background="White" FontFamily="Segoe UI" FontSize="12">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="16">
             <GroupBox Header="Подключение ПР205" FontWeight="Bold" Padding="12">
@@ -103,4 +105,4 @@
             <TextBlock Text="{Binding ModuleStatus}" Foreground="{Binding ModuleStatusBrush}" FontWeight="Bold" Margin="2,8,0,0" HorizontalAlignment="Right"/>
         </StackPanel>
     </ScrollViewer>
-</Window>
+</UserControl>

@@ -1,9 +1,11 @@
-<Window x:Class="Inspection.Wpf.CameraSettingsWindow"
+<UserControl x:Class="Inspection.Wpf.CameraSettingsPanel"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:Inspection.Wpf.Controls"
-        Title="Настройки камеры" Width="650" Height="430" MinWidth="560" MinHeight="360"
-        WindowStartupLocation="CenterOwner" Background="White" FontFamily="Segoe UI" FontSize="12">
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="650" d:DesignHeight="430"
+        Background="White" FontFamily="Segoe UI" FontSize="12">
     <Grid Margin="16">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
         <GroupBox Header="Подключение камеры" FontWeight="Bold" Padding="12">
@@ -43,4 +45,4 @@
             </Grid>
         </GroupBox>
     </Grid>
-</Window>
+</UserControl>
