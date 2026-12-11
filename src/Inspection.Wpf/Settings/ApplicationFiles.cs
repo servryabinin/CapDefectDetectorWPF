@@ -21,8 +21,7 @@ internal sealed class ApplicationFiles(string settingsPath)
     {
         foreach (var folder in new[] { RecipeFolder, DetectorsFolder, CameraFolder, ModuleFolder })
             Directory.CreateDirectory(Path.Combine(SettingsFolder, folder));
-        foreach (var folder in new[] { "OK", "NG", "Duplicate" })
-            Directory.CreateDirectory(Path.Combine(ImagesFolder, folder));
+        Directory.CreateDirectory(ImagesFolder);
         if (migrate)
             MigrateSettings();
     }

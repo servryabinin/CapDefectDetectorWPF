@@ -10,6 +10,7 @@ namespace Inspection.Wpf.ViewModels;
 
 internal sealed class DetectorEditor : INotifyPropertyChanged
 {
+    public sealed record Choice<T>(T Value, string Label);
     private readonly CapRecipe recipe;
     private readonly DefectSettings draft;
     private readonly Func<Task<BitmapSource>> captureImage;
@@ -32,7 +33,9 @@ internal sealed class DetectorEditor : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
     public DefectType Type { get; }
     public string Title => $"Настройка параметров · {DisplayName(Type)}";
-    public string Status { get; private set; } = "Загрузите изображение";
+    public string Status { get; private set; } = "";
+    public bool HasResult => Status is "OK" or "NG";
+    public string Error { get; private set; } = "";
     public ICommand LoadImage { get; }
     public AsyncCommand LoadCamera { get; }
     public StageImages Stages { get; private set; } = new(new());
@@ -40,6 +43,42 @@ internal sealed class DetectorEditor : INotifyPropertyChanged
     public ThresholdTypes[] ThresholdTypes { get; } = [OpenCvSharp.ThresholdTypes.Binary, OpenCvSharp.ThresholdTypes.BinaryInv];
     public MorphTypes[] MorphTypes { get; } = Enum.GetValues<MorphTypes>();
     public MorphShapes[] MorphShapes { get; } = Enum.GetValues<MorphShapes>();
+    public IReadOnlyList<Choice<CapType>> CapTypes { get; } =
+    [
+        new(CapType.Unspecified, "Не указано"), new(CapType.Dark, "Крышка черная/коричневая"),
+        new(CapType.Colorless, "Крышка бесцветная (белая, серая и т.д.)"), new(CapType.Colored, "Крышка цветная")
+    ];
+    public IReadOnlyList<Choice<CapContrast>> Contrasts { get; } =
+    [
+        new(CapContrast.Unspecified, "Не указано"),
+        new(CapContrast.Low, "Крышка слабоконтрастная (желтая, оранжевая, и т.д.)"),
+        new(CapContrast.High, "Крышка сильноконтрастная (зеленая, синяя и т.д.)")
+    ];
+    public bool CanChooseContrast => ((DefectSettings)Parameters).Underfill.CapType == CapType.Colored;
+    public CapType SelectedUnderfillCapType
+    {
+        get => ((DefectSettings)Parameters).Underfill.CapType;
+        set
+        {
+            var underfill = ((DefectSettings)Parameters).Underfill;
+            if (underfill.CapType == value) return;
+            underfill.CapType = value;
+            if (value != CapType.Colored) underfill.Contrast = CapContrast.Unspecified;
+            PropertyChanged?.Invoke(this, new(nameof(SelectedUnderfillCapType)));
+            PropertyChanged?.Invoke(this, new(nameof(SelectedUnderfillContrast)));
+            PropertyChanged?.Invoke(this, new(nameof(CanChooseContrast)));
+        }
+    }
+    public CapContrast SelectedUnderfillContrast
+    {
+        get => ((DefectSettings)Parameters).Underfill.Contrast;
+        set
+        {
+            if (!CanChooseContrast) return;
+            ((DefectSettings)Parameters).Underfill.Contrast = value;
+            PropertyChanged?.Invoke(this, new(nameof(SelectedUnderfillContrast)));
+        }
+    }
     public object Parameters => Type switch
     {
         DefectType.Ovality => draft.Ovality,
@@ -106,7 +145,7 @@ internal sealed class DetectorEditor : INotifyPropertyChanged
     public void Report(string message)
     {
         revision++;
-        Status = message;
+        Error = message;
         Notify();
     }
 
@@ -131,13 +170,15 @@ internal sealed class DetectorEditor : INotifyPropertyChanged
                 return;
             Stages = new(views);
             Status = failed ? "NG" : "OK";
+            Error = "";
         }
         catch (Exception ex)
         {
             if (request != revision || closed)
                 return;
             Stages = new(new() { ["Оригинал"] = image });
-            Status = ex.Message;
+            Status = "";
+            Error = ex.Message;
         }
         Notify();
     }
@@ -151,5 +192,7 @@ internal sealed class DetectorEditor : INotifyPropertyChanged
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Stages)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Status)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasResult)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Error)));
     }
 }

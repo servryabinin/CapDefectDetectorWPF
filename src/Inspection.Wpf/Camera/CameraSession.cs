@@ -33,6 +33,42 @@ public sealed class CameraSession(ICameraProvider provider)
         finally { lifecycle.Release(); }
     }
 
+    public async Task<CameraFrame> CaptureSetupFrameAsync()
+    {
+        await lifecycle.WaitAsync();
+        try
+        {
+            if (worker == null)
+                return await Task.Run((camera ?? throw new InvalidOperationException("Сначала подключите камеру.")).CaptureSingle);
+
+            // While acquisition is running the most recent triggered image is the desired setup frame.
+            return LatestPreview ?? await WaitForPreviewAsync(TimeSpan.FromSeconds(2));
+        }
+        finally { lifecycle.Release(); }
+    }
+
+    private async Task<CameraFrame> WaitForPreviewAsync(TimeSpan timeout)
+    {
+        var completion = new TaskCompletionSource<CameraFrame>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnFrame(CameraFrame frame)
+        {
+            if (frame.PreviewBgr24 is not null)
+                completion.TrySetResult(frame);
+        }
+        FrameReceived += OnFrame;
+        try
+        {
+            if (LatestPreview is { } latest)
+                return latest;
+            return await completion.Task.WaitAsync(timeout);
+        }
+        catch (TimeoutException ex)
+        {
+            throw new TimeoutException("Поток запущен, но камера пока не выдала кадр. Дождитесь следующего срабатывания датчика.", ex);
+        }
+        finally { FrameReceived -= OnFrame; }
+    }
+
     private async Task WithDeviceAsync(Func<Task> action)
     {
         await lifecycle.WaitAsync();

@@ -44,7 +44,7 @@
                 </Border>
                 <Image x:Name="ovalitySettings_ovalityResultPb" Source="{Binding Stages[Итог]}" Stretch="Uniform" MaxHeight="220" Grid.Column="2" Margin="4" />
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="2">
-                    <TextBlock Text="Итог" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"><TextBlock Text="Итог" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold"/><TextBlock Text="{Binding Status}" TextWrapping="Wrap" TextAlignment="Center" FontWeight="Bold"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding HasResult}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger><DataTrigger Binding="{Binding Status}" Value="OK"><Setter Property="Foreground" Value="ForestGreen"/></DataTrigger><DataTrigger Binding="{Binding Status}" Value="NG"><Setter Property="Foreground" Value="Red"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></StackPanel>
                 </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,0,1,1" Padding="5" Margin="2,0" Grid.Row="2" Grid.Column="2">
                     <Grid>

@@ -186,7 +186,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         capturingSetup = true;
         try
         {
-            var frame = await session.CaptureSingleAsync();
+            var frame = await session.CaptureSetupFrameAsync();
             var info = frame.Info;
             var bitmap = BitmapSource.Create(info.Width, info.Height, 96, 96,
                 PixelFormats.Bgr24, null, frame.PreviewBgr24!, info.Width * 3);
@@ -228,6 +228,8 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
 
     private void RenderPreview()
     {
+        try { Vision.EnsureImageCycleFolder(DateTimeOffset.Now); }
+        catch (Exception ex) { System.Diagnostics.Trace.TraceWarning(ex.ToString()); }
         if (lastControllerStatus != equipment.Controller.IsConnected)
         {
             lastControllerStatus = equipment.Controller.IsConnected;

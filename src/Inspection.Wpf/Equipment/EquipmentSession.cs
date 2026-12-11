@@ -16,8 +16,17 @@ internal sealed class EquipmentSession : IAsyncDisposable
         Camera = camera;
         Files = new ApplicationFiles(settingsPath ?? ApplicationFiles.DefaultSettingsPath);
         Files.Initialize(migrate: settingsPath is null);
-        Settings = LoadSettings();
-        if (!File.Exists(Files.SettingsPath))
+        var loaded = LoadSettings();
+        var startupTime = DateTimeOffset.Now;
+        var cycleStart = loaded.CycleStartedAt ?? new DateTimeOffset(startupTime.Year, startupTime.Month, startupTime.Day,
+            startupTime.Hour, startupTime.Minute, 0, startupTime.Offset);
+        Settings = loaded with
+        {
+            SaveBad = true,
+            SaveDuplicate = true,
+            CycleStartedAt = cycleStart
+        };
+        if (!File.Exists(Files.SettingsPath) || Settings != loaded)
             Save(Settings);
     }
 
@@ -118,8 +127,9 @@ internal sealed class EquipmentSession : IAsyncDisposable
 internal sealed record LocalConfig(string CameraSerial = "", string CameraAddress = "169.254.205.254",
     string ControllerAddress = "10.10.69.38", int ControllerPort = 502,
     string? Recipe = null, string? Detectors = null, CameraOptions? CameraFrame = null,
-    int CaptureCycleHours = 6, bool SaveGood = false, bool SaveBad = true, bool SaveDuplicate = false,
-    string? CameraProfile = null, string? ModuleProfile = null, ModuleOptions? Module = null, DefectSettings? DetectorDraft = null, DefectType[]? EnabledDetectors = null);
+    int CaptureCycleHours = 6, bool SaveGood = false, bool SaveBad = true, bool SaveDuplicate = true,
+    string? CameraProfile = null, string? ModuleProfile = null, ModuleOptions? Module = null, DefectSettings? DetectorDraft = null, DefectType[]? EnabledDetectors = null,
+    DateTimeOffset? CycleStartedAt = null);
 
 internal sealed record ModuleOptions(bool RejectEnabled = false, bool SoundEnabled = false,
     int PulseMs = 0, int CameraOffset = 0, int RejectOffset = 0, EncoderCalibration? Calibration = null);

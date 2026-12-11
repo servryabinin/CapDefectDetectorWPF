@@ -38,7 +38,11 @@ internal sealed partial class MainViewModel
             if (value is < 1 or > 24)
                 throw new ArgumentOutOfRangeException(nameof(value), "Цикл сохранения должен быть от 1 до 24 часов.");
             if (value != CycleHours)
-                equipment.Save(equipment.Settings with { CaptureCycleHours = value });
+            {
+                var now = DateTimeOffset.Now;
+                var anchor = new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0, now.Offset);
+                equipment.Save(equipment.Settings with { CaptureCycleHours = value, CycleStartedAt = anchor });
+            }
         }
     }
 

@@ -70,26 +70,19 @@ internal sealed class MvsCamera(IDevice device, CameraInfo info, Action releaseS
     public CameraFrame CaptureSingle()
     {
         var parameters = device.Parameters;
-        uint previousSelector = ReadEnum("TriggerSelector");
         uint previousAcquisition = ReadEnum("AcquisitionMode");
-        uint? previousMode = null;
-        uint? previousSource = null;
+        uint previousMode = ReadEnum("TriggerMode");
         bool started = false;
         CameraFrame? frame = null;
         Exception? captureError = null;
         try
         {
-            Check(parameters.SetEnumValueByString("TriggerSelector", "FrameStart"), "Выбор триггера кадра");
-            previousMode = ReadEnum("TriggerMode");
-            previousSource = ReadEnum("TriggerSource");
             Check(parameters.SetEnumValueByString("AcquisitionMode", "Continuous"), "Режим получения");
-            Check(parameters.SetEnumValueByString("TriggerMode", "Off"), "Отключение триггера");
-            Check(parameters.SetEnumValueByString("TriggerSource", "Software"), "Программный триггер");
-            Check(parameters.SetEnumValueByString("TriggerMode", "On"), "Включение триггера");
+            // Setup capture is a free-running acquisition. Do not select or fire a software trigger.
+            Check(parameters.SetEnumValueByString("TriggerMode", "Off"), "Временный запуск потока камеры");
             Start();
             started = true;
             Check(device.StreamGrabber.ClearImageBuffer(), "Очистка буфера камеры");
-            Check(parameters.SetCommandValue("TriggerSoftware"), "Команда съёмки");
             frame = Grab(true, 2000) ?? throw new TimeoutException("Камера не вернула кадр за 2 секунды.");
         }
         catch (Exception ex) { captureError = ex; }
@@ -103,14 +96,7 @@ internal sealed class MvsCamera(IDevice device, CameraInfo info, Action releaseS
 
         if (started)
             Restore(Stop);
-        if (previousSource is uint source)
-        {
-            Restore(() => Check(parameters.SetEnumValueByString("TriggerMode", "Off"), "Восстановление режима триггера"));
-            Restore(() => Check(parameters.SetEnumValue("TriggerSource", source), "Восстановление источника триггера"));
-        }
-        if (previousMode is uint mode)
-            Restore(() => Check(parameters.SetEnumValue("TriggerMode", mode), "Восстановление триггера"));
-        Restore(() => Check(parameters.SetEnumValue("TriggerSelector", previousSelector), "Восстановление селектора триггера"));
+        Restore(() => Check(parameters.SetEnumValue("TriggerMode", previousMode), "Восстановление режима получения кадра"));
         Restore(() => Check(parameters.SetEnumValue("AcquisitionMode", previousAcquisition), "Восстановление режима получения"));
         if (restoreErrors.Count > 0)
         {

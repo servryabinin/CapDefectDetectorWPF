@@ -9,9 +9,8 @@ namespace Inspection.Wpf.Vision
     {
 
         private readonly byte _capsColor;
-        private readonly bool _decolorizeBackground;
-        private readonly bool _normalizeBrightness;
-        private readonly bool _preserveDetails;
+        private readonly CapType _capType;
+        private readonly CapContrast _contrast;
 
         private readonly double _coefCapRadiusUnderFill;
 
@@ -29,9 +28,8 @@ namespace Inspection.Wpf.Vision
         public CapUnderfillDefectUtils(UnderfillDefectSettings settings)
         {
             _capsColor = settings.CapsColor;
-            _decolorizeBackground = settings.DecolorizeBackground;
-            _normalizeBrightness = settings.NormalizeBrightness;
-            _preserveDetails = settings.PreserveDetails;
+            _capType = settings.CapType;
+            _contrast = settings.Contrast;
 
             _coefCapRadiusUnderFill = settings.CoefCapRadiusUnderFill;
             _rectHeightCoef = settings.RectHeightCoef;
@@ -56,7 +54,10 @@ namespace Inspection.Wpf.Vision
             {
                 Mat result = image.Clone();
 
-                CapContourUtils.NonlinearBackgroundDecolorization(result,_capsColor,_decolorizeBackground,_normalizeBrightness,_preserveDetails);
+                bool colored = _capType == CapType.Colored;
+                bool lowContrast = colored && _contrast == CapContrast.Low;
+                bool highContrast = colored && _contrast == CapContrast.High;
+                CapContourUtils.NonlinearBackgroundDecolorization(result, _capsColor, colored, lowContrast, highContrast);
 
                 return result;
             }

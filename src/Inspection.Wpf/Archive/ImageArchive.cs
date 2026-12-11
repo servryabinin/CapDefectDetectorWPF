@@ -9,6 +9,19 @@ internal enum ImageCategory { OK, NG, Duplicate }
 
 internal sealed class ImageArchive(string root)
 {
+    private string? ensuredCycle;
+    public string EnsureCurrentCycle(LocalConfig settings, DateTimeOffset now)
+    {
+        var cycleStart = GetCycleStart(settings, now);
+        var folder = Path.Combine(root, cycleStart.ToString("dd-MM-yyyy HH-mm", CultureInfo.InvariantCulture));
+        if (string.Equals(folder, ensuredCycle, StringComparison.OrdinalIgnoreCase))
+            return folder;
+        foreach (var category in Enum.GetNames<ImageCategory>())
+            Directory.CreateDirectory(Path.Combine(folder, category));
+        ensuredCycle = folder;
+        return folder;
+    }
+
     public string? Save(Mat image, ImageCategory category, LocalConfig settings, DateTimeOffset capturedAt)
     {
         bool enabled = category switch
@@ -22,10 +35,7 @@ internal sealed class ImageArchive(string root)
             return null;
 
         var local = capturedAt.LocalDateTime;
-        int hours = Math.Clamp(settings.CaptureCycleHours, 1, 24);
-        var cycleStart = local.Date.AddHours(local.Hour / hours * hours);
-        string cycle = cycleStart.ToString("yyyy-MM-dd_HH-mm", CultureInfo.InvariantCulture);
-        string folder = Path.Combine(root, category.ToString(), cycle);
+        string folder = Path.Combine(EnsureCurrentCycle(settings, capturedAt), category.ToString());
         Directory.CreateDirectory(folder);
         string prefix = local.ToString("yyyy-MM-dd_HH-mm-ss-fff", CultureInfo.InvariantCulture);
         string filename = Path.Combine(folder, $"{prefix}_{Guid.NewGuid():N}.png");
@@ -43,5 +53,20 @@ internal sealed class ImageArchive(string root)
                 File.Delete(temporary);
         }
         return filename;
+    }
+
+    private static DateTime GetCycleStart(LocalConfig settings, DateTimeOffset capturedAt)
+    {
+        int hours = Math.Clamp(settings.CaptureCycleHours, 1, 24);
+        var anchor = (settings.CycleStartedAt ?? capturedAt).LocalDateTime;
+        var current = capturedAt.LocalDateTime;
+        var elapsed = current - anchor;
+        if (elapsed < TimeSpan.Zero)
+        {
+            var cyclesBefore = (int)Math.Ceiling(-elapsed.TotalHours / hours);
+            return anchor.AddHours(-cyclesBefore * hours);
+        }
+        var cyclesPassed = (int)Math.Floor(elapsed.TotalHours / hours);
+        return anchor.AddHours(cyclesPassed * hours);
     }
 }

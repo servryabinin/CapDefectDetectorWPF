@@ -14,11 +14,10 @@
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Window.Resources>
-    <Grid>
+    <Grid ToolTip="{Binding Error}">
         <Grid.RowDefinitions>
             <RowDefinition Height="46"/>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="52"/>
         </Grid.RowDefinitions>
         <Border Background="#0455BF">
@@ -26,8 +25,7 @@
                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
         </Border>
         <ContentControl x:Name="EditorContent" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
-        <TextBlock Grid.Row="2" Margin="10,4" Text="{Binding Status}" TextWrapping="Wrap" FontWeight="SemiBold"/>
-        <DockPanel Grid.Row="3" LastChildFill="False" Margin="6">
+        <DockPanel Grid.Row="2" LastChildFill="False" Margin="6">
             <Button Content="Загрузить изображение с папки" Padding="10,6" Margin="4"
                     Width="208" Command="{Binding LoadImage}"/>
             <Button Content="Загрузить изображение с камеры" Padding="10,6" Margin="4"

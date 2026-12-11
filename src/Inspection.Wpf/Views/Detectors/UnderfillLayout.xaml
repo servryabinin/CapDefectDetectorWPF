@@ -45,11 +45,12 @@
                             <RowDefinition Height="Auto" MinHeight="31" />
                             <RowDefinition Height="Auto" MinHeight="31" />
                         </Grid.RowDefinitions>
-                        <TextBlock Text="Цветокорр. крышки:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="0" />
+                        <TextBlock Text="Интенсивность коррекции:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="0" />
                         <controls:NumericInput x:Name="underfillSettings_UnderFillcapsColorNumUd" Text="{Binding Parameters.CapsColor, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0" Maximum="255" Increment="1" Grid.Column="1" MinHeight="24" Grid.Row="0" Margin="0,4" VerticalAlignment="Center" />
-                        <CheckBox x:Name="underfillSettings_decolorizeBackgroundChb" IsChecked="{Binding Parameters.DecolorizeBackground}" Grid.ColumnSpan="2" VerticalAlignment="Center" Grid.Row="1" Margin="0,4"><TextBlock Text="Обесцвечивать фон" TextWrapping="Wrap"/></CheckBox>
-                        <CheckBox x:Name="underfillSettings_normalizeBrightnessChb" IsChecked="{Binding Parameters.NormalizeBrightness}" Grid.ColumnSpan="2" VerticalAlignment="Center" Grid.Row="2" Margin="0,4"><TextBlock Text="Нормализовать яркость" TextWrapping="Wrap"/></CheckBox>
-                        <CheckBox x:Name="underfillSettings_preserveDetailsChb" IsChecked="{Binding Parameters.PreserveDetails}" Grid.ColumnSpan="2" VerticalAlignment="Center" Grid.Row="3" Margin="0,4"><TextBlock Text="Сохранять детали" TextWrapping="Wrap"/></CheckBox>
+                        <TextBlock Text="Тип крышки:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="1" />
+                        <ComboBox ItemsSource="{Binding CapTypes}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding SelectedUnderfillCapType, UpdateSourceTrigger=PropertyChanged}" Grid.Column="1" Grid.Row="1" Margin="0,4" MinHeight="24" />
+                        <TextBlock Text="Контрастность:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="2" />
+                        <ComboBox ItemsSource="{Binding Contrasts}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding SelectedUnderfillContrast, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanChooseContrast}" Grid.Column="1" Grid.Row="2" Margin="0,4" MinHeight="24" />
                     </Grid>
                 </Border>
                 <Image x:Name="underfillSettings_underfillEllipsePb" Source="{Binding Stages[Эллипсы]}" Stretch="Uniform" MaxHeight="220" Grid.Column="2" Margin="4" />
@@ -125,7 +126,7 @@
                 </Border>
                 <Image x:Name="underfillSettings_underfillResultPb" Source="{Binding Stages[Итог]}" Stretch="Uniform" MaxHeight="220" Grid.Column="6" Margin="4" />
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="6">
-                    <TextBlock Text="Итог" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"><TextBlock Text="Итог" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold"/><TextBlock Text="{Binding Status}" TextWrapping="Wrap" TextAlignment="Center" FontWeight="Bold"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding HasResult}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger><DataTrigger Binding="{Binding Status}" Value="OK"><Setter Property="Foreground" Value="ForestGreen"/></DataTrigger><DataTrigger Binding="{Binding Status}" Value="NG"><Setter Property="Foreground" Value="Red"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></StackPanel>
                 </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,0,1,1" Padding="5" Margin="2,0" Grid.Row="2" Grid.Column="6">
                     <Grid>

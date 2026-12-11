@@ -86,6 +86,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
     public IReadOnlyList<string> RecipeNames { get; private set; } = [];
     public IReadOnlyList<string> DetectorNames { get; private set; } = [];
     public string RecipeFolder => recipes.DirectoryPath;
+    public void EnsureImageCycleFolder(DateTimeOffset now) => archive.EnsureCurrentCycle(equipment.Settings, now);
     public string RecipeName { get; set; } = "";
     public string DetectorName { get; set; } = "";
     public string Status { get; private set; } = "";
