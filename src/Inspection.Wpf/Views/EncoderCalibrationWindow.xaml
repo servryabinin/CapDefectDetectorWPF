@@ -20,41 +20,47 @@
         <GroupBox Grid.Row="1" Header="Значения для ввода" FontSize="11" FontWeight="Bold"
                   Margin="10,8,10,0" Padding="4">
             <Grid Margin="3,2,3,3">
-                <Grid.ColumnDefinitions><ColumnDefinition Width="1.05*"/><ColumnDefinition Width="1*"/></Grid.ColumnDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.05*"/>
+                    <ColumnDefinition Width="1*"/>
+                </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="36"/><RowDefinition Height="36"/><RowDefinition Height="36"/><RowDefinition Height="36"/>
+                    <RowDefinition Height="36"/>
+                    <RowDefinition Height="36"/>
+                    <RowDefinition Height="36"/>
+                    <RowDefinition Height="36"/>
                 </Grid.RowDefinitions>
-                <Border Grid.Row="0" Grid.Column="0" BorderBrush="#B5B5B5" BorderThickness="1"/>
-                <Border Grid.Row="1" Grid.Column="0" BorderBrush="#B5B5B5" BorderThickness="1"/>
-                <Border Grid.Row="2" Grid.Column="0" BorderBrush="#B5B5B5" BorderThickness="1"/>
-                <Border Grid.Row="3" Grid.Column="0" BorderBrush="#B5B5B5" BorderThickness="1"/>
-                <TextBlock Text="Диаметр колеса энкодера, мм:" Margin="5,1" FontSize="11" FontWeight="Normal" VerticalAlignment="Center"/>
-                <TextBlock Grid.Row="1" Text="Разрядность энкодера, шаги/об:" Margin="5,1" FontSize="11" FontWeight="Normal" VerticalAlignment="Center"/>
+                <TextBlock Text="Диаметр колеса энкодера, мм:" Margin="5,14,5,0" FontSize="11" FontWeight="Normal" VerticalAlignment="Top"/>
+                <TextBlock Grid.Row="1" Text="Разрядность энкодера, шаги/об:" Margin="5,14,5,0" FontSize="11" FontWeight="Normal" VerticalAlignment="Top"/>
                 <TextBlock Grid.Row="2" Text="Расстояние от датчика до камеры, мм:" Margin="5,1" FontSize="11" FontWeight="Normal" TextWrapping="Wrap" VerticalAlignment="Center"/>
                 <TextBlock Grid.Row="3" Text="Расстояние от датчика до сбрасывателя, мм:" Margin="5,1" FontSize="11" FontWeight="Normal" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                <controls:NumericInput Grid.Column="1" x:Name="Diameter" Margin="3" Minimum="1" Maximum="500" Increment="1" TextChanged="Recalculate" VerticalContentAlignment="Center"/>
-                <controls:NumericInput Grid.Row="1" Grid.Column="1" x:Name="Pulses" Margin="3" Minimum="1" Maximum="15000" Increment="1" TextChanged="Recalculate" VerticalContentAlignment="Center"/>
-                <controls:NumericInput Grid.Row="2" Grid.Column="1" x:Name="ToCamera" Margin="3" Minimum="1" Maximum="10000" Increment="1" TextChanged="Recalculate" VerticalContentAlignment="Center"/>
-                <controls:NumericInput Grid.Row="3" Grid.Column="1" x:Name="ToReject" Margin="3" Minimum="1" Maximum="10000" Increment="1" TextChanged="Recalculate" VerticalContentAlignment="Center"/>
+                <controls:NumericInput Grid.Column="1" x:Name="Diameter" Margin="3,10,3,3" Minimum="1" Maximum="500" Increment="1" TextChanged="Recalculate" VerticalContentAlignment="Center"/>
+                <controls:NumericInput Grid.Row="1" Grid.Column="1" x:Name="Pulses" Margin="3,10,3,3" Minimum="1" Maximum="15000" Increment="1" TextChanged="Recalculate" VerticalContentAlignment="Center"/>
+                <controls:NumericInput Grid.Row="2" Grid.Column="1" x:Name="ToCamera" Margin="3,10,3,3" Minimum="1" Maximum="10000" Increment="1" TextChanged="Recalculate" VerticalContentAlignment="Center"/>
+                <controls:NumericInput Grid.Row="3" Grid.Column="1" x:Name="ToReject" Margin="3,6,3,6" Minimum="1" Maximum="10000" Increment="1" TextChanged="Recalculate" VerticalContentAlignment="Center"/>
             </Grid>
         </GroupBox>
         <GroupBox Grid.Row="2" Header="Рассчитанные значения" FontSize="11" FontWeight="Bold"
                   Margin="10,10,10,0" Padding="4">
             <Grid Margin="3,2,3,3">
-                <Grid.ColumnDefinitions><ColumnDefinition Width="1.05*"/><ColumnDefinition Width="1*"/></Grid.ColumnDefinitions>
-                <Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition Height="36"/><RowDefinition Height="36"/><RowDefinition Height="36"/></Grid.RowDefinitions>
-                <Border Grid.Row="0" Grid.Column="0" BorderBrush="#B5B5B5" BorderThickness="1"/>
-                <Border Grid.Row="1" Grid.Column="0" BorderBrush="#B5B5B5" BorderThickness="1"/>
-                <Border Grid.Row="2" Grid.Column="0" BorderBrush="#B5B5B5" BorderThickness="1"/>
-                <Border Grid.Row="3" Grid.Column="0" BorderBrush="#B5B5B5" BorderThickness="1"/>
-                <TextBlock Text="Мм/шаги:" Margin="5,1" FontSize="11" FontWeight="Normal" VerticalAlignment="Center"/>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.05*"/>
+                    <ColumnDefinition Width="1*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="36"/>
+                    <RowDefinition Height="36"/>
+                    <RowDefinition Height="36"/>
+                    <RowDefinition Height="36"/>
+                </Grid.RowDefinitions>
+                <TextBlock Text="Мм/шаги:" Margin="5,13,5,0" FontSize="11" FontWeight="Normal" VerticalAlignment="Top"/>
                 <TextBlock Grid.Row="1" Text="Шаги/мм:" Margin="5,1" FontSize="11" FontWeight="Normal" VerticalAlignment="Center"/>
                 <TextBlock Grid.Row="2" Text="Расстояние от датчика до камеры, шаги:" Margin="5,1" FontSize="11" FontWeight="Normal" TextWrapping="Wrap" VerticalAlignment="Center"/>
                 <TextBlock Grid.Row="3" Text="Расстояние от датчика до сбрасывателя, шаги:" Margin="5,1" FontSize="11" FontWeight="Normal" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                <TextBox x:Name="MillimetersPerTick" Grid.Column="1" Margin="3" IsReadOnly="True" Background="#F1F1F1" Foreground="#666666" VerticalContentAlignment="Center"/>
-                <TextBox x:Name="TicksPerMillimeter" Grid.Row="1" Grid.Column="1" Margin="3" IsReadOnly="True" Background="#F1F1F1" Foreground="#666666" VerticalContentAlignment="Center"/>
-                <TextBox x:Name="CameraTicks" Grid.Row="2" Grid.Column="1" Margin="3" IsReadOnly="True" Background="#F1F1F1" Foreground="#666666" VerticalContentAlignment="Center"/>
-                <TextBox x:Name="RejectTicks" Grid.Row="3" Grid.Column="1" Margin="3" IsReadOnly="True" Background="#F1F1F1" Foreground="#666666" VerticalContentAlignment="Center"/>
+                <TextBox x:Name="MillimetersPerTick" Grid.Column="1" Margin="3,10,3,6" IsReadOnly="True" Background="#F1F1F1" Foreground="#666666" VerticalContentAlignment="Center"/>
+                <TextBox x:Name="TicksPerMillimeter" Grid.Row="1" Grid.Column="1" Margin="3,7,3,7" IsReadOnly="True" Background="#F1F1F1" Foreground="#666666" VerticalContentAlignment="Center"/>
+                <TextBox x:Name="CameraTicks" Grid.Row="2" Grid.Column="1" Margin="3,6,3,7" IsReadOnly="True" Background="#F1F1F1" Foreground="#666666" VerticalContentAlignment="Center"/>
+                <TextBox x:Name="RejectTicks" Grid.Row="3" Grid.Column="1" Margin="3,6,3,7" IsReadOnly="True" Background="#F1F1F1" Foreground="#666666" VerticalContentAlignment="Center"/>
             </Grid>
         </GroupBox>
         <TextBlock x:Name="Status" Grid.Row="3" Margin="12,4" Foreground="Firebrick" FontSize="10" TextWrapping="Wrap" VerticalAlignment="Top"/>
