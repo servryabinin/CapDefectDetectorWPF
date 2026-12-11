@@ -15,6 +15,7 @@ public interface ICamera : IDisposable
     bool IsConnected { get; }
     IReadOnlyList<CameraParameterInfo> ReadParameters();
     void SetParameter(string name, string value);
+    string SaveUserSet();
     void Configure(CameraOptions options);
     void Start();
     CameraFrame? Grab(bool includePreview);

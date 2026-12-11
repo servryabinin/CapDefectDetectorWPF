@@ -166,6 +166,10 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         if (failures.Count > 0)
             throw new InvalidOperationException("Некоторые параметры камера не приняла. Остальные настройки применены; отклонённые параметры возвращены к текущим значениям:\n"
                 + string.Join("\n", failures.Select(failure => $"• {failure.DisplayName}: {failure.Error}")));
+
+        string userSet = await session.SaveUserSetAsync();
+        Feedback = $"Параметры камеры применены и сохранены в User Set: {userSet}.";
+        Notify();
     }
 
     private static int ParseInteger(string text, int min, int max, string label)

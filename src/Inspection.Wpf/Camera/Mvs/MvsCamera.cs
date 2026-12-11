@@ -154,6 +154,66 @@ internal sealed class MvsCamera(IDevice device, CameraInfo info, Action releaseS
         Check(result, $"Запись параметра {name}");
     }
 
+    public string SaveUserSet()
+    {
+        var parameters = device.Parameters;
+        if (parameters.GetNodeInterfaceType("UserSetSelector", out var selectorType) != MvError.MV_OK
+            || selectorType != XmlInterfaceType.IEnumeration
+            || parameters.GetEnumValue("UserSetSelector", out var selector) != MvError.MV_OK)
+            throw new NotSupportedException("Камера не предоставляет UserSetSelector для сохранения настроек во внутреннюю память.");
+
+        string[] availableSets = selector.SupportEnumEntries.Take((int)selector.SupportedNum)
+            .Select(entry => entry.Symbolic).Where(value => !string.IsNullOrWhiteSpace(value)).ToArray();
+        string selectedSet = selector.CurEnumEntry.Symbolic;
+        string? startupSet = null;
+        string[] availableStartupSets = [];
+        bool canConfigureDefault = false;
+        if (parameters.GetNodeInterfaceType("UserSetDefault", out var defaultType) == MvError.MV_OK
+            && defaultType == XmlInterfaceType.IEnumeration
+            && parameters.GetNodeAccessMode("UserSetDefault", out var defaultAccess) == MvError.MV_OK
+            && defaultAccess == XmlAccessMode.RW
+            && parameters.GetEnumValue("UserSetDefault", out var defaultValue) == MvError.MV_OK)
+        {
+            canConfigureDefault = true;
+            startupSet = defaultValue.CurEnumEntry.Symbolic;
+            availableStartupSets = defaultValue.SupportEnumEntries.Take((int)defaultValue.SupportedNum)
+                .Select(entry => entry.Symbolic).ToArray();
+        }
+        string? targetSet = availableSets.FirstOrDefault(value =>
+            value.Equals(selectedSet, StringComparison.OrdinalIgnoreCase)
+            && !value.Equals("Default", StringComparison.OrdinalIgnoreCase));
+        targetSet ??= availableSets.FirstOrDefault(value => value.Equals(startupSet, StringComparison.OrdinalIgnoreCase)
+            && !value.Equals("Default", StringComparison.OrdinalIgnoreCase));
+        targetSet ??= availableSets.FirstOrDefault(value => value.Equals("UserSet1", StringComparison.OrdinalIgnoreCase));
+        targetSet ??= availableSets.FirstOrDefault(value => !value.Equals("Default", StringComparison.OrdinalIgnoreCase));
+        if (targetSet is null)
+            throw new NotSupportedException("Камера не предлагает доступный для записи User Set; заводской Default перезаписывать нельзя.");
+
+        if (!targetSet.Equals(selectedSet, StringComparison.Ordinal))
+            Check(parameters.SetEnumValueByString("UserSetSelector", targetSet), "Выбор User Set камеры");
+        Check(parameters.SetCommandValue("UserSetSave"), "Сохранение User Set камеры");
+
+        bool configuredAsDefault = false;
+        if (canConfigureDefault && availableStartupSets.Any(value => value.Equals(targetSet, StringComparison.OrdinalIgnoreCase)))
+        {
+            if (targetSet.Equals(startupSet, StringComparison.OrdinalIgnoreCase))
+                configuredAsDefault = true;
+            else
+            {
+                int result = parameters.SetEnumValueByString("UserSetDefault", targetSet);
+                configuredAsDefault = result == MvError.MV_OK;
+                if (!configuredAsDefault)
+                    Trace.TraceWarning("User Set {0} сохранён, но не удалось назначить его набором по умолчанию (MVS 0x{1:X8}).", targetSet, result);
+            }
+        }
+
+        if (!configuredAsDefault)
+            Trace.TraceWarning("User Set {0} сохранён. Камера не подтвердила настройку UserSetDefault; автозагрузка при включении может остаться прежней.", targetSet);
+        return configuredAsDefault
+            ? $"{targetSet} (набор по умолчанию)"
+            : $"{targetSet} (сохранён; набор по умолчанию не изменён)";
+    }
+
     private static float ParseFloat(string value)
     {
         if (float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.CurrentCulture, out float parsed)

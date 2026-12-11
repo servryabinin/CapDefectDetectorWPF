@@ -116,6 +116,19 @@ public sealed class CameraSession(ICameraProvider provider)
         finally { lifecycle.Release(); }
     }
 
+    public async Task<string> SaveUserSetAsync()
+    {
+        await lifecycle.WaitAsync();
+        try
+        {
+            if (worker != null)
+                throw new InvalidOperationException("Остановите видеопоток перед сохранением User Set камеры.");
+            var device = camera ?? throw new InvalidOperationException("Сначала подключите камеру.");
+            return await Task.Run(device.SaveUserSet);
+        }
+        finally { lifecycle.Release(); }
+    }
+
     private static bool Equivalent(CameraParameterInfo parameter, string desired)
     {
         if (parameter.Type == "IInteger")

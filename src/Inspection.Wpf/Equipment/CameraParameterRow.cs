@@ -32,8 +32,11 @@ internal sealed class CameraParameterRow : INotifyPropertyChanged
     public double Minimum { get; }
     public double Maximum { get; }
     public double Increment { get; }
-    public bool IsWritable => Access == "RW";
+    public bool IsWritable => Access == "RW" && !IsUserSetControl;
     public bool IsCategory => Type == "ICategory";
+    public bool IsUserSetControl => Name.Equals("UserSetSelector", StringComparison.OrdinalIgnoreCase)
+        || Name.Equals("UserSetDefault", StringComparison.OrdinalIgnoreCase)
+        || Name.Equals("UserSetDefaultSelector", StringComparison.OrdinalIgnoreCase);
     public bool IsNumber => Type is "IInteger" or "IFloat";
     public bool IsBoolean => Type == "IBoolean";
     public bool IsEnumeration => Type == "IEnumeration";

@@ -36,6 +36,11 @@ internal static class JsonSettings
             var parameters = profile.Parameters;
             if (parameters is not null)
             {
+                string[] userSetControls = ["UserSetSelector", "UserSetDefault", "UserSetDefaultSelector"];
+                if (parameters.Keys.Any(name => userSetControls.Contains(name, StringComparer.OrdinalIgnoreCase)))
+                    parameters = parameters.Where(pair => !userSetControls.Contains(pair.Key, StringComparer.OrdinalIgnoreCase))
+                        .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+
                 string? saturationName = parameters.Keys.FirstOrDefault(name => name.Equals("Saturation", StringComparison.OrdinalIgnoreCase));
                 string? enableName = parameters.Keys.FirstOrDefault(name => name.Equals("SaturationEnable", StringComparison.OrdinalIgnoreCase));
                 bool removeSaturation = saturationName is not null
