@@ -26,9 +26,10 @@
                     <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ControllerAddress}" VerticalAlignment="Center"/>
                     <TextBlock Grid.Row="2" Text="Порт:" VerticalAlignment="Center"/>
                     <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding ControllerPort}" VerticalAlignment="Center"/>
-                    <CheckBox Grid.Row="3" Grid.ColumnSpan="2" Content="Проверять соединение"
+                    <TextBlock Grid.Row="3" Text="Проверять соединение" VerticalAlignment="Center"/>
+                    <CheckBox Grid.Row="3" Grid.Column="1"
                               IsChecked="{Binding MonitorModule, UpdateSourceTrigger=PropertyChanged}"
-                              VerticalAlignment="Center" Margin="0,6,0,6"/>
+                              HorizontalAlignment="Left" VerticalAlignment="Center"/>
                 </Grid>
             </GroupBox>
 

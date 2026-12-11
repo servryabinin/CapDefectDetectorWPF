@@ -18,9 +18,10 @@
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CameraAddress}" VerticalAlignment="Center"/>
                 <TextBlock Grid.Row="2" Text="Серийный номер камеры:" VerticalAlignment="Center"/>
                 <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding CameraSerial}" VerticalAlignment="Center"/>
-                <CheckBox Grid.Row="3" Grid.ColumnSpan="2" Content="Проверять соединение"
+                <TextBlock Grid.Row="3" Text="Проверять соединение" VerticalAlignment="Center"/>
+                <CheckBox Grid.Row="3" Grid.Column="1"
                           IsChecked="{Binding MonitorCamera, UpdateSourceTrigger=PropertyChanged}"
-                          VerticalAlignment="Center" Margin="0,6,0,6"/>
+                          HorizontalAlignment="Left" VerticalAlignment="Center"/>
             </Grid>
         </GroupBox>
 

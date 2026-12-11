@@ -18,19 +18,19 @@
                 </StackPanel>
                 <TextBlock Text="Инициализация оборудования" FontSize="16" Foreground="#404040" HorizontalAlignment="Center"/>
             </StackPanel>
-            <Border Grid.Row="1" BorderBrush="#A0A0A0" BorderThickness="0,1,0,1" Margin="0,4,0,6">
+            <Border Grid.Row="1" BorderBrush="#A0A0A0" BorderThickness="0,1,0,1" Margin="0,8,0,8">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="108"/>
                         <ColumnDefinition/>
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-                    <Button x:Name="CameraSettings" Content="..." Background="White" Foreground="Black" BorderBrush="#7A7A7A" BorderThickness="1" Width="66"
-                            HorizontalAlignment="Right" FontWeight="Bold" ToolTip="Настройка подключения к камере" Click="OpenCameraSettings"/>
+                    <Button x:Name="CameraSettings" Content="..." Background="White" Foreground="Black" BorderBrush="#7A7A7A" BorderThickness="1" Width="44" Height="30" Margin="4,6"
+                            HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="Bold" ToolTip="Настройка подключения к камере" Click="OpenCameraSettings"/>
                     <TextBlock x:Name="CameraStatus" Text="Подключение камеры..." Grid.Column="1" Margin="8,0,0,0"
                                VerticalAlignment="Center" TextWrapping="Wrap"/>
-                    <Button x:Name="ControllerSettings" Grid.Row="1" Content="..." Background="White" Foreground="Black" BorderBrush="#7A7A7A" BorderThickness="1" Width="66"
-                            HorizontalAlignment="Right" FontWeight="Bold" ToolTip="Настройка подключения к ПР205" Click="OpenControllerSettings"/>
+                    <Button x:Name="ControllerSettings" Grid.Row="1" Content="..." Background="White" Foreground="Black" BorderBrush="#7A7A7A" BorderThickness="1" Width="44" Height="30" Margin="4,6"
+                            HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="Bold" ToolTip="Настройка подключения к ПР205" Click="OpenControllerSettings"/>
                     <TextBlock x:Name="ControllerStatus" Text="Подключение ПР205..." Grid.Row="1" Grid.Column="1" Margin="8,0,0,0"
                                VerticalAlignment="Center" TextWrapping="Wrap"/>
                 </Grid>
