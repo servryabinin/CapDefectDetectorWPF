@@ -15,6 +15,7 @@ public sealed class CameraSession(ICameraProvider provider)
     public event Action<CameraFrame>? FrameReceived;
 
     public CameraInfo? ConnectedCamera => camera?.Info;
+    public bool IsConnected => camera?.IsConnected == true;
     public CameraFrame? LatestPreview => Volatile.Read(ref latestPreview);
     public Task? Completion => worker;
 
@@ -22,6 +23,29 @@ public sealed class CameraSession(ICameraProvider provider)
 
     public Task ConnectAsync(CameraInfo selected) => WithDeviceAsync(() => ConnectCoreAsync(selected));
     public Task ConfigureAsync(CameraOptions options) => WithDeviceAsync(() => ConfigureCoreAsync(options));
+    public async Task<IReadOnlyList<CameraParameterInfo>> ReadParametersAsync()
+    {
+        await lifecycle.WaitAsync();
+        try { return await Task.Run((camera ?? throw new InvalidOperationException("Сначала подключите камеру.")).ReadParameters); }
+        finally { lifecycle.Release(); }
+    }
+
+    public async Task ApplyParametersAsync(IReadOnlyDictionary<string, string> values)
+    {
+        await lifecycle.WaitAsync();
+        try
+        {
+            var device = camera ?? throw new InvalidOperationException("Сначала подключите камеру.");
+            if (worker != null)
+                throw new InvalidOperationException("Остановите видеопоток перед изменением настроек камеры.");
+            await Task.Run(() =>
+            {
+                foreach (var (name, value) in values)
+                    device.SetParameter(name, value);
+            });
+        }
+        finally { lifecycle.Release(); }
+    }
     public Task StartAsync() => WithDeviceAsync(StartCoreAsync);
     public Task StopAsync() => WithDeviceAsync(StopCoreAsync);
     public Task DisconnectAsync() => WithDeviceAsync(DisconnectCoreAsync);

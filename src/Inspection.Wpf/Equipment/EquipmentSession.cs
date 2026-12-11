@@ -88,6 +88,8 @@ internal sealed class EquipmentSession : IAsyncDisposable
             await Camera.ConnectAsync(cameraInfo);
 
         await Camera.ConfigureAsync(CameraSettings.Frame);
+        if (CameraSettings.Parameters is { Count: > 0 } parameters)
+            await Camera.ApplyParametersAsync(parameters);
 
         CameraSettings = CameraSettings with { Serial = cameraInfo.SerialNumber, Address = cameraInfo.Address };
         Files.Profiles(ApplicationFiles.CameraFolder, JsonSettings.ReadCameraProfile)
@@ -236,7 +238,7 @@ internal sealed record LocalConfig(
     string? Recipe = null, string? Detectors = null,
     int CaptureCycleHours = 6, bool SaveGood = false, bool SaveBad = true, bool SaveDuplicate = true,
     string? CameraProfile = null, string? ModuleProfile = null, DefectSettings? DetectorDraft = null, DefectType[]? EnabledDetectors = null,
-    DateTimeOffset? CycleStartedAt = null, string DisplayMode = "Все")
+    DateTimeOffset? CycleStartedAt = null, string DisplayMode = "Все", bool MonitorCamera = true, bool MonitorModule = true)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CameraSerial { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CameraAddress { get; init; }
@@ -250,4 +252,5 @@ internal sealed record ModuleOptions(bool RejectEnabled = false, bool SoundEnabl
     int PulseMs = 0, int CameraOffset = 0, int RejectOffset = 0, EncoderCalibration? Calibration = null,
     Pr205RegisterMap? Registers = null, string Address = "10.10.69.38", int Port = 502);
 
-internal sealed record CameraProfileOptions(CameraOptions Frame, string Serial, string Address);
+internal sealed record CameraProfileOptions(CameraOptions Frame, string Serial, string Address,
+    Dictionary<string, string>? Parameters = null);

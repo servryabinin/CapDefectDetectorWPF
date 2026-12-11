@@ -11,9 +11,15 @@ public sealed class NumericInput : TextBox
     public static readonly RoutedCommand Increase = new(nameof(Increase), typeof(NumericInput));
     public static readonly RoutedCommand Decrease = new(nameof(Decrease), typeof(NumericInput));
 
-    public decimal Minimum { get; set; }
-    public decimal Maximum { get; set; } = 100;
-    public decimal Increment { get; set; } = 1;
+    public static readonly DependencyProperty MinimumProperty = DependencyProperty.Register(
+        nameof(Minimum), typeof(decimal), typeof(NumericInput), new PropertyMetadata(0m));
+    public static readonly DependencyProperty MaximumProperty = DependencyProperty.Register(
+        nameof(Maximum), typeof(decimal), typeof(NumericInput), new PropertyMetadata(100m));
+    public static readonly DependencyProperty IncrementProperty = DependencyProperty.Register(
+        nameof(Increment), typeof(decimal), typeof(NumericInput), new PropertyMetadata(1m));
+    public decimal Minimum { get => (decimal)GetValue(MinimumProperty); set => SetValue(MinimumProperty, value); }
+    public decimal Maximum { get => (decimal)GetValue(MaximumProperty); set => SetValue(MaximumProperty, value); }
+    public decimal Increment { get => (decimal)GetValue(IncrementProperty); set => SetValue(IncrementProperty, value); }
 
     public NumericInput()
     {

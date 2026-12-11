@@ -20,7 +20,8 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     private readonly AsyncCommand[] commands;
     private Task? operation;
     private bool lastControllerStatus;
-    private bool Connected => session.ConnectedCamera is not null;
+    private bool lastCameraStatus;
+    private bool Connected => session.IsConnected;
     private readonly EquipmentSession equipment;
     private bool running;
     private bool closing;
@@ -29,6 +30,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     private bool capturingSetup;
     private long displayedInspectionSequence;
     private string displayedInspectionMode = "";
+    private bool connectionLossHandling;
 
     public MainViewModel(EquipmentSession equipment, Action configureCamera, Action configureController, Func<DetectorEditor, bool> showEditor, Action validateInputs, Func<EncoderCalibration, EncoderCalibration?> calibrate)
     {
@@ -37,6 +39,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         InitializeSettings(calibrate);
         session = equipment.Camera;
         lastControllerStatus = equipment.Controller.IsConnected;
+        lastCameraStatus = equipment.Camera.IsConnected;
         commands =
         [
             new(() => RunAsync(() =>
@@ -82,6 +85,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     public bool CanEdit => Idle && !running;
     public string StreamLabel => running ? "Остановить" : "Получить изображение";
     public string CameraStatus => Connected ? "Подключена" : "Не подключена";
+    public Brush CameraStatusBrush => Connected ? Brushes.ForestGreen : Brushes.Firebrick;
     public string StreamStatus => running ? "Запущен" : "Не запущен";
     public string Feedback { get; private set; } = "";
     public string FrameDetails { get; private set; } = "";
@@ -151,10 +155,13 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
 
     private async Task ApplyCameraSettingsAsync()
     {
-        var cameraFrame = ReadCameraFrame();
+        var cameraFrame = equipment.CameraSettings.Frame;
+        var parameters = CameraParameterRows.Where(row => row.IsWritable && row.Type is not "ICommand")
+            .ToDictionary(row => row.Name, row => row.Value, StringComparer.Ordinal);
         await session.ConfigureAsync(cameraFrame);
+        await session.ApplyParametersAsync(parameters);
         equipment.SelectCameraProfile(equipment.Settings.CameraProfile ?? "По умолчанию",
-            equipment.CameraSettings with { Frame = cameraFrame });
+            equipment.CameraSettings with { Frame = cameraFrame, Parameters = parameters });
     }
 
     private static int ParseInteger(string text, int min, int max, string label)
@@ -249,11 +256,27 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     private void RenderPreview()
     {
         UpdateModuleSignalRows(inspection is not null);
+        if (inspection is not null && !connectionLossHandling)
+        {
+            string? lostDevice = equipment.Settings.MonitorCamera && (!session.IsConnected || session.Completion is { IsCompleted: true })
+                ? "камерой"
+                : equipment.Settings.MonitorModule && !equipment.Controller.IsConnected ? "модулем" : null;
+            if (lostDevice is not null)
+            {
+                connectionLossHandling = true;
+                _ = StopAfterConnectionLossAsync(lostDevice);
+            }
+        }
         try { Vision.EnsureImageCycleFolder(DateTimeOffset.Now); }
         catch (Exception ex) { System.Diagnostics.Trace.TraceWarning(ex.ToString()); }
         if (lastControllerStatus != equipment.Controller.IsConnected)
         {
             lastControllerStatus = equipment.Controller.IsConnected;
+            Notify();
+        }
+        if (lastCameraStatus != session.IsConnected)
+        {
+            lastCameraStatus = session.IsConnected;
             Notify();
         }
 
@@ -316,6 +339,18 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             + $"Метка камеры {info.DeviceTimestamp} · потеряно пакетов {info.LostPackets}";
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Preview)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FrameDetails)));
+    }
+
+    private async Task StopAfterConnectionLossAsync(string lostDevice)
+    {
+        try
+        {
+            try { await StopInspectionAsync(); }
+            catch (Exception ex) { System.Diagnostics.Trace.TraceError(ex.ToString()); }
+            System.Windows.MessageBox.Show($"Разрыв соединения с {lostDevice}, анализ завершен автоматически",
+                "CapDefect Detector", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+        }
+        finally { connectionLossHandling = false; }
     }
 
     public async Task ShutdownAsync()

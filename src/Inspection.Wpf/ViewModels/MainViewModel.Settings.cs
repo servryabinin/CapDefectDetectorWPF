@@ -31,9 +31,20 @@ internal sealed partial class MainViewModel
     public IReadOnlyList<string> ModuleProfileNames { get; private set; } = [];
     public string CameraProfileName { get; set; } = "";
     public string ModuleProfileName { get; set; } = "";
+    public bool MonitorCamera
+    {
+        get => equipment.Settings.MonitorCamera;
+        set { if (value != MonitorCamera) equipment.Save(equipment.Settings with { MonitorCamera = value }); }
+    }
+    public bool MonitorModule
+    {
+        get => equipment.Settings.MonitorModule;
+        set { if (value != MonitorModule) equipment.Save(equipment.Settings with { MonitorModule = value }); }
+    }
     public string ModuleStatus => moduleApplied ? "Настройки применены" : "Настройки не применены";
     public Brush ModuleStatusBrush => moduleApplied ? Brushes.Green : Brushes.Red;
     public ObservableCollection<ModuleRegisterRow> ModuleRegisterRows { get; } = [];
+    public ObservableCollection<CameraParameterRow> CameraParameterRows { get; } = [];
     public double ModuleTableHeight => 30 + ModuleRegisterRows.Count * 34;
     public IReadOnlyList<string> OutputModes { get; } = ["Все", "OK", "NG"];
     public string SelectedOutputMode
@@ -53,6 +64,21 @@ internal sealed partial class MainViewModel
     public int ModuleCameraOffset { get => moduleCameraOffset; set { if (moduleCameraOffset != value) { moduleCameraOffset = value; MarkModulePending(); } } }
     public int ModuleRejectOffset { get => moduleRejectOffset; set { if (moduleRejectOffset != value) { moduleRejectOffset = value; MarkModulePending(); } } }
     public string CaptureFolder => equipment.Files.ImagesFolder;
+    public string CameraSerial => equipment.CameraSettings.Serial;
+
+    public async Task LoadCameraParametersAsync()
+    {
+        await RunAsync(async () =>
+        {
+            var parameters = await equipment.Camera.ReadParametersAsync();
+            CameraParameterRows.Clear();
+            foreach (var parameter in parameters)
+            {
+                string? saved = equipment.CameraSettings.Parameters?.GetValueOrDefault(parameter.Name);
+                CameraParameterRows.Add(new CameraParameterRow(parameter, saved));
+            }
+        });
+    }
 
     public int CycleHours
     {
@@ -108,7 +134,12 @@ internal sealed partial class MainViewModel
                 selectedCameraProfile = CameraProfileName = value;
                 equipment.SelectCameraProfile(value, profile);
                 if (equipment.Camera.ConnectedCamera is not null)
+                {
                     await equipment.Camera.ConfigureAsync(profile.Frame);
+                    if (profile.Parameters is { Count: > 0 })
+                        await equipment.Camera.ApplyParametersAsync(profile.Parameters);
+                    await RefreshCameraParametersAsync();
+                }
             });
         }
     }
@@ -149,7 +180,7 @@ internal sealed partial class MainViewModel
 
         settingsCommands.Add(new(() => RunAsync(() =>
         {
-            var profile = equipment.CameraSettings with { Frame = ReadCameraFrame() };
+            var profile = equipment.CameraSettings with { Parameters = GetCameraParameterValues() };
             var name = CameraProfileName.Trim();
             if (!ProfileDialogs.Save(cameraProfiles, name, profile, "камеры"))
                 return Task.CompletedTask;
@@ -206,6 +237,21 @@ internal sealed partial class MainViewModel
         Height = frame.Height?.ToString(CultureInfo.CurrentCulture) ?? Height;
         Exposure = frame.ExposureMicroseconds?.ToString(CultureInfo.CurrentCulture) ?? Exposure;
         Saturation = frame.Saturation?.ToString(CultureInfo.CurrentCulture) ?? Saturation;
+    }
+
+    private Dictionary<string, string> GetCameraParameterValues() => CameraParameterRows
+        .Where(row => row.IsWritable && row.Type is not "ICommand")
+        .ToDictionary(row => row.Name, row => row.Value, StringComparer.Ordinal);
+
+    private async Task RefreshCameraParametersAsync()
+    {
+        var parameters = await equipment.Camera.ReadParametersAsync();
+        CameraParameterRows.Clear();
+        foreach (var parameter in parameters)
+        {
+            string? saved = equipment.CameraSettings.Parameters?.GetValueOrDefault(parameter.Name);
+            CameraParameterRows.Add(new CameraParameterRow(parameter, saved));
+        }
     }
 
     private void LoadModule(ModuleOptions module)

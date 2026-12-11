@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Diagnostics;
+using System.Xml.Linq;
 using MvCameraControl;
 
 namespace Inspection.Camera.Mvs;
@@ -7,6 +8,117 @@ namespace Inspection.Camera.Mvs;
 internal sealed class MvsCamera(IDevice device, CameraInfo info, Action releaseSdk) : ICamera
 {
     public CameraInfo Info { get; } = info;
+    public bool IsConnected => device.IsConnected;
+
+    public IReadOnlyList<CameraParameterInfo> ReadParameters()
+    {
+        var parameters = device.Parameters;
+        Check(parameters.GetGenICamXML(out string xml), "Чтение списка параметров камеры");
+        var document = XDocument.Parse(xml);
+        var result = new List<CameraParameterInfo>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var element in document.Descendants().Where(node => node.Attribute("Name") is not null))
+        {
+            string name = (string)element.Attribute("Name")!;
+            if (!seen.Add(name) || parameters.GetNodeInterfaceType(name, out var type) != MvError.MV_OK
+                || type is XmlInterfaceType.ICategory or XmlInterfaceType.IPort or XmlInterfaceType.IEnumEntry
+                    or XmlInterfaceType.IBase or XmlInterfaceType.IValue)
+                continue;
+            if (parameters.GetNodeAccessMode(name, out var access) != MvError.MV_OK)
+                continue;
+
+            string interfaceName = type.ToString();
+            string accessName = access.ToString();
+            string value = "";
+            double minimum = 0, maximum = 0, increment = 1;
+            string[] enumValues = [];
+            if (access is XmlAccessMode.RO or XmlAccessMode.RW)
+            {
+                switch (type)
+                {
+                    case XmlInterfaceType.IInteger:
+                        if (parameters.GetIntValue(name, out var intValue) == MvError.MV_OK)
+                        {
+                            value = intValue.CurValue.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                            minimum = intValue.Min; maximum = intValue.Max; increment = Math.Max(1, intValue.Inc);
+                        }
+                        break;
+                    case XmlInterfaceType.IFloat:
+                        if (parameters.GetFloatValue(name, out var floatValue) == MvError.MV_OK)
+                        {
+                            value = floatValue.CurValue.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+                            minimum = floatValue.Min; maximum = floatValue.Max; increment = 0.01;
+                        }
+                        break;
+                    case XmlInterfaceType.IBoolean:
+                        if (parameters.GetBoolValue(name, out bool boolValue) == MvError.MV_OK)
+                            value = boolValue ? "true" : "false";
+                        break;
+                    case XmlInterfaceType.IEnumeration:
+                        if (parameters.GetEnumValue(name, out var enumValue) == MvError.MV_OK)
+                        {
+                            value = enumValue.CurEnumEntry.Symbolic;
+                            enumValues = enumValue.SupportEnumEntries.Take((int)enumValue.SupportedNum)
+                                .Select(entry => entry.Symbolic).Where(symbol => !string.IsNullOrEmpty(symbol)).ToArray();
+                        }
+                        break;
+                    case XmlInterfaceType.IString:
+                        if (parameters.GetStringValue(name, out var stringValue) == MvError.MV_OK)
+                            value = stringValue.CurValue;
+                        break;
+                }
+            }
+            string displayName = element.Elements().FirstOrDefault(child => child.Name.LocalName == "DisplayName")?.Value ?? name;
+            result.Add(new CameraParameterInfo(name, displayName, interfaceName, value, accessName,
+                enumValues, minimum, maximum, increment));
+        }
+        return result;
+    }
+
+    public void SetParameter(string name, string value)
+    {
+        var parameters = device.Parameters;
+        Check(parameters.GetNodeInterfaceType(name, out var type), $"Чтение типа параметра {name}");
+        Check(parameters.GetNodeAccessMode(name, out var access), $"Проверка доступа к параметру {name}");
+        if (access is not (XmlAccessMode.RW or XmlAccessMode.WO))
+            throw new InvalidOperationException($"Параметр «{name}» доступен только для чтения.");
+
+        int result;
+        try
+        {
+            result = type switch
+            {
+                XmlInterfaceType.IInteger => parameters.SetIntValue(name, long.Parse(value, System.Globalization.CultureInfo.InvariantCulture)),
+                XmlInterfaceType.IFloat => parameters.SetFloatValue(name, ParseFloat(value)),
+                XmlInterfaceType.IBoolean => parameters.SetBoolValue(name, bool.Parse(value)),
+                XmlInterfaceType.IEnumeration => parameters.SetEnumValueByString(name, value),
+                XmlInterfaceType.IString => parameters.SetStringValue(name, value),
+                _ => throw new InvalidOperationException($"Тип параметра «{name}» нельзя изменить из таблицы.")
+            };
+        }
+        catch (Exception ex) when (name == "Saturation" && ex is FormatException or OverflowException)
+        {
+            Trace.TraceWarning("Камера {0} не приняла значение Saturation='{1}': {2}; остальные параметры продолжают применяться.",
+                Info.SerialNumber, value, ex.Message);
+            return;
+        }
+
+        if (result != MvError.MV_OK && name == "Saturation")
+        {
+            Trace.TraceWarning("Камера {0} не приняла настройку Saturation={1} (MVS 0x{2:X8}); остальные параметры и получение кадров продолжаются.",
+                Info.SerialNumber, value, result);
+            return;
+        }
+        Check(result, $"Запись параметра {name}");
+    }
+
+    private static float ParseFloat(string value)
+    {
+        if (float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.CurrentCulture, out float parsed)
+            || float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out parsed))
+            return parsed;
+        throw new FormatException($"Некорректное числовое значение «{value}».");
+    }
 
     public void Configure(CameraOptions options)
     {

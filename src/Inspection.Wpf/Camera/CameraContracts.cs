@@ -2,6 +2,8 @@ namespace Inspection.Camera;
 
 public sealed record CameraInfo(string Vendor, string Model, string SerialNumber, string Transport, string Address, bool? Available = null);
 public sealed record CameraOptions(string TriggerSource, int? Width, int? Height, float? ExposureMicroseconds, long? Saturation = null);
+public sealed record CameraParameterInfo(string Name, string DisplayName, string Type, string Value, string Access,
+    string[] EnumValues, double Minimum, double Maximum, double Increment);
 public sealed record FrameInfo(ulong Number, int Width, int Height, string PixelFormat,
     ulong DeviceTimestamp, long HostTimestamp, uint TriggerIndex, uint LostPackets);
 public sealed record CameraFrame(FrameInfo Info, ReadOnlyMemory<byte> Pixels, byte[]? PreviewBgr24);
@@ -9,6 +11,9 @@ public sealed record CameraFrame(FrameInfo Info, ReadOnlyMemory<byte> Pixels, by
 public interface ICamera : IDisposable
 {
     CameraInfo Info { get; }
+    bool IsConnected { get; }
+    IReadOnlyList<CameraParameterInfo> ReadParameters();
+    void SetParameter(string name, string value);
     void Configure(CameraOptions options);
     void Start();
     CameraFrame? Grab(bool includePreview);

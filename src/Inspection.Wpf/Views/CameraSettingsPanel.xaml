@@ -4,43 +4,67 @@
         xmlns:controls="clr-namespace:Inspection.Wpf.Controls"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="650" d:DesignHeight="430"
-        Background="White" FontFamily="Segoe UI" FontSize="12">
+        mc:Ignorable="d" d:DesignWidth="860" d:DesignHeight="700"
+        Loaded="CameraSettingsLoaded" Background="White" FontFamily="Segoe UI" FontSize="12">
     <Grid Margin="16">
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-        <GroupBox Header="Подключение камеры" FontWeight="Bold" Padding="18">
-            <Grid Margin="0,9,0,0">
-                <Grid.ColumnDefinitions><ColumnDefinition Width="150"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                <Grid.RowDefinitions><RowDefinition Height="30"/><RowDefinition Height="30"/></Grid.RowDefinitions>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="44"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <GroupBox Header="Подключение камеры" FontWeight="Bold" Padding="27">
+            <Grid Margin="0,14,0,0">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="165"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="28"/><RowDefinition Height="28"/><RowDefinition Height="28"/><RowDefinition Height="32"/></Grid.RowDefinitions>
                 <TextBlock Text="Состояние:" Margin="6,0,0,0" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="1" Text="{Binding CameraStatus}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="{Binding CameraStatus}" Foreground="{Binding CameraStatusBrush}" VerticalAlignment="Center" FontWeight="SemiBold"/>
                 <TextBlock Grid.Row="1" Text="IP-адрес:" Margin="6,0,0,0" VerticalAlignment="Center"/>
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CameraAddress}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="2" Text="Серийный номер камеры:" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding CameraSerial}" VerticalAlignment="Center"/>
+                <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="6,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="Проверять соединение" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <CheckBox IsChecked="{Binding MonitorCamera, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center"/>
+                </StackPanel>
             </Grid>
         </GroupBox>
-        <GroupBox Grid.Row="1" Header="Параметры кадра" FontWeight="Bold" Padding="12" Margin="0,12,0,0">
-            <Grid>
-                <Grid.ColumnDefinitions><ColumnDefinition Width="180"/><ColumnDefinition Width="180"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                <Grid.RowDefinitions><RowDefinition Height="34"/><RowDefinition Height="34"/><RowDefinition Height="34"/><RowDefinition Height="34"/></Grid.RowDefinitions>
-                <TextBlock Text="Высота кадра:" VerticalAlignment="Center"/>
-                <controls:NumericInput Grid.Column="1" Text="{Binding Height, UpdateSourceTrigger=PropertyChanged}" Minimum="32" Maximum="536" Increment="2"/>
-                <TextBlock Grid.Row="1" Text="Ширина кадра:" VerticalAlignment="Center"/>
-                <controls:NumericInput Grid.Row="1" Grid.Column="1" Text="{Binding Width, UpdateSourceTrigger=PropertyChanged}" Minimum="32" Maximum="500" Increment="4"/>
-                <TextBlock Grid.Row="2" Text="Экспозиция, мкс:" VerticalAlignment="Center"/>
-                <controls:NumericInput Grid.Row="2" Grid.Column="1" Text="{Binding Exposure, UpdateSourceTrigger=PropertyChanged}" Minimum="15" Maximum="9999555" Increment="1"/>
-                <TextBlock Grid.Row="3" Text="Сатурация:" VerticalAlignment="Center"/>
-                <controls:NumericInput Grid.Row="3" Grid.Column="1" Text="{Binding Saturation, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Maximum="255" Increment="1"/>
-                <Button Grid.Column="2" Grid.RowSpan="4" Content="Применить параметры камеры" Command="{Binding ApplyCameraSettings}" MinWidth="190" Height="44" Margin="18"/>
-            </Grid>
-        </GroupBox>
-        <GroupBox Grid.Row="2" Header="Профиль камеры" FontWeight="Bold" Padding="18" Margin="0,12,0,0">
-            <Grid Margin="0,9,0,0">
-                <Grid.ColumnDefinitions><ColumnDefinition Width="150"/><ColumnDefinition Width="*"/><ColumnDefinition Width="150"/></Grid.ColumnDefinitions>
+
+        <DataGrid Grid.Row="1" Margin="0,12,0,0" ItemsSource="{Binding CameraParameterRows}"
+                  AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                  CanUserReorderColumns="False" CanUserResizeRows="False" HeadersVisibility="Column"
+                  GridLinesVisibility="All" HorizontalGridLinesBrush="#7A7A7A" VerticalGridLinesBrush="#7A7A7A"
+                  BorderBrush="#7A7A7A" BorderThickness="1" SelectionUnit="Cell">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Параметр камеры" Binding="{Binding DisplayName}" IsReadOnly="True" Width="2*"/>
+                <DataGridTemplateColumn Header="Значение" Width="2*">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Grid Margin="2">
+                                <TextBlock x:Name="ReadOnlyValue" Text="{Binding Value}" VerticalAlignment="Center" Margin="5,0"/>
+                                <controls:NumericInput x:Name="NumberValue" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Minimum="{Binding DecimalMinimum}" Maximum="{Binding DecimalMaximum}" Increment="{Binding DecimalIncrement}" Margin="2" VerticalContentAlignment="Center" Visibility="Collapsed"/>
+                                <CheckBox x:Name="BooleanValue" IsChecked="{Binding BooleanValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                                <ComboBox x:Name="EnumerationValue" ItemsSource="{Binding EnumValues}" SelectedItem="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="2" Visibility="Collapsed"/>
+                                <TextBox x:Name="StringValue" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Margin="2" VerticalContentAlignment="Center" Visibility="Collapsed"/>
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsWritable}" Value="True"><Setter TargetName="ReadOnlyValue" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                <DataTrigger Binding="{Binding IsNumber}" Value="True"><Setter TargetName="NumberValue" Property="Visibility" Value="Visible"/></DataTrigger>
+                                <DataTrigger Binding="{Binding IsBoolean}" Value="True"><Setter TargetName="BooleanValue" Property="Visibility" Value="Visible"/></DataTrigger>
+                                <DataTrigger Binding="{Binding IsEnumeration}" Value="True"><Setter TargetName="EnumerationValue" Property="Visibility" Value="Visible"/></DataTrigger>
+                                <DataTrigger Binding="{Binding IsString}" Value="True"><Setter TargetName="StringValue" Property="Visibility" Value="Visible"/></DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Тип" Binding="{Binding Type}" IsReadOnly="True" Width="*"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <Button Grid.Row="2" Content="Применить параметры камеры" Command="{Binding ApplyCameraSettings}" Margin="0,8,0,0"/>
+        <GroupBox Grid.Row="3" Header="Сохранение настроек камеры" FontWeight="Bold" Padding="27" Margin="0,12,0,0">
+            <Grid Margin="0,14,0,0">
                 <Grid.RowDefinitions><RowDefinition Height="32"/><RowDefinition Height="32"/></Grid.RowDefinitions>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="165"/><ColumnDefinition Width="*"/><ColumnDefinition Width="150"/></Grid.ColumnDefinitions>
                 <TextBlock Text="Последние настройки:" Margin="6,0,0,0" VerticalAlignment="Center"/>
                 <ComboBox Grid.Column="1" ItemsSource="{Binding CameraProfileNames}" SelectedItem="{Binding SelectedCameraProfile}" Height="28" VerticalAlignment="Center"/>
                 <TextBlock Grid.Row="1" Text="Имя файла:" Margin="6,0,0,0" VerticalAlignment="Center"/>
-                <TextBox Grid.Row="1" Grid.Column="1" Margin="0,2,8,2" Height="28" VerticalContentAlignment="Center" Text="{Binding CameraProfileName, UpdateSourceTrigger=PropertyChanged}"/>
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding CameraProfileName, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,8,2" Height="28" VerticalContentAlignment="Center"/>
                 <Button Grid.Row="1" Grid.Column="2" Content="Сохранить профиль" Command="{Binding SaveCameraProfile}" Height="28" Margin="0,0,9,0"/>
             </Grid>
         </GroupBox>
