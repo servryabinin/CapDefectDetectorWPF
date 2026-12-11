@@ -58,7 +58,7 @@ public partial class InitializationWindow : Window
         ? $"Камера подключена ({camera.Address})" : null;
 
     private string? DescribeController() => equipment.Controller.IsConnected
-        ? $"ПР205 подключён ({equipment.Settings.ControllerAddress}:{equipment.Settings.ControllerPort})" : null;
+        ? $"ПР205 подключён ({equipment.ModuleSettings.Address}:{equipment.ModuleSettings.Port})" : null;
 
     private static void ShowStatus(TextBlock status, string? connected, string disconnected) =>
         SetStatus(status, connected is null ? disconnected : "[ОК] " + connected,

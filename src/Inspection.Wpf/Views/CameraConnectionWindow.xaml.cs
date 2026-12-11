@@ -17,7 +17,7 @@ public partial class CameraConnectionWindow : Window
     {
         this.equipment = equipment;
         InitializeComponent();
-        Serial.Text = equipment.Settings.CameraSerial;
+        Serial.Text = equipment.CameraSettings.Serial;
         ContentRendered += OnFirstRender;
     }
 

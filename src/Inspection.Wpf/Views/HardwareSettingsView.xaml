@@ -50,53 +50,86 @@
             </TabItem>
 
             <TabItem Header="Настройка модуля">
-                <Grid Margin="12">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-                    <GroupBox Header="Подключение ПР205" FontWeight="Bold" Padding="10">
-                        <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="150"/><ColumnDefinition Width="250"/><ColumnDefinition Width="100"/><ColumnDefinition Width="160"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="Состояние:" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="1" Text="{Binding ControllerStatus}" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="2" Text="IP-адрес:" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="3" Text="{Binding ControllerAddress}" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="4" Text="Порт: 502" VerticalAlignment="Center"/>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="12">
+                        <GroupBox Header="Подключение ПР205" FontWeight="Bold" Padding="12" MinHeight="78">
+                            <Grid VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition Width="180"/><ColumnDefinition Width="95"/><ColumnDefinition Width="220"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Состояние:" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="{Binding ControllerStatus}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                                <TextBlock Grid.Column="2" Text="IP-адрес:" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="3" Text="{Binding ControllerAddress}" VerticalAlignment="Center"/>
+                                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="Порт: "/>
+                                    <TextBlock Text="{Binding ControllerPort}"/>
+                                </StackPanel>
+                            </Grid>
+                        </GroupBox>
+
+                        <DataGrid Margin="0,10,0,0" ItemsSource="{Binding ModuleRegisterRows}"
+                                  Height="{Binding ModuleTableHeight}" RowHeight="34" ColumnHeaderHeight="30"
+                                  AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                                  CanUserReorderColumns="False" CanUserResizeRows="False" HeadersVisibility="Column"
+                                  GridLinesVisibility="Horizontal" SelectionUnit="Cell"
+                                  ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Параметр" Binding="{Binding Name}" IsReadOnly="True" Width="2.2*"/>
+                                <DataGridTemplateColumn Header="Значение" Width="1.3*">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="2">
+                                                <TextBlock x:Name="Signal" Text="{Binding Value}" VerticalAlignment="Center" Margin="6,0" Visibility="Collapsed"/>
+                                                <CheckBox x:Name="Flag" IsChecked="{Binding BooleanValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed"/>
+                                                <Grid x:Name="Number">
+                                                    <controls:NumericInput x:Name="ValueInput" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Maximum="65535" Increment="1" Padding="5,1,20,1"/>
+                                                    <StackPanel Orientation="Vertical" HorizontalAlignment="Right" Width="18">
+                                                        <Button Height="13" Padding="0" Content="▲" FontSize="8" Command="{x:Static controls:NumericInput.Increase}" CommandTarget="{Binding ElementName=ValueInput}"/>
+                                                        <Button Height="13" Padding="0" Content="▼" FontSize="8" Command="{x:Static controls:NumericInput.Decrease}" CommandTarget="{Binding ElementName=ValueInput}"/>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Grid>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding IsSignal}" Value="True"><Setter TargetName="Signal" Property="Visibility" Value="Visible"/><Setter TargetName="Number" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                                <DataTrigger Binding="{Binding IsBoolean}" Value="True"><Setter TargetName="Flag" Property="Visibility" Value="Visible"/><Setter TargetName="Number" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="Регистр" Width="*">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="2">
+                                                <controls:NumericInput x:Name="RegisterInput" Text="{Binding Register, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Maximum="65535" Increment="1" Padding="5,1,20,1"/>
+                                                <StackPanel Orientation="Vertical" HorizontalAlignment="Right" Width="18">
+                                                    <Button Height="13" Padding="0" Content="▲" FontSize="8" Command="{x:Static controls:NumericInput.Increase}" CommandTarget="{Binding ElementName=RegisterInput}"/>
+                                                    <Button Height="13" Padding="0" Content="▼" FontSize="8" Command="{x:Static controls:NumericInput.Decrease}" CommandTarget="{Binding ElementName=RegisterInput}"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <Button Content="Расчёт расстояний…" Command="{Binding CalibrateEncoder}" Height="40" Margin="0,0,5,0"/>
+                            <Button Grid.Column="1" Content="Применить" Command="{Binding RememberModule}" Height="40" Margin="5,0,0,0"/>
                         </Grid>
-                    </GroupBox>
-                    <DataGrid Grid.Row="1" Margin="0,10" ItemsSource="{Binding ModuleRegisterRows}"
-                              AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
-                              CanUserReorderColumns="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
-                              SelectionUnit="Cell" MinRowHeight="30">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="Параметр" Binding="{Binding Name}" IsReadOnly="True" Width="2.2*"/>
-                            <DataGridTemplateColumn Header="Значение" Width="1.3*">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate><TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="{Binding IsSignal}" BorderThickness="0" Padding="5,2" Background="Transparent"/></DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="Регистр" Width="*">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate><TextBox Text="{Binding Register, UpdateSourceTrigger=PropertyChanged}" BorderThickness="0" Padding="5,2" Background="Transparent"/></DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                        </DataGrid.Columns>
-                    </DataGrid>
-                    <Grid Grid.Row="2">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="Профиль:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <ComboBox Width="180" ItemsSource="{Binding ModuleProfileNames}" SelectedItem="{Binding SelectedModuleProfile}"/>
-                            <TextBox Width="180" Margin="8,0" Text="{Binding ModuleProfileName, UpdateSourceTrigger=PropertyChanged}" ToolTip="Имя профиля"/>
-                            <Button Content="Сохранить профиль" Command="{Binding SaveModuleProfile}" MinWidth="150"/>
-                        </StackPanel>
-                        <Button Grid.Column="1" Content="Расчёт расстояний…" Command="{Binding CalibrateEncoder}" MinWidth="155" Margin="6,0"/>
-                        <TextBlock Grid.Column="2" Text="{Binding ModuleStatus}" Foreground="{Binding ModuleStatusBrush}" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0"/>
-                        <Button Grid.Column="3" Content="Применить" Command="{Binding RememberModule}" Width="135" Height="38"/>
-                    </Grid>
-                </Grid>
+
+                        <GroupBox Header="Сохранение настроек модуля" FontWeight="Bold" Padding="10" Margin="0,10,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Последние настройки:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding ModuleProfileNames}" SelectedItem="{Binding SelectedModuleProfile}"/>
+                                <TextBlock Grid.Column="2" Text="Имя файла:" VerticalAlignment="Center" Margin="12,0,8,0"/>
+                                <TextBox Grid.Column="3" Margin="0,0,8,0" Text="{Binding ModuleProfileName, UpdateSourceTrigger=PropertyChanged}"/>
+                                <Button Grid.Column="4" Content="Сохранить" Command="{Binding SaveModuleProfile}" MinWidth="120" Height="32"/>
+                            </Grid>
+                        </GroupBox>
+                        <TextBlock Text="{Binding ModuleStatus}" Foreground="{Binding ModuleStatusBrush}" FontWeight="Bold" Margin="2,7,0,0" HorizontalAlignment="Right"/>
+                    </StackPanel>
+                </ScrollViewer>
             </TabItem>
         </TabControl>
     </DataTemplate>

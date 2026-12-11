@@ -13,7 +13,7 @@ namespace Inspection.Wpf.ViewModels;
 
 internal sealed partial class MainViewModel
 {
-    private Profiles<CameraOptions> cameraProfiles = null!;
+    private Profiles<CameraProfileOptions> cameraProfiles = null!;
     private Profiles<ModuleOptions> moduleProfiles = null!;
     private readonly List<AsyncCommand> settingsCommands = [];
     private string? selectedCameraProfile;
@@ -34,6 +34,7 @@ internal sealed partial class MainViewModel
     public string ModuleStatus => moduleApplied ? "Настройки применены" : "Настройки не применены";
     public Brush ModuleStatusBrush => moduleApplied ? Brushes.Green : Brushes.Red;
     public ObservableCollection<ModuleRegisterRow> ModuleRegisterRows { get; } = [];
+    public double ModuleTableHeight => 30 + ModuleRegisterRows.Count * 34;
     public IReadOnlyList<string> OutputModes { get; } = ["Все", "OK", "NG"];
     public string SelectedOutputMode
     {
@@ -100,13 +101,14 @@ internal sealed partial class MainViewModel
         {
             if (value is null || value == selectedCameraProfile)
                 return;
-            _ = RunAsync(() =>
+            _ = RunAsync(async () =>
             {
                 var profile = cameraProfiles.Read(value);
-                LoadCameraFrame(profile);
+                LoadCameraFrame(profile.Frame);
                 selectedCameraProfile = CameraProfileName = value;
-                equipment.Save(equipment.Settings with { CameraProfile = value, CameraFrame = profile });
-                return Task.CompletedTask;
+                equipment.SelectCameraProfile(value, profile);
+                if (equipment.Camera.ConnectedCamera is not null)
+                    await equipment.Camera.ConfigureAsync(profile.Frame);
             });
         }
     }
@@ -118,20 +120,23 @@ internal sealed partial class MainViewModel
         {
             if (value is null || value == selectedModuleProfile)
                 return;
-            _ = RunAsync(() =>
+            _ = RunAsync(async () =>
             {
                 var profile = moduleProfiles.Read(value);
                 LoadModule(profile);
                 selectedModuleProfile = ModuleProfileName = value;
-                equipment.Save(equipment.Settings with { ModuleProfile = value, Module = ReadModule() });
-                return Task.CompletedTask;
+                var selected = ReadModule() with { Address = profile.Address, Port = profile.Port };
+                equipment.SelectModuleProfile(value, selected);
+                await equipment.OpenControllerAsync(EquipmentSession.ParseAddress(selected.Address), selected.Port);
+                moduleApplied = true;
+                Notify();
             });
         }
     }
 
     private void InitializeSettings(Func<EncoderCalibration, EncoderCalibration?> calibrate)
     {
-        cameraProfiles = equipment.Files.Profiles(ApplicationFiles.CameraFolder, JsonSettings.Read<CameraOptions>);
+        cameraProfiles = equipment.Files.Profiles(ApplicationFiles.CameraFolder, JsonSettings.ReadCameraProfile);
         moduleProfiles = equipment.Files.Profiles(ApplicationFiles.ModuleFolder, JsonSettings.Read<ModuleOptions>);
         CameraProfileNames = cameraProfiles.Names();
         ModuleProfileNames = moduleProfiles.Names();
@@ -139,19 +144,18 @@ internal sealed partial class MainViewModel
         selectedModuleProfile = equipment.Settings.ModuleProfile;
         CameraProfileName = selectedCameraProfile ?? "";
         ModuleProfileName = selectedModuleProfile ?? "";
-        if (equipment.Settings.CameraFrame is { } cameraFrame)
-            LoadCameraFrame(cameraFrame);
-        LoadModule(equipment.Settings.Module ?? new());
+        LoadCameraFrame(equipment.CameraSettings.Frame);
+        LoadModule(equipment.ModuleSettings);
 
         settingsCommands.Add(new(() => RunAsync(() =>
         {
-            var profile = ReadCameraFrame();
+            var profile = equipment.CameraSettings with { Frame = ReadCameraFrame() };
             var name = CameraProfileName.Trim();
             if (!ProfileDialogs.Save(cameraProfiles, name, profile, "камеры"))
                 return Task.CompletedTask;
             selectedCameraProfile = CameraProfileName = name;
             CameraProfileNames = cameraProfiles.Names();
-            equipment.Save(equipment.Settings with { CameraProfile = name, CameraFrame = profile });
+            equipment.SelectCameraProfile(name, profile);
             ProfileDialogs.Saved("камеры", equipment.SettingsWarning);
             return Task.CompletedTask;
         }), () => CanEdit));
@@ -244,12 +248,12 @@ internal sealed partial class MainViewModel
             FindModuleRow(ModuleRegisterKey.SoundEnabled).RegisterValue("Разрешение звукового сигнала"),
             FindModuleRow(ModuleRegisterKey.StartRecognition).RegisterValue("Запуск анализа"),
             FindModuleRow(ModuleRegisterKey.ApplicationActive).RegisterValue("Состояние ПО"),
-            FindModuleRow(ModuleRegisterKey.SemaphoreGreen).RegisterValue("Зелёный сигнал светофора"),
             FindModuleRow(ModuleRegisterKey.QualitySignal).RegisterValue("Результат крышки"));
         return new(Flag(ModuleRegisterKey.RejectEnabled, "Разрешение отбраковки"),
             Flag(ModuleRegisterKey.SoundEnabled, "Разрешение звукового сигнала"),
             Value(ModuleRegisterKey.Pulse, "Время сдува"), Value(ModuleRegisterKey.CameraOffset, "Расстояние от датчика до камеры"),
-            Value(ModuleRegisterKey.RejectOffset, "Расстояние от датчика до отбраковщика"), calibration, registers);
+            Value(ModuleRegisterKey.RejectOffset, "Расстояние от датчика до отбраковщика"), calibration, registers,
+            equipment.ModuleSettings.Address, equipment.ModuleSettings.Port);
     }
 
     private void CreateModuleRegisterRows(Pr205RegisterMap registers)
@@ -258,13 +262,12 @@ internal sealed partial class MainViewModel
         Add(ModuleRegisterKey.Pulse, "Время сдува, мс", modulePulse.ToString(CultureInfo.CurrentCulture), registers.BreakingTimeRegister);
         Add(ModuleRegisterKey.CameraOffset, "Расстояние от датчика до камеры, шаги", moduleCameraOffset.ToString(CultureInfo.CurrentCulture), registers.CameraOffsetRegister);
         Add(ModuleRegisterKey.RejectOffset, "Расстояние от датчика до отбраковщика, шаги", moduleRejectOffset.ToString(CultureInfo.CurrentCulture), registers.BreakerOffsetRegister);
-        Add(ModuleRegisterKey.RejectEnabled, "Разрешить отбраковку (0/1)", moduleRejectEnabled ? "1" : "0", registers.BreakerAllowRegister);
-        Add(ModuleRegisterKey.SoundEnabled, "Разрешить звуковой сигнал (0/1)", moduleSoundEnabled ? "1" : "0", registers.SoundSignalAllowRegister);
-        Add(ModuleRegisterKey.ConnectTest, "Проверка соединения", equipment.Controller.IsConnected ? "Связь есть" : "Нет связи", registers.ConnectTestRegister, signal: true);
-        Add(ModuleRegisterKey.QualitySignal, "Результат крышки: OK=1, NG=2", equipment.LastQualitySignal, registers.QualitySignalRegister, signal: true);
-        Add(ModuleRegisterKey.StartRecognition, "Анализ: остановлен/запущен", "0", registers.StartRecognizeProcessingRegister, signal: true);
-        Add(ModuleRegisterKey.ApplicationActive, "ПО: выключено/включено", equipment.ApplicationActive ? "1" : "0", registers.IsApplicationActiveRegister, signal: true);
-        Add(ModuleRegisterKey.SemaphoreGreen, "Зелёный сигнал светофора", "Регистр доступен, логикой не используется", registers.SemaphoreGreenRegister, signal: true);
+        Add(ModuleRegisterKey.RejectEnabled, "Разрешить отбраковку", moduleRejectEnabled ? "1" : "0", registers.BreakerAllowRegister);
+        Add(ModuleRegisterKey.SoundEnabled, "Разрешить звуковой сигнал", moduleSoundEnabled ? "1" : "0", registers.SoundSignalAllowRegister);
+        Add(ModuleRegisterKey.ConnectTest, "Проверка соединения", "—", registers.ConnectTestRegister, signal: true);
+        Add(ModuleRegisterKey.QualitySignal, "Результат крышки", "—", registers.QualitySignalRegister, signal: true);
+        Add(ModuleRegisterKey.StartRecognition, "Анализ: запущен/отключен", "—", registers.StartRecognizeProcessingRegister, signal: true);
+        Add(ModuleRegisterKey.ApplicationActive, "ПО: включено/запущено", "—", registers.IsApplicationActiveRegister, signal: true);
 
         void Add(ModuleRegisterKey key, string name, string value, int register, bool signal = false) =>
             ModuleRegisterRows.Add(new ModuleRegisterRow(key, name, value, register, signal, ModuleRowChanged));
@@ -294,15 +297,17 @@ internal sealed partial class MainViewModel
     {
         if (ModuleRegisterRows.Count == 0)
             return;
-        FindModuleRow(ModuleRegisterKey.ConnectTest).SetSignalValue(equipment.Controller.IsConnected ? "Связь есть" : "Нет связи");
-        FindModuleRow(ModuleRegisterKey.QualitySignal).SetSignalValue(equipment.LastQualitySignal);
-        FindModuleRow(ModuleRegisterKey.StartRecognition).SetSignalValue(analysisActive ? "1" : "0");
-        FindModuleRow(ModuleRegisterKey.ApplicationActive).SetSignalValue(equipment.ApplicationActive ? "1" : "0");
+        FindModuleRow(ModuleRegisterKey.ConnectTest).SetSignalValue("—");
+        FindModuleRow(ModuleRegisterKey.QualitySignal).SetSignalValue("—");
+        FindModuleRow(ModuleRegisterKey.StartRecognition).SetSignalValue("—");
+        FindModuleRow(ModuleRegisterKey.ApplicationActive).SetSignalValue("—");
     }
 
     private void SaveModule(ModuleOptions profile)
     {
-        equipment.Save(equipment.Settings with { ModuleProfile = selectedModuleProfile, Module = profile });
+        if (selectedModuleProfile is { } name)
+            moduleProfiles.Write(name, profile, overwrite: true);
+        equipment.SelectModuleProfile(selectedModuleProfile ?? "По умолчанию", profile);
     }
 
     private void MarkModulePending()

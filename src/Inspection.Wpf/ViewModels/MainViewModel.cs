@@ -86,9 +86,9 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     public string Feedback { get; private set; } = "";
     public string FrameDetails { get; private set; } = "";
     public ImageSource? Preview { get; private set; }
-    public string CameraAddress => session.ConnectedCamera?.Address ?? equipment.Settings.CameraAddress;
-    public string ControllerAddress => equipment.Settings.ControllerAddress;
-    public int ControllerPort => equipment.Settings.ControllerPort;
+    public string CameraAddress => session.ConnectedCamera?.Address ?? equipment.CameraSettings.Address;
+    public string ControllerAddress => equipment.ModuleSettings.Address;
+    public int ControllerPort => equipment.ModuleSettings.Port;
     public string ControllerStatus => equipment.Controller.IsConnected ? "Подключён" : "Не подключён";
     public string? ControllerError => equipment.Controller.Error;
     public string Width { get; set; } = "496";
@@ -131,8 +131,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             return;
         }
 
-        if (equipment.Settings.CameraFrame is { } saved)
-            await session.ConfigureAsync(saved);
+        await session.ConfigureAsync(equipment.CameraSettings.Frame);
         await session.StartAsync();
         displayedFrame = null;
         Preview = null;
@@ -153,7 +152,8 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     {
         var cameraFrame = ReadCameraFrame();
         await session.ConfigureAsync(cameraFrame);
-        equipment.Save(equipment.Settings with { CameraFrame = cameraFrame });
+        equipment.SelectCameraProfile(equipment.Settings.CameraProfile ?? "По умолчанию",
+            equipment.CameraSettings with { Frame = cameraFrame });
     }
 
     private static int ParseInteger(string text, int min, int max, string label)

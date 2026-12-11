@@ -3,6 +3,7 @@ using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Inspection.Camera;
 using Inspection.Wpf.Settings;
 using Inspection.Wpf.Vision;
@@ -17,11 +18,34 @@ internal sealed class EquipmentSession : IAsyncDisposable
         Files = new ApplicationFiles(settingsPath ?? ApplicationFiles.DefaultSettingsPath);
         Files.Initialize(migrate: settingsPath is null);
         var loaded = LoadSettings();
+        var oldCamera = loaded.CameraFrame is null ? null : new CameraProfileOptions(loaded.CameraFrame,
+            loaded.CameraSerial ?? "", loaded.CameraAddress ?? "169.254.205.254");
+        var oldModule = loaded.Module is { } legacyModule
+            ? legacyModule with { Address = loaded.ControllerAddress ?? legacyModule.Address,
+                Port = loaded.ControllerPort ?? legacyModule.Port }
+            : null;
+        var cameraProfiles = Files.Profiles(ApplicationFiles.CameraFolder, JsonSettings.ReadCameraProfile);
+        var moduleProfiles = Files.Profiles(ApplicationFiles.ModuleFolder, JsonSettings.Read<ModuleOptions>);
+        string cameraName = loaded.CameraProfile ?? "По умолчанию";
+        string moduleName = loaded.ModuleProfile ?? "По умолчанию";
+        CameraSettings = oldCamera ?? (cameraProfiles.Exists(cameraName) ? cameraProfiles.Read(cameraName) : new(
+            new CameraOptions("", 496, 532, 450, 128), "", "169.254.205.254"));
+        ModuleSettings = oldModule ?? (moduleProfiles.Exists(moduleName) ? moduleProfiles.Read(moduleName) : new());
+        cameraProfiles.Write(cameraName, CameraSettings, overwrite: true);
+        moduleProfiles.Write(moduleName, ModuleSettings, overwrite: true);
         var startupTime = DateTimeOffset.Now;
         var cycleStart = loaded.CycleStartedAt ?? new DateTimeOffset(startupTime.Year, startupTime.Month, startupTime.Day,
             startupTime.Hour, startupTime.Minute, 0, startupTime.Offset);
         Settings = loaded with
         {
+            CameraProfile = cameraName,
+            ModuleProfile = moduleName,
+            CameraFrame = null,
+            CameraSerial = null,
+            CameraAddress = null,
+            ControllerAddress = null,
+            ControllerPort = null,
+            Module = null,
             SaveBad = true,
             SaveDuplicate = true,
             CycleStartedAt = cycleStart
@@ -34,12 +58,14 @@ internal sealed class EquipmentSession : IAsyncDisposable
     public CameraSession Camera { get; }
     public Pr205Session Controller { get; } = new();
     public LocalConfig Settings { get; private set; }
+    public CameraProfileOptions CameraSettings { get; private set; }
+    public ModuleOptions ModuleSettings { get; private set; }
     public string? SettingsWarning { get; private set; }
     public bool ApplicationActive { get; private set; }
     public string LastQualitySignal { get; private set; } = "Ожидание";
 
     public Task OpenSavedCameraAsync() =>
-        OpenCameraAsync(Settings.CameraSerial, Settings.CameraAddress);
+        OpenCameraAsync(CameraSettings.Serial, CameraSettings.Address);
 
     public async Task OpenCameraAsync(string serial, string address = "")
     {
@@ -61,25 +87,26 @@ internal sealed class EquipmentSession : IAsyncDisposable
             || current.Address != cameraInfo.Address || current.Transport != cameraInfo.Transport)
             await Camera.ConnectAsync(cameraInfo);
 
-        if (Settings.CameraFrame is { } cameraFrame)
-            await Camera.ConfigureAsync(cameraFrame);
+        await Camera.ConfigureAsync(CameraSettings.Frame);
 
-        Save(Settings with { CameraSerial = cameraInfo.SerialNumber, CameraAddress = cameraInfo.Address });
+        CameraSettings = CameraSettings with { Serial = cameraInfo.SerialNumber, Address = cameraInfo.Address };
+        Files.Profiles(ApplicationFiles.CameraFolder, JsonSettings.ReadCameraProfile)
+            .Write(Settings.CameraProfile ?? "По умолчанию", CameraSettings, overwrite: true);
     }
 
     private static bool SameSerial(CameraInfo camera, string serial) =>
         string.Equals(camera.SerialNumber, serial, StringComparison.OrdinalIgnoreCase);
 
     public Task OpenSavedControllerAsync() =>
-        OpenControllerAsync(ParseAddress(Settings.ControllerAddress), Settings.ControllerPort);
+        OpenControllerAsync(ParseAddress(ModuleSettings.Address), ModuleSettings.Port);
 
     public async Task OpenControllerAsync(IPAddress address, int port)
     {
-        var module = Settings.Module ?? new ModuleOptions();
+        var module = ModuleSettings;
         var registers = module.Registers ?? new Pr205RegisterMap();
         await Controller.ConnectAsync(address, port, checked((ushort)registers.ConnectTestRegister));
-        Save(Settings with { ControllerAddress = address.ToString(), ControllerPort = port });
-        await ApplyModuleAsync(module with { Registers = registers });
+        ModuleSettings = module with { Address = address.ToString(), Port = port };
+        await ApplyModuleAsync(ModuleSettings with { Registers = registers });
     }
 
     public async Task ApplyModuleAsync(ModuleOptions module)
@@ -97,19 +124,33 @@ internal sealed class EquipmentSession : IAsyncDisposable
         await Controller.WriteRegisterAsync((ushort)registers.StartRecognizeProcessingRegister, 0);
         await Controller.WriteRegisterAsync((ushort)registers.IsApplicationActiveRegister, 1);
         ApplicationActive = true;
-        var applied = module with { Registers = registers };
-        Save(Settings with { ModuleProfile = Settings.ModuleProfile, Module = applied });
+        ModuleSettings = module with { Registers = registers };
+        Files.Profiles(ApplicationFiles.ModuleFolder, JsonSettings.Read<ModuleOptions>)
+            .Write(Settings.ModuleProfile ?? "По умолчанию", ModuleSettings, overwrite: true);
+    }
+
+    public void SelectCameraProfile(string name, CameraProfileOptions profile)
+    {
+        CameraSettings = profile;
+        Files.Profiles(ApplicationFiles.CameraFolder, JsonSettings.ReadCameraProfile).Write(name, profile, overwrite: true);
+        Save(Settings with { CameraProfile = name });
+    }
+
+    public void SelectModuleProfile(string name, ModuleOptions profile)
+    {
+        ModuleSettings = profile;
+        Save(Settings with { ModuleProfile = name });
     }
 
     public Task SetAnalysisActiveAsync(bool active)
     {
-        var map = Settings.Module?.Registers ?? new Pr205RegisterMap();
+        var map = ModuleSettings.Registers ?? new Pr205RegisterMap();
         return Controller.WriteRegisterAsync(checked((ushort)map.StartRecognizeProcessingRegister), active ? (ushort)1 : (ushort)0);
     }
 
     public async Task SendQualitySignalAsync(bool isGood)
     {
-        var map = Settings.Module?.Registers ?? new Pr205RegisterMap();
+        var map = ModuleSettings.Registers ?? new Pr205RegisterMap();
         await Controller.WriteRegisterAsync(checked((ushort)map.QualitySignalRegister), isGood ? (ushort)1 : (ushort)2);
         LastQualitySignal = isGood ? "Good" : "Bad";
     }
@@ -119,7 +160,7 @@ internal sealed class EquipmentSession : IAsyncDisposable
         int[] values = [registers.ConnectTestRegister, registers.BreakingTimeRegister, registers.CameraOffsetRegister,
             registers.BreakerOffsetRegister, registers.BreakerAllowRegister, registers.SoundSignalAllowRegister,
             registers.StartRecognizeProcessingRegister, registers.IsApplicationActiveRegister,
-            registers.SemaphoreGreenRegister, registers.QualitySignalRegister];
+            registers.QualitySignalRegister];
         if (values.Any(value => value is < 0 or > ushort.MaxValue) || values.Distinct().Count() != values.Length)
             throw new ArgumentException("Адреса регистров ПР205 должны быть уникальными числами от 0 до 65535.");
     }
@@ -140,8 +181,7 @@ internal sealed class EquipmentSession : IAsyncDisposable
             if (File.Exists(Files.SettingsPath))
             {
                 var fields = JsonSettings.Read<LocalConfig>(Files.SettingsPath);
-                if (fields is { CameraSerial: not null, CameraAddress: not null, ControllerAddress: not null,
-                                ControllerPort: >= 1 and <= 65535 })
+                if (fields is not null)
                     return fields;
             }
         }
@@ -154,6 +194,8 @@ internal sealed class EquipmentSession : IAsyncDisposable
 
     public void Save(LocalConfig settings)
     {
+        settings = settings with { CameraSerial = null, CameraAddress = null, ControllerAddress = null,
+            ControllerPort = null, CameraFrame = null, Module = null };
         Settings = settings;
         SettingsWarning = null;
         try
@@ -176,7 +218,7 @@ internal sealed class EquipmentSession : IAsyncDisposable
             {
                 if (Controller.IsConnected)
                 {
-                    var registers = Settings.Module?.Registers ?? new Pr205RegisterMap();
+                    var registers = ModuleSettings.Registers ?? new Pr205RegisterMap();
                     await Controller.WriteRegisterAsync((ushort)registers.StartRecognizeProcessingRegister, 0);
                     await Controller.WriteRegisterAsync((ushort)registers.BreakerAllowRegister, 0);
                     await Controller.WriteRegisterAsync((ushort)registers.SoundSignalAllowRegister, 0);
@@ -190,13 +232,22 @@ internal sealed class EquipmentSession : IAsyncDisposable
     }
 }
 
-internal sealed record LocalConfig(string CameraSerial = "", string CameraAddress = "169.254.205.254",
-    string ControllerAddress = "10.10.69.38", int ControllerPort = 502,
-    string? Recipe = null, string? Detectors = null, CameraOptions? CameraFrame = null,
+internal sealed record LocalConfig(
+    string? Recipe = null, string? Detectors = null,
     int CaptureCycleHours = 6, bool SaveGood = false, bool SaveBad = true, bool SaveDuplicate = true,
-    string? CameraProfile = null, string? ModuleProfile = null, ModuleOptions? Module = null, DefectSettings? DetectorDraft = null, DefectType[]? EnabledDetectors = null,
-    DateTimeOffset? CycleStartedAt = null, string DisplayMode = "Все");
+    string? CameraProfile = null, string? ModuleProfile = null, DefectSettings? DetectorDraft = null, DefectType[]? EnabledDetectors = null,
+    DateTimeOffset? CycleStartedAt = null, string DisplayMode = "Все")
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CameraSerial { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CameraAddress { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ControllerAddress { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? ControllerPort { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public CameraOptions? CameraFrame { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public ModuleOptions? Module { get; init; }
+}
 
 internal sealed record ModuleOptions(bool RejectEnabled = false, bool SoundEnabled = false,
     int PulseMs = 0, int CameraOffset = 0, int RejectOffset = 0, EncoderCalibration? Calibration = null,
-    Pr205RegisterMap? Registers = null);
+    Pr205RegisterMap? Registers = null, string Address = "10.10.69.38", int Port = 502);
+
+internal sealed record CameraProfileOptions(CameraOptions Frame, string Serial, string Address);

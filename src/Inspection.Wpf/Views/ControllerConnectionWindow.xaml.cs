@@ -15,8 +15,8 @@ public partial class ControllerConnectionWindow : Window
     {
         this.equipment = equipment;
         InitializeComponent();
-        Address.Text = equipment.Settings.ControllerAddress;
-        Port.Text = equipment.Settings.ControllerPort.ToString();
+        Address.Text = equipment.ModuleSettings.Address;
+        Port.Text = equipment.ModuleSettings.Port.ToString();
     }
 
     private async Task RunAsync(Func<IPAddress, int, Task> action, bool connect)

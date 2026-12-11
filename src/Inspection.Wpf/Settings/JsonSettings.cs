@@ -5,6 +5,8 @@ using System.Text.Json.Serialization;
 using System.Text;
 using System.Diagnostics;
 using Inspection.Wpf.Vision;
+using Inspection.Wpf.Equipment;
+using Inspection.Camera;
 
 namespace Inspection.Wpf.Settings;
 
@@ -19,6 +21,15 @@ internal static class JsonSettings
     };
 
     public static T? Read<T>(string path) => JsonSerializer.Deserialize<T>(File.ReadAllText(path), Options);
+
+    public static CameraProfileOptions? ReadCameraProfile(string path)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        if (document.RootElement.TryGetProperty("Frame", out _))
+            return document.RootElement.Deserialize<CameraProfileOptions>(Options);
+        var old = document.RootElement.Deserialize<CameraOptions>(Options);
+        return old is null ? null : new CameraProfileOptions(old, "", "169.254.205.254");
+    }
 
     public static T Clone<T>(T value) => JsonSerializer.Deserialize<T>(
         JsonSerializer.SerializeToUtf8Bytes(value, Options), Options)!;
