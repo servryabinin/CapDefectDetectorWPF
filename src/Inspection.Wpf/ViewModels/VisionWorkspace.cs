@@ -32,6 +32,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
     private CapRecipe recipe = new();
     private DefectSettings settings = new();
     private readonly HashSet<DefectType> enabledDetectors;
+    private DefectType[] enabledSnapshot = [];
     private string? selectedRecipe;
     private string? selectedDetectors;
     private BitmapSource? recipeInput;
@@ -42,6 +43,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
     {
         this.equipment = equipment;
         enabledDetectors = (equipment.Settings.EnabledDetectors ?? Enum.GetValues<DefectType>()).ToHashSet();
+        enabledSnapshot = Enum.GetValues<DefectType>().Where(enabledDetectors.Contains).ToArray();
         OpenStage = new StageCommand(ShowStage);
         this.showEditor = showEditor;
         this.validateInputs = validateInputs;
@@ -317,7 +319,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
             using var image = VisionImages.Read(input);
             var result = InspectionProcessor.Inspect(image, currentRecipe, currentSettings, selected, mat => output = VisionImages.Write(mat));
             if (save)
-                archive.Save(image, result.Count == 0 ? ImageCategory.OK : ImageCategory.NG, equipment.Settings, DateTimeOffset.Now);
+                archive.Save(image, result.Count == 0 ? ImageCategory.OK : ImageCategory.NG, equipment.Settings, result);
             return result;
         });
         if (revision != editRevision)
@@ -332,21 +334,22 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         validateInputs();
         var snapshot = recipe with { };
         var detectors = JsonSettings.Clone(settings);
-        var selected = EnabledDetectors();
-        if (selected.Length == 0)
-            throw new InvalidOperationException("Выберите хотя бы один детектор.");
+        if (EnabledDetectors().Length == 0)
+            throw new InvalidOperationException("Включите хотя бы один детектор в таблице результатов.");
         InspectionProcessor.Validate(snapshot);
-        InspectionProcessor.Validate(detectors, selected);
-        return new InspectionRun(camera, snapshot, detectors, selected, archive, () => equipment.Settings);
+        InspectionProcessor.Validate(detectors);
+        return new InspectionRun(camera, snapshot, detectors, EnabledDetectors, archive, () => equipment.Settings);
     }
 
-    private DefectType[] EnabledDetectors() => Enum.GetValues<DefectType>().Where(enabledDetectors.Contains).ToArray();
+    private DefectType[] EnabledDetectors() => Volatile.Read(ref enabledSnapshot);
 
     private void SelectDetector(DefectType type, bool enabled)
     {
         if (enabled ? enabledDetectors.Add(type) : enabledDetectors.Remove(type))
         {
-            equipment.Save(equipment.Settings with { EnabledDetectors = EnabledDetectors() });
+            var selected = Enum.GetValues<DefectType>().Where(enabledDetectors.Contains).ToArray();
+            Volatile.Write(ref enabledSnapshot, selected);
+            equipment.Save(equipment.Settings with { EnabledDetectors = selected });
             QueueDetectorPreview();
         }
     }

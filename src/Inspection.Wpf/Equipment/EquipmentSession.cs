@@ -129,7 +129,7 @@ internal sealed record LocalConfig(string CameraSerial = "", string CameraAddres
     string? Recipe = null, string? Detectors = null, CameraOptions? CameraFrame = null,
     int CaptureCycleHours = 6, bool SaveGood = false, bool SaveBad = true, bool SaveDuplicate = true,
     string? CameraProfile = null, string? ModuleProfile = null, ModuleOptions? Module = null, DefectSettings? DetectorDraft = null, DefectType[]? EnabledDetectors = null,
-    DateTimeOffset? CycleStartedAt = null);
+    DateTimeOffset? CycleStartedAt = null, string DisplayMode = "Все");
 
 internal sealed record ModuleOptions(bool RejectEnabled = false, bool SoundEnabled = false,
     int PulseMs = 0, int CameraOffset = 0, int RejectOffset = 0, EncoderCalibration? Calibration = null);

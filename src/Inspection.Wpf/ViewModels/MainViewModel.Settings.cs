@@ -23,6 +23,18 @@ internal sealed partial class MainViewModel
     public string CameraProfileName { get; set; } = "";
     public string ModuleProfileName { get; set; } = "";
     public string ModuleStatus { get; private set; } = "Локальные настройки";
+    public IReadOnlyList<string> OutputModes { get; } = ["Все", "OK", "NG"];
+    public string SelectedOutputMode
+    {
+        get => OutputModes.Contains(equipment.Settings.DisplayMode) ? equipment.Settings.DisplayMode : "Все";
+        set
+        {
+            if (!OutputModes.Contains(value) || value == equipment.Settings.DisplayMode)
+                return;
+            equipment.Save(equipment.Settings with { DisplayMode = value });
+            PropertyChanged?.Invoke(this, new(nameof(SelectedOutputMode)));
+        }
+    }
     public bool ModuleRejectEnabled { get; set; }
     public bool ModuleSoundEnabled { get; set; }
     public int ModulePulse { get; set; }

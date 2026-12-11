@@ -95,13 +95,6 @@ namespace Inspection.Wpf.Vision
             return validContours.Count > 0;
         }
 
-        public void DrawIfNeeded(bool isDefect, Mat drawFrame, List<Point[]> validContours)
-        {
-            if (!isDefect) return;
-
-            Cv2.DrawContours(drawFrame, validContours, -1, Scalar.Red, 2);
-        }
-
         public Point ComputeCenter(Point[] contour)
         {
             var m = Cv2.Moments(contour);

@@ -30,13 +30,6 @@ namespace Inspection.Wpf.Vision
 
             preview?.Invoke(ContourStage.Original, image);
             var result = recipe.CapType == CapType.Dark ? GetBlackOrBrownContour(image, preview) : GetColorCapContour(image, preview);
-            if (preview is not null)
-            {
-                using var draw = image.Clone();
-                if (result.Contour is { Length: > 0 } contour)
-                    Cv2.Polylines(draw, [contour], true, Scalar.Red, 2);
-                preview(ContourStage.Corrected, draw);
-            }
             return result;
         }
 
@@ -82,9 +75,7 @@ namespace Inspection.Wpf.Vision
         {
             Mat result = input.Clone();
 
-            NonlinearBackgroundDecolorization(result, capsColor, type == CapType.Colored,
-                type == CapType.Colored && contrast == CapContrast.Low,
-                type == CapType.Colored && contrast == CapContrast.High);
+            NonlinearBackgroundDecolorization(result, capsColor, type, contrast);
 
             return result;
         }
@@ -132,10 +123,16 @@ namespace Inspection.Wpf.Vision
             return contours[maxInd];
         }
 
-        public static void NonlinearBackgroundDecolorization(Mat img, byte nWhite, bool isColored, bool isYellowCap, bool isGreenColor)
+        public static void NonlinearBackgroundDecolorization(Mat img, byte nWhite, CapType capType, CapContrast contrast)
         {
             if (img.Empty() || img.Type() != MatType.CV_8UC3)
                 throw new ArgumentException("Ожидается 3-канальное 8-битное изображение.");
+            if (nWhite == 0)
+                throw new ArgumentOutOfRangeException(nameof(nWhite), "Порог коррекции должен быть больше нуля.");
+
+            bool isColored = capType == CapType.Colored;
+            bool isYellowCap = isColored && contrast == CapContrast.Low;
+            bool isGreenColor = isColored && contrast == CapContrast.High;
 
             int total = img.Rows * img.Cols * 3;
 

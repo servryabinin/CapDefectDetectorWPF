@@ -47,7 +47,7 @@ namespace Inspection.Wpf.Vision
             }
         }
 
-        public bool DrawPaintDefectContoursStep(Mat maskedDefects, Mat image, Mat drawFrame, CancellationToken token)
+        public Point[][] FindPaintDefectContoursStep(Mat maskedDefects, Mat image, CancellationToken token)
         {
             var contours = FindContours(maskedDefects, token);
 
@@ -55,9 +55,7 @@ namespace Inspection.Wpf.Vision
 
             var defects = ProcessContours(significantContours, image, token);
 
-            DrawDefects(drawFrame, defects);
-
-            return defects.Count > 0;
+            return defects.ToArray();
         }
 
         private Mat CreateHsv(Mat image)
@@ -181,25 +179,5 @@ namespace Inspection.Wpf.Vision
             return result;
         }
 
-        private void DrawDefects(Mat drawFrame, List<Point[]> defects)
-        {
-            if (defects.Count == 0)
-                return;
-
-            try
-            {
-                Cv2.DrawContours(drawFrame, defects, -1, new Scalar(0, 0, 255), 2);
-
-                foreach (var contour in defects)
-                {
-                    Rect bbox = Cv2.BoundingRect(contour);
-                    Cv2.Rectangle(drawFrame, bbox, new Scalar(0, 255, 255), 2);
-                }
-            }
-            catch (Exception ex)
-            {
-                VisionDiagnostics.Log(ex, "DrawDefects - ошибка отрисовки");
-            }
-        }
     }
 }

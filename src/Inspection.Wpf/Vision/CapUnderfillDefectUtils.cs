@@ -54,10 +54,7 @@ namespace Inspection.Wpf.Vision
             {
                 Mat result = image.Clone();
 
-                bool colored = _capType == CapType.Colored;
-                bool lowContrast = colored && _contrast == CapContrast.Low;
-                bool highContrast = colored && _contrast == CapContrast.High;
-                CapContourUtils.NonlinearBackgroundDecolorization(result, _capsColor, colored, lowContrast, highContrast);
+                CapContourUtils.NonlinearBackgroundDecolorization(result, _capsColor, _capType, _contrast);
 
                 return result;
             }
@@ -180,20 +177,6 @@ namespace Inspection.Wpf.Vision
                 throw;
             }
         }
-
-        public void DrawResult(Mat drawFrame, RotatedRect ellipse, bool defect)
-        {
-            try
-            {
-                Scalar color = defect ? new Scalar(0, 0, 255) : new Scalar(0, 255, 0);
-                Cv2.Ellipse(drawFrame, ellipse, color, 2);
-            }
-            catch (Exception ex)
-            {
-                VisionDiagnostics.Log(ex, "CapUnderFillUtils - ошибка рисования результата");
-            }
-        }
-
 
         public bool AnalyzeUnderfillFFT(float[] signal)
         {

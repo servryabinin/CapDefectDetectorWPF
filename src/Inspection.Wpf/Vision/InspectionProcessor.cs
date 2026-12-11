@@ -1,4 +1,5 @@
 using OpenCvSharp;
+using System.Diagnostics;
 
 namespace Inspection.Wpf.Vision;
 
@@ -10,11 +11,17 @@ internal static class InspectionProcessor
         using var contours = new CapContourUtils(recipe);
         using var gray = image.CvtColor(ColorConversionCodes.BGR2GRAY);
         using var result = contours.GetCapContour(gray, image, preview);
-        return result?.Contour is { Length: >= 5 };
+        bool found = result?.Contour is { Length: >= 5 };
+        using var output = found
+            ? ImageDrawingService.Draw(image, [new ImageMark(result!.Contour!, Scalar.Red)])
+            : image.Clone();
+        preview(ContourStage.Corrected, output);
+        return found;
     }
 
     public static IReadOnlyList<DefectType> Inspect(Mat image, CapRecipe recipe, DefectSettings settings,
-        IReadOnlyList<DefectType> enabled, Action<Mat> output, Action<string, Mat>? preview = null)
+        IReadOnlyList<DefectType> enabled, Action<Mat> output, Action<string, Mat>? preview = null,
+        Action<DefectType, TimeSpan>? detectorTiming = null)
     {
         Validate(recipe);
         Validate(settings, enabled);
@@ -24,45 +31,53 @@ internal static class InspectionProcessor
         if (contour?.Contour is not { Length: >= 5 } points)
             throw new InvalidOperationException("Контур крышки не найден. Проверьте изображение и параметры рецепта.");
 
-        using var draw = image.Clone();
-        Cv2.DrawContours(draw, [points], -1, Scalar.LimeGreen, 2);
+        var marks = new List<ImageMark> { new(points, Scalar.LimeGreen) };
         preview?.Invoke("Оригинал", image);
         var defects = new List<DefectType>();
         foreach (var type in enabled)
         {
+            var stopwatch = Stopwatch.StartNew();
             bool defect = type switch
             {
-                DefectType.Ovality => Ovality(draw, points, settings.Ovality, preview),
-                DefectType.Inclusion => Inclusion(gray, draw, points, settings.Inclusion, preview),
-                DefectType.Paint => Paint(image, draw, points, settings.Paint, preview),
-                DefectType.Obloy => Obloy(image, draw, points, contour.Blur2, settings.Obloy, preview),
-                DefectType.Underfill => Underfill(image, draw, points, settings.Underfill, preview),
+                DefectType.Ovality => Ovality(points, settings.Ovality, marks, preview, image),
+                DefectType.Inclusion => Inclusion(gray, points, settings.Inclusion, marks, preview, image),
+                DefectType.Paint => Paint(image, points, settings.Paint, marks, preview),
+                DefectType.Obloy => Obloy(image, points, contour.Blur2, settings.Obloy, marks, preview),
+                DefectType.Underfill => Underfill(image, points, settings.Underfill, marks, preview),
                 _ => throw new ArgumentOutOfRangeException(nameof(enabled))
             };
+            stopwatch.Stop();
+            detectorTiming?.Invoke(type, stopwatch.Elapsed);
             if (defect)
                 defects.Add(type);
         }
 
+        using var draw = ImageDrawingService.Draw(image, marks);
         output(draw);
         preview?.Invoke("Итог", draw);
         return defects;
     }
 
-    private static bool Ovality(Mat draw, Point[] contour, OvalityDefectSettings settings,
-        Action<string, Mat>? preview)
+    private static bool Ovality(Point[] contour, OvalityDefectSettings settings, List<ImageMark> marks,
+        Action<string, Mat>? preview, Mat image)
     {
-        bool defect = new CapOvalityDefectUtils(settings).CheckOvality(draw, contour);
-        preview?.Invoke("Коэффициент овальности", draw);
+        bool defect = new CapOvalityDefectUtils(settings).CheckOvality(contour, out var ellipse, out _);
+        marks.Add(new(ImageDrawingService.Ellipse(ellipse), defect ? Scalar.Red : Scalar.LimeGreen));
+        if (preview is not null)
+        {
+            using var stage = ImageDrawingService.Draw(image, marks);
+            preview("Коэффициент овальности", stage);
+        }
         return defect;
     }
 
-    private static bool Inclusion(Mat gray, Mat draw, Point[] contour, InclusionDefectSettings settings,
-        Action<string, Mat>? preview)
+    private static bool Inclusion(Mat gray, Point[] contour, InclusionDefectSettings settings,
+        List<ImageMark> marks, Action<string, Mat>? preview, Mat image)
     {
         var detector = new CapInclusionDefectUtils(settings);
         if (preview != null)
         {
-            using var area = draw.Clone();
+            using var area = image.Clone();
             detector.DrawSearchArea(area, contour);
             preview("Регион", area);
         }
@@ -71,25 +86,41 @@ internal static class InspectionProcessor
         preview?.Invoke("Адаптивная бинаризация", binary);
         using var morph = detector.MorphologyStep(binary);
         preview?.Invoke("Морфология", morph);
-        bool defect = detector.DetectInclusionsStep(morph, draw, CancellationToken.None);
-        preview?.Invoke("Ограничения размеров вкраплений", draw);
-        return defect;
+        var found = detector.FindInclusions(morph, CancellationToken.None);
+        foreach (var item in found)
+            marks.Add(new(ImageDrawingService.Rectangle(Cv2.BoundingRect(item)), Scalar.Red));
+        if (preview != null)
+        {
+            using var stage = ImageDrawingService.Draw(image, marks);
+            preview("Ограничения размеров вкраплений", stage);
+        }
+        return found.Length > 0;
     }
 
-    private static bool Paint(Mat image, Mat draw, Point[] contour, PaintDefectSettings settings, Action<string, Mat>? preview)
+    private static bool Paint(Mat image, Point[] contour, PaintDefectSettings settings, List<ImageMark> marks,
+        Action<string, Mat>? preview)
     {
         var detector = new CapPaintDefectUtils(settings);
         using var white = detector.CreateWhiteMaskStep(image, contour);
         preview?.Invoke("Маска белого", white);
         using var masked = detector.CreateMaskedDefectsStep(white, image, contour);
         preview?.Invoke("Область поиска непрокраса", masked);
-        bool defect = detector.DrawPaintDefectContoursStep(masked, image, draw, CancellationToken.None);
-        preview?.Invoke("Контуры", draw);
-        return defect;
+        var found = detector.FindPaintDefectContoursStep(masked, image, CancellationToken.None);
+        foreach (var item in found)
+        {
+            marks.Add(new(item, Scalar.Red));
+            marks.Add(new(ImageDrawingService.Rectangle(Cv2.BoundingRect(item)), new Scalar(0, 255, 255)));
+        }
+        if (preview != null)
+        {
+            using var stage = ImageDrawingService.Draw(image, marks);
+            preview("Контуры", stage);
+        }
+        return found.Length > 0;
     }
 
-    private static bool Obloy(Mat image, Mat draw, Point[] contour, Mat blur, ObloyDefectSettings settings,
-        Action<string, Mat>? preview)
+    private static bool Obloy(Mat image, Point[] contour, Mat blur, ObloyDefectSettings settings,
+        List<ImageMark> marks, Action<string, Mat>? preview)
     {
         using var detector = new CapObloyDefectUtils(settings);
         var center = detector.ComputeCenter(contour);
@@ -105,13 +136,18 @@ internal static class InspectionProcessor
         preview?.Invoke("Морфология", morph);
         var valid = detector.Analyze(morph);
         bool defect = detector.HasFlash(valid);
-        detector.DrawIfNeeded(defect, draw, valid);
-        preview?.Invoke("Ограничения размеров облоя", draw);
+        if (defect)
+            marks.AddRange(valid.Select(points => new ImageMark(points, Scalar.Red)));
+        if (preview != null)
+        {
+            using var stage = ImageDrawingService.Draw(image, marks);
+            preview("Ограничения размеров облоя", stage);
+        }
         return defect;
     }
 
-    private static bool Underfill(Mat image, Mat draw, Point[] contour, UnderfillDefectSettings settings,
-        Action<string, Mat>? preview)
+    private static bool Underfill(Mat image, Point[] contour, UnderfillDefectSettings settings,
+        List<ImageMark> marks, Action<string, Mat>? preview)
     {
         var detector = new CapUnderfillDefectUtils(settings);
         using var corrected = detector.CreateCorrectedImage(image);
@@ -147,7 +183,7 @@ internal static class InspectionProcessor
         }
 
         bool defect = detector.AnalyzeUnderfillFFT(signal);
-        detector.DrawResult(draw, inner, defect);
+        marks.Add(new(ImageDrawingService.Ellipse(inner), defect ? Scalar.Red : Scalar.LimeGreen));
         return defect;
     }
 

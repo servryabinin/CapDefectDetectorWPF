@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using Inspection.Wpf.Equipment;
+using Inspection.Wpf.Vision;
 using OpenCvSharp;
 
 namespace Inspection.Wpf.Archive;
@@ -22,7 +23,7 @@ internal sealed class ImageArchive(string root)
         return folder;
     }
 
-    public string? Save(Mat image, ImageCategory category, LocalConfig settings, DateTimeOffset capturedAt)
+    public string? Save(Mat image, ImageCategory category, LocalConfig settings, IReadOnlyList<DefectType>? defects = null)
     {
         bool enabled = category switch
         {
@@ -34,11 +35,18 @@ internal sealed class ImageArchive(string root)
         if (!enabled)
             return null;
 
-        var local = capturedAt.LocalDateTime;
-        string folder = Path.Combine(EnsureCurrentCycle(settings, capturedAt), category.ToString());
+        var savedAt = DateTimeOffset.Now;
+        var local = savedAt.LocalDateTime;
+        string folder = Path.Combine(EnsureCurrentCycle(settings, savedAt), category.ToString());
         Directory.CreateDirectory(folder);
         string prefix = local.ToString("yyyy-MM-dd_HH-mm-ss-fff", CultureInfo.InvariantCulture);
-        string filename = Path.Combine(folder, $"{prefix}_{Guid.NewGuid():N}.png");
+        string defectTag = category switch
+        {
+            ImageCategory.Duplicate => "Duplicate",
+            ImageCategory.OK => "OK",
+            _ => string.Join("-", defects?.Select(DefectName) ?? [])
+        };
+        string filename = Path.Combine(folder, $"{prefix}_{defectTag}_{Guid.NewGuid():N}.png");
 
         Cv2.ImEncode(".png", image, out var encoded, new ImageEncodingParam(ImwriteFlags.PngCompression, 1));
         string temporary = filename + ".tmp";
@@ -54,6 +62,16 @@ internal sealed class ImageArchive(string root)
         }
         return filename;
     }
+
+    private static string DefectName(DefectType type) => type switch
+    {
+        DefectType.Ovality => "Овальность",
+        DefectType.Inclusion => "Вкрапления",
+        DefectType.Paint => "Непрокрас",
+        DefectType.Obloy => "Облой",
+        DefectType.Underfill => "Недолив",
+        _ => type.ToString()
+    };
 
     private static DateTime GetCycleStart(LocalConfig settings, DateTimeOffset capturedAt)
     {

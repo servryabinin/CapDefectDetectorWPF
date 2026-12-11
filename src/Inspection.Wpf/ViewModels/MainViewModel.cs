@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using Inspection.Wpf.Equipment;
+using Inspection.Wpf.Archive;
 using Inspection.Wpf.Vision;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -26,6 +27,8 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     private CameraFrame? displayedFrame;
     private InspectionRun? inspection;
     private bool capturingSetup;
+    private long displayedInspectionSequence;
+    private string displayedInspectionMode = "";
 
     public MainViewModel(EquipmentSession equipment, Action configureCamera, Action configureController, Func<DetectorEditor, bool> showEditor, Action validateInputs, Func<EncoderCalibration, EncoderCalibration?> calibrate)
     {
@@ -211,6 +214,8 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         {
             inspection = Vision.BeginInspection(session);
             Counts = new();
+            displayedInspectionSequence = 0;
+            displayedInspectionMode = "";
         }
         else
             await StopInspectionAsync();
@@ -245,6 +250,27 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             }
             if (run.Completion.IsCompleted)
                 _ = RunAsync(StopInspectionAsync);
+
+            var result = run.LatestResult;
+            string mode = SelectedOutputMode;
+            if (result is not null && (result.Sequence != displayedInspectionSequence || mode != displayedInspectionMode))
+            {
+                displayedInspectionSequence = result.Sequence;
+                displayedInspectionMode = mode;
+                bool show = mode == "Все" || mode == result.Category.ToString();
+                if (show)
+                {
+                    Preview = BitmapSource.Create(result.Width, result.Height, 96, 96, PixelFormats.Bgr24,
+                        null, result.Bgr24, result.Width * 3);
+                    var details = result.Category == ImageCategory.Duplicate
+                        ? "Duplicate"
+                        : result.Defects.Count == 0 ? "OK" : string.Join(", ", result.Defects.Select(DetectorEditor.DisplayName));
+                    FrameDetails = $"Анализ · {details}";
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Preview)));
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FrameDetails)));
+                }
+            }
+            return;
         }
 
         if (!running || closing || capturingSetup)

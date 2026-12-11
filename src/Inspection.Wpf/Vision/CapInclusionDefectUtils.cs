@@ -93,7 +93,7 @@ namespace Inspection.Wpf.Vision
             return mask;
         }
 
-        public bool DetectInclusionsStep(Mat filteredBinary, Mat drawFrame, CancellationToken token)
+        public Point[][] FindInclusions(Mat filteredBinary, CancellationToken token)
         {
             Cv2.FindContours(
                 filteredBinary,
@@ -102,7 +102,7 @@ namespace Inspection.Wpf.Vision
                 RetrievalModes.List,
                 ContourApproximationModes.ApproxSimple);
 
-            bool found = false;
+            var found = new List<Point[]>();
 
             foreach (var contour in contours)
             {
@@ -114,14 +114,11 @@ namespace Inspection.Wpf.Vision
                     area < _maxAreaInclusion &&
                     IsCircularContour(contour))
                 {
-                    Rect bbox = Cv2.BoundingRect(contour);
-                    Cv2.Rectangle(drawFrame, bbox.TopLeft, bbox.BottomRight, new Scalar(0, 0, 255), 2);
-
-                    found = true;
+                    found.Add(contour);
                 }
             }
 
-            return found;
+            return found.ToArray();
         }
 
         private bool IsCircularContour(Point[] contour)
