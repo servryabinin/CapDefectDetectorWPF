@@ -99,8 +99,12 @@ internal sealed class EquipmentSession : IAsyncDisposable
     private static bool SameSerial(CameraInfo camera, string serial) =>
         string.Equals(camera.SerialNumber, serial, StringComparison.OrdinalIgnoreCase);
 
-    public Task OpenSavedControllerAsync() =>
-        OpenControllerAsync(ParseAddress(ModuleSettings.Address), ModuleSettings.Port);
+    public async Task OpenSavedControllerAsync()
+    {
+        await OpenControllerAsync(ParseAddress(ModuleSettings.Address), ModuleSettings.Port);
+        // On application startup, ensure the PLC does not retain a stale "analysis active" state.
+        await SetAnalysisActiveAsync(false);
+    }
 
     public async Task OpenControllerAsync(IPAddress address, int port)
     {
@@ -123,7 +127,6 @@ internal sealed class EquipmentSession : IAsyncDisposable
         await Controller.WriteRegisterAsync((ushort)registers.BreakingTimeRegister, (ushort)module.PulseMs);
         await Controller.WriteRegisterAsync((ushort)registers.BreakerAllowRegister, module.RejectEnabled ? (ushort)1 : (ushort)0);
         await Controller.WriteRegisterAsync((ushort)registers.SoundSignalAllowRegister, module.SoundEnabled ? (ushort)1 : (ushort)0);
-        await Controller.WriteRegisterAsync((ushort)registers.StartRecognizeProcessingRegister, 0);
         await Controller.WriteRegisterAsync((ushort)registers.IsApplicationActiveRegister, 1);
         ApplicationActive = true;
         ModuleSettings = module with { Registers = registers };
