@@ -212,11 +212,20 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     {
         if (inspection is null)
         {
-            inspection = Vision.BeginInspection(session);
-            Vision.SetAnalyzing(true);
-            Counts = new();
-            displayedInspectionSequence = 0;
-            displayedInspectionMode = "";
+            await equipment.SetAnalysisActiveAsync(true);
+            try
+            {
+                inspection = Vision.BeginInspection(session);
+                Vision.SetAnalyzing(true);
+                Counts = new();
+                displayedInspectionSequence = 0;
+                displayedInspectionMode = "";
+            }
+            catch
+            {
+                await equipment.SetAnalysisActiveAsync(false);
+                throw;
+            }
         }
         else
             await StopInspectionAsync();
@@ -233,11 +242,13 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         {
             Counts = current.Counts;
             Vision.SetAnalyzing(false);
+            await equipment.SetAnalysisActiveAsync(false);
         }
     }
 
     private void RenderPreview()
     {
+        UpdateModuleSignalRows(inspection is not null);
         try { Vision.EnsureImageCycleFolder(DateTimeOffset.Now); }
         catch (Exception ex) { System.Diagnostics.Trace.TraceWarning(ex.ToString()); }
         if (lastControllerStatus != equipment.Controller.IsConnected)

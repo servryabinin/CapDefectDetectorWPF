@@ -131,11 +131,14 @@ internal static class InspectionProcessor
         var radius = detector.ComputeRadius(contour, center);
         var inner = Circle(center, radius + 3);
         var outer = Circle(center, radius + 3 + settings.CapFlashOffset);
-        var searchZone = new ImageMark(outer, new Scalar(255, 0, 0), 2, Filled: true, Opacity: 0.22, Holes: [inner]);
+        var blue = new Scalar(255, 0, 0);
+        var searchZone = new ImageMark(outer, blue, 2, Filled: true, Opacity: 0.48, Holes: [inner]);
+        var capEdge = new ImageMark(inner, blue, 1);
         marks.Add(searchZone);
+        marks.Add(capEdge);
         if (preview != null)
         {
-            using var zone = ImageDrawingService.Draw(image, [searchZone]);
+            using var zone = ImageDrawingService.Draw(image, [searchZone, capEdge]);
             preview("Маска крышки", zone);
         }
         using var mask = new Mat(image.Size(), MatType.CV_8UC1, Scalar.Black);

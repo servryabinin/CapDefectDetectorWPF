@@ -1,0 +1,13 @@
+namespace Inspection.Wpf.Equipment;
+
+internal sealed record Pr205RegisterMap(
+    int ConnectTestRegister = 16403,
+    int BreakingTimeRegister = 16466,
+    int CameraOffsetRegister = 16402,
+    int BreakerOffsetRegister = 16404,
+    int BreakerAllowRegister = 16401,
+    int SoundSignalAllowRegister = 16408,
+    int StartRecognizeProcessingRegister = 16400,
+    int IsApplicationActiveRegister = 16406,
+    int SemaphoreGreenRegister = 16407,
+    int QualitySignalRegister = 16465);

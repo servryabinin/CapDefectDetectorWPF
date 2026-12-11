@@ -22,10 +22,10 @@ internal sealed class InspectionRun : IAsyncDisposable
     private long resultSequence;
 
     public InspectionRun(CameraSession camera, CapRecipe recipe, Func<DefectSettings> getSettings, Func<DefectType[]> getEnabled,
-        ImageArchive archive, Func<LocalConfig> archiveOptions)
+        ImageArchive archive, Func<LocalConfig> archiveOptions, Func<bool, Task> reportQuality)
     {
         this.camera = camera;
-        Completion = Task.Run(() => ProcessAsync(recipe, getSettings, getEnabled, archive, archiveOptions));
+        Completion = Task.Run(() => ProcessAsync(recipe, getSettings, getEnabled, archive, archiveOptions, reportQuality));
         camera.FrameReceived += Enqueue;
     }
 
@@ -40,7 +40,7 @@ internal sealed class InspectionRun : IAsyncDisposable
     }
 
     private async Task ProcessAsync(CapRecipe recipe, Func<DefectSettings> getSettings, Func<DefectType[]> getEnabled,
-        ImageArchive archive, Func<LocalConfig> archiveOptions)
+        ImageArchive archive, Func<LocalConfig> archiveOptions, Func<bool, Task> reportQuality)
     {
         var recent = new HashSet<(ulong, ulong)>();
         var order = new Queue<(ulong, ulong)>();
@@ -70,6 +70,11 @@ internal sealed class InspectionRun : IAsyncDisposable
                 var defects = InspectionProcessor.Inspect(image, recipe, frameSettings, enabled,
                     annotated => rendered = CopyBgr(annotated), detectorTiming: (type, duration) => elapsed[type] = duration.TotalMilliseconds);
                 frameTimer.Stop();
+                if (!duplicate)
+                {
+                    try { await reportQuality(defects.Count == 0).ConfigureAwait(false); }
+                    catch (Exception ex) { System.Diagnostics.Trace.TraceError("Не удалось отправить статус качества в ПР205: {0}", ex); }
+                }
                 var category = duplicate ? ImageCategory.Duplicate : defects.Count == 0 ? ImageCategory.OK : ImageCategory.NG;
                 archive.Save(image, category, archiveOptions(), defects);
                 var good = defects.Count == 0;

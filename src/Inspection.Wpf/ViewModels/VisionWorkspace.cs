@@ -344,7 +344,8 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
             throw new InvalidOperationException("Включите хотя бы один детектор в таблице результатов.");
         InspectionProcessor.Validate(snapshot);
         InspectionProcessor.Validate(detectors);
-        return new InspectionRun(camera, snapshot, GetAnalysisSettings, EnabledDetectors, archive, () => equipment.Settings);
+        return new InspectionRun(camera, snapshot, GetAnalysisSettings, EnabledDetectors, archive,
+            () => equipment.Settings, equipment.SendQualitySignalAsync);
     }
 
     public void SetAnalyzing(bool value)

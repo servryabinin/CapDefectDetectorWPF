@@ -54,10 +54,10 @@ public partial class ControllerConnectionWindow : Window
     }
 
     private async void TestConnection(object sender, RoutedEventArgs e) =>
-        await RunAsync(equipment.Controller.TestAsync, false);
+        await RunAsync((address, port) => equipment.Controller.TestAsync(address, port), false);
 
     private async void Connect(object sender, RoutedEventArgs e) =>
-        await RunAsync(equipment.OpenControllerAsync, true);
+        await RunAsync((address, port) => equipment.OpenControllerAsync(address, port), true);
 
     protected override void OnClosing(CancelEventArgs e)
     {

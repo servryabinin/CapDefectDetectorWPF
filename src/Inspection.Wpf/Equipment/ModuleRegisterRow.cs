@@ -1,0 +1,77 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+
+namespace Inspection.Wpf.Equipment;
+
+internal enum ModuleRegisterKey
+{
+    Pulse, CameraOffset, RejectOffset, RejectEnabled, SoundEnabled,
+    ConnectTest, QualitySignal, StartRecognition, ApplicationActive, SemaphoreGreen
+}
+
+internal sealed class ModuleRegisterRow : INotifyPropertyChanged
+{
+    private string value;
+    private string register;
+    private readonly Action<ModuleRegisterRow> changed;
+
+    public ModuleRegisterRow(ModuleRegisterKey key, string name, string value, int register, bool signal, Action<ModuleRegisterRow> changed)
+    {
+        Key = key;
+        Name = name;
+        this.value = value;
+        this.register = register.ToString(System.Globalization.CultureInfo.CurrentCulture);
+        IsSignal = signal;
+        this.changed = changed;
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    public ModuleRegisterKey Key { get; }
+    public string Name { get; }
+    public bool IsSignal { get; }
+
+    public string Value
+    {
+        get => value;
+        set
+        {
+            if (IsSignal || this.value == value)
+                return;
+            this.value = value;
+            OnPropertyChanged();
+            changed(this);
+        }
+    }
+
+    public string Register
+    {
+        get => register;
+        set
+        {
+            if (register == value)
+                return;
+            register = value;
+            OnPropertyChanged();
+            changed(this);
+        }
+    }
+
+    public int RegisterValue(string parameter)
+    {
+        if (!int.TryParse(register, System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.CurrentCulture, out int result) || result is < 0 or > ushort.MaxValue)
+            throw new FormatException($"Введите адрес регистра от 0 до 65535: {parameter}.");
+        return result;
+    }
+
+    public void SetSignalValue(string next)
+    {
+        if (value == next)
+            return;
+        value = next;
+        OnPropertyChanged(nameof(Value));
+    }
+
+    private void OnPropertyChanged([CallerMemberName] string? property = null) =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
+}

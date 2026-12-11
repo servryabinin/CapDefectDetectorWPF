@@ -35,6 +35,8 @@ internal sealed class EquipmentSession : IAsyncDisposable
     public Pr205Session Controller { get; } = new();
     public LocalConfig Settings { get; private set; }
     public string? SettingsWarning { get; private set; }
+    public bool ApplicationActive { get; private set; }
+    public string LastQualitySignal { get; private set; } = "Ожидание";
 
     public Task OpenSavedCameraAsync() =>
         OpenCameraAsync(Settings.CameraSerial, Settings.CameraAddress);
@@ -59,6 +61,9 @@ internal sealed class EquipmentSession : IAsyncDisposable
             || current.Address != cameraInfo.Address || current.Transport != cameraInfo.Transport)
             await Camera.ConnectAsync(cameraInfo);
 
+        if (Settings.CameraFrame is { } cameraFrame)
+            await Camera.ConfigureAsync(cameraFrame);
+
         Save(Settings with { CameraSerial = cameraInfo.SerialNumber, CameraAddress = cameraInfo.Address });
     }
 
@@ -70,8 +75,11 @@ internal sealed class EquipmentSession : IAsyncDisposable
 
     public async Task OpenControllerAsync(IPAddress address, int port)
     {
-        await Controller.ConnectAsync(address, port);
+        var module = Settings.Module ?? new ModuleOptions();
+        var registers = module.Registers ?? new Pr205RegisterMap();
+        await Controller.ConnectAsync(address, port, checked((ushort)registers.ConnectTestRegister));
         Save(Settings with { ControllerAddress = address.ToString(), ControllerPort = port });
+        await ApplyModuleAsync(module with { Registers = registers });
     }
 
     public async Task ApplyModuleAsync(ModuleOptions module)
@@ -79,12 +87,41 @@ internal sealed class EquipmentSession : IAsyncDisposable
         if (module.PulseMs is < 0 or > 65535 || module.CameraOffset is < 0 or > 65535 || module.RejectOffset is < 0 or > 65535)
             throw new ArgumentOutOfRangeException(nameof(module), "Значения ПР205 должны быть от 0 до 65535.");
 
-        // Register addresses match the established WinForms PR205 mapping.
-        await Controller.WriteRegisterAsync(16402, (ushort)module.CameraOffset);
-        await Controller.WriteRegisterAsync(16404, (ushort)module.RejectOffset);
-        await Controller.WriteRegisterAsync(16466, (ushort)module.PulseMs);
-        await Controller.WriteRegisterAsync(16401, module.RejectEnabled ? (ushort)1 : (ushort)0);
-        Save(Settings with { ModuleProfile = Settings.ModuleProfile, Module = module });
+        var registers = module.Registers ?? new Pr205RegisterMap();
+        ValidateRegisterMap(registers);
+        await Controller.WriteRegisterAsync((ushort)registers.CameraOffsetRegister, (ushort)module.CameraOffset);
+        await Controller.WriteRegisterAsync((ushort)registers.BreakerOffsetRegister, (ushort)module.RejectOffset);
+        await Controller.WriteRegisterAsync((ushort)registers.BreakingTimeRegister, (ushort)module.PulseMs);
+        await Controller.WriteRegisterAsync((ushort)registers.BreakerAllowRegister, module.RejectEnabled ? (ushort)1 : (ushort)0);
+        await Controller.WriteRegisterAsync((ushort)registers.SoundSignalAllowRegister, module.SoundEnabled ? (ushort)1 : (ushort)0);
+        await Controller.WriteRegisterAsync((ushort)registers.StartRecognizeProcessingRegister, 0);
+        await Controller.WriteRegisterAsync((ushort)registers.IsApplicationActiveRegister, 1);
+        ApplicationActive = true;
+        var applied = module with { Registers = registers };
+        Save(Settings with { ModuleProfile = Settings.ModuleProfile, Module = applied });
+    }
+
+    public Task SetAnalysisActiveAsync(bool active)
+    {
+        var map = Settings.Module?.Registers ?? new Pr205RegisterMap();
+        return Controller.WriteRegisterAsync(checked((ushort)map.StartRecognizeProcessingRegister), active ? (ushort)1 : (ushort)0);
+    }
+
+    public async Task SendQualitySignalAsync(bool isGood)
+    {
+        var map = Settings.Module?.Registers ?? new Pr205RegisterMap();
+        await Controller.WriteRegisterAsync(checked((ushort)map.QualitySignalRegister), isGood ? (ushort)1 : (ushort)2);
+        LastQualitySignal = isGood ? "Good" : "Bad";
+    }
+
+    private static void ValidateRegisterMap(Pr205RegisterMap registers)
+    {
+        int[] values = [registers.ConnectTestRegister, registers.BreakingTimeRegister, registers.CameraOffsetRegister,
+            registers.BreakerOffsetRegister, registers.BreakerAllowRegister, registers.SoundSignalAllowRegister,
+            registers.StartRecognizeProcessingRegister, registers.IsApplicationActiveRegister,
+            registers.SemaphoreGreenRegister, registers.QualitySignalRegister];
+        if (values.Any(value => value is < 0 or > ushort.MaxValue) || values.Distinct().Count() != values.Length)
+            throw new ArgumentException("Адреса регистров ПР205 должны быть уникальными числами от 0 до 65535.");
     }
 
     public static IPAddress ParseAddress(string value)
@@ -133,7 +170,23 @@ internal sealed class EquipmentSession : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         try { await Camera.DisconnectAsync(); }
-        finally { await Controller.DisposeAsync(); }
+        finally
+        {
+            try
+            {
+                if (Controller.IsConnected)
+                {
+                    var registers = Settings.Module?.Registers ?? new Pr205RegisterMap();
+                    await Controller.WriteRegisterAsync((ushort)registers.StartRecognizeProcessingRegister, 0);
+                    await Controller.WriteRegisterAsync((ushort)registers.BreakerAllowRegister, 0);
+                    await Controller.WriteRegisterAsync((ushort)registers.SoundSignalAllowRegister, 0);
+                    await Controller.WriteRegisterAsync((ushort)registers.IsApplicationActiveRegister, 0);
+                }
+            }
+            catch (Exception ex) { Trace.TraceWarning("Не удалось отправить сигнал завершения в ПР205: {0}", ex.Message); }
+            ApplicationActive = false;
+            await Controller.DisposeAsync();
+        }
     }
 }
 
@@ -145,4 +198,5 @@ internal sealed record LocalConfig(string CameraSerial = "", string CameraAddres
     DateTimeOffset? CycleStartedAt = null, string DisplayMode = "Все");
 
 internal sealed record ModuleOptions(bool RejectEnabled = false, bool SoundEnabled = false,
-    int PulseMs = 0, int CameraOffset = 0, int RejectOffset = 0, EncoderCalibration? Calibration = null);
+    int PulseMs = 0, int CameraOffset = 0, int RejectOffset = 0, EncoderCalibration? Calibration = null,
+    Pr205RegisterMap? Registers = null);

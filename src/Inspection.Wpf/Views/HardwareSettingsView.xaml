@@ -1,159 +1,103 @@
-<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:controls="clr-namespace:Inspection.Wpf.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="clr-namespace:Inspection.Wpf.Controls">
     <DataTemplate x:Key="HardwareSettingsView">
-        <controls:ProportionalPanel Background="White" ClipToBounds="True" controls:ProportionalPanel.DesignSize="618,863">
-            <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel28" controls:ProportionalPanel.DesignSize="612,857">
-                <GroupBox Canvas.Left="3" Canvas.Top="460" x:Name="groupBox6" FontFamily="Microsoft Sans Serif" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Header="Настройки камеры" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="606,394">
-                    <controls:ProportionalPanel controls:ProportionalPanel.DesignSize="606,394">
-                        <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="15" x:Name="tableLayoutPanel33" controls:ProportionalPanel.DesignSize="600,376">
-                            <GroupBox Canvas.Left="3" Canvas.Top="280" x:Name="groupBox16" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Header="Сохранение" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="594,93">
-                                <controls:ProportionalPanel controls:ProportionalPanel.DesignSize="594,93">
-                                    <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="17" x:Name="tableLayoutPanel48" controls:ProportionalPanel.DesignSize="588,73">
-                                        <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel49" controls:ProportionalPanel.DesignSize="386,67">
-                                            <Label Canvas.Left="3" Canvas.Top="33" x:Name="label67" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="262,34">
-                                                <TextBlock Text="Название:" TextWrapping="Wrap" />
-                                            </Label>
-                                            <Label Canvas.Left="3" Canvas.Top="0" x:Name="label68" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="262,33">
-                                                <TextBlock Text="Тек. настройки:" TextWrapping="Wrap" />
-                                            </Label>
-                                            <ComboBox Canvas.Left="271" Canvas.Top="6" x:Name="cameraSettingsCmB" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Background="White" controls:ProportionalPanel.DesignSize="112,20" ItemsSource="{Binding CameraProfileNames}" SelectedItem="{Binding SelectedCameraProfile}" />
-                                            <TextBox Canvas.Left="271" Canvas.Top="39" x:Name="cameraSettingsNameTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding CameraProfileName, UpdateSourceTrigger=PropertyChanged}" controls:ProportionalPanel.DesignSize="112,21" />
-                                        </controls:ProportionalPanel>
-                                        <Button Canvas.Left="415" Canvas.Top="16" x:Name="saveCameraSettingsNew" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Сохранить" controls:ProportionalPanel.DesignSize="150,40" Command="{Binding SaveCameraProfile}" />
-                                    </controls:ProportionalPanel>
-                                </controls:ProportionalPanel>
-                            </GroupBox>
-                            <TabControl Canvas.Left="3" Canvas.Top="109" x:Name="tabControl5" SelectedIndex="0" controls:ProportionalPanel.DesignSize="594,165">
-                                <TabItem x:Name="tabPage6" Header="Настройки кадра">
-                                    <controls:ProportionalPanel Background="White" ClipToBounds="True" controls:ProportionalPanel.DesignSize="586,140">
-                                        <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel36" controls:ProportionalPanel.DesignSize="580,134">
-                                            <Button Canvas.Left="410" Canvas.Top="42" x:Name="applySettingsButton" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#0455BF" Content="Применить настройки" Command="{Binding ApplyCameraSettings}" controls:ProportionalPanel.DesignSize="150,49" />
-                                            <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel7" controls:ProportionalPanel.DesignSize="384,128">
-                                                <controls:NumericInput Canvas.Left="266" Canvas.Top="101" x:Name="frameSaturationNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Saturation, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Maximum="255" Increment="1" IsEnabled="{Binding CanEdit}" controls:ProportionalPanel.DesignSize="115,21" />
-                                                <controls:NumericInput Canvas.Left="266" Canvas.Top="69" x:Name="frameExposureNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Exposure, UpdateSourceTrigger=PropertyChanged}" Minimum="15" Maximum="9999555" Increment="1" IsEnabled="{Binding CanEdit}" controls:ProportionalPanel.DesignSize="115,21" />
-                                                <controls:NumericInput Canvas.Left="266" Canvas.Top="37" x:Name="frameWidthNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Width, UpdateSourceTrigger=PropertyChanged}" Minimum="32" Maximum="500" Increment="4" IsEnabled="{Binding CanEdit}" controls:ProportionalPanel.DesignSize="115,21" />
-                                                <controls:NumericInput Canvas.Left="266" Canvas.Top="5" x:Name="frameHeightNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Height, UpdateSourceTrigger=PropertyChanged}" Minimum="32" Maximum="536" Increment="2" IsEnabled="{Binding CanEdit}" controls:ProportionalPanel.DesignSize="115,21" />
-                                                <Label Canvas.Left="3" Canvas.Top="0" x:Name="label3" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="257,32">
-                                                    <TextBlock Text="Высота:" TextWrapping="Wrap" />
-                                                </Label>
-                                                <Label Canvas.Left="3" Canvas.Top="96" x:Name="label6" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="257,32">
-                                                    <TextBlock Text="Сатурация:" TextWrapping="Wrap" />
-                                                </Label>
-                                                <Label Canvas.Left="3" Canvas.Top="32" x:Name="label4" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="257,32">
-                                                    <TextBlock Text="Ширина:" TextWrapping="Wrap" />
-                                                </Label>
-                                                <Label Canvas.Left="3" Canvas.Top="64" x:Name="label5" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="257,32">
-                                                    <TextBlock Text="Экспозиция:" TextWrapping="Wrap" />
-                                                </Label>
-                                            </controls:ProportionalPanel>
-                                        </controls:ProportionalPanel>
-                                    </controls:ProportionalPanel>
-                                </TabItem>
-                            </TabControl>
-                            <TabControl Canvas.Left="3" Canvas.Top="3" x:Name="tabControl2" SelectedIndex="0" controls:ProportionalPanel.DesignSize="594,100">
-                                <TabItem x:Name="tabPage5" Header="Сетевые настройки">
-                                    <controls:ProportionalPanel Background="White" ClipToBounds="True" controls:ProportionalPanel.DesignSize="586,75">
-                                        <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel35" controls:ProportionalPanel.DesignSize="580,69">
-                                            <Button Canvas.Left="410" Canvas.Top="9" x:Name="connectCameraButton" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#0455BF" Content="Подключиться к камере" Command="{Binding Connect}" controls:ProportionalPanel.DesignSize="150,51" />
-                                            <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel6" controls:ProportionalPanel.DesignSize="384,63">
-                                                <Label Canvas.Left="3" Canvas.Top="0" x:Name="label1" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="258,63">
-                                                    <TextBlock Text="IP адрес камеры:" TextWrapping="Wrap" />
-                                                </Label>
-                                                <TextBox Canvas.Left="267" Canvas.Top="21" x:Name="cameraIpTextBox" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Background="White" Text="{Binding CameraAddress, Mode=OneWay}" TextAlignment="Center" IsReadOnly="True" controls:ProportionalPanel.DesignSize="114,21" />
-                                            </controls:ProportionalPanel>
-                                        </controls:ProportionalPanel>
-                                    </controls:ProportionalPanel>
-                                </TabItem>
-                            </TabControl>
-                        </controls:ProportionalPanel>
-                    </controls:ProportionalPanel>
-                </GroupBox>
-                <GroupBox Canvas.Left="3" Canvas.Top="3" x:Name="pr205Group" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Header="Настройки ПР205" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="606,451">
-                    <controls:ProportionalPanel controls:ProportionalPanel.DesignSize="606,451">
-                        <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="17" x:Name="tableLayoutPanel29" controls:ProportionalPanel.DesignSize="600,431">
-                            <GroupBox Canvas.Left="3" Canvas.Top="330" x:Name="groupBox15" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Header="Сохранение" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="594,98">
-                                <controls:ProportionalPanel controls:ProportionalPanel.DesignSize="594,98">
-                                    <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="17" x:Name="tableLayoutPanel3" controls:ProportionalPanel.DesignSize="588,78">
-                                        <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel30" controls:ProportionalPanel.DesignSize="386,72">
-                                            <Label Canvas.Left="3" Canvas.Top="36" x:Name="label66" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="262,36">
-                                                <TextBlock Text="Название:" TextWrapping="Wrap" />
-                                            </Label>
-                                            <Label Canvas.Left="3" Canvas.Top="0" x:Name="label65" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="262,36">
-                                                <TextBlock Text="Тек. настройки:" TextWrapping="Wrap" />
-                                            </Label>
-                                            <ComboBox Canvas.Left="271" Canvas.Top="8" x:Name="prSettingsCmB" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Background="White" controls:ProportionalPanel.DesignSize="112,20" ItemsSource="{Binding ModuleProfileNames}" SelectedItem="{Binding SelectedModuleProfile}" />
-                                            <TextBox Canvas.Left="271" Canvas.Top="43" x:Name="prSettingsNameTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding ModuleProfileName, UpdateSourceTrigger=PropertyChanged}" controls:ProportionalPanel.DesignSize="112,21" />
-                                        </controls:ProportionalPanel>
-                                        <Button Canvas.Left="415" Canvas.Top="19" x:Name="savePrSettingsNew" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Сохранить" controls:ProportionalPanel.DesignSize="150,40" Command="{Binding SaveModuleProfile}" />
-                                    </controls:ProportionalPanel>
-                                </controls:ProportionalPanel>
-                            </GroupBox>
-                            <TabControl Canvas.Left="3" Canvas.Top="148" x:Name="tabControl4" SelectedIndex="0" controls:ProportionalPanel.DesignSize="594,176">
-                                <TabItem x:Name="prBreakingSettings" Header="Настройки отбраковки">
-                                    <controls:ProportionalPanel Background="White" ClipToBounds="True" controls:ProportionalPanel.DesignSize="586,151">
-                                        <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel32" controls:ProportionalPanel.DesignSize="580,145">
-                                            <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel5" controls:ProportionalPanel.DesignSize="381,139">
-                                                <CheckBox Canvas.Left="267" Canvas.Top="30" x:Name="soundSignalAllowCb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.00" Foreground="Black" IsChecked="{Binding ModuleSoundEnabled}" HorizontalContentAlignment="Center" controls:ProportionalPanel.DesignSize="111,21" />
-                                                <Label Canvas.Left="3" Canvas.Top="27" x:Name="label78" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="258,27">
-                                                    <TextBlock Text="Включить звуковой сигнал:" TextWrapping="Wrap" />
-                                                </Label>
-                                                <controls:NumericInput Canvas.Left="267" Canvas.Top="113" x:Name="breakerOffsetUd" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding ModuleRejectOffset, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0" Maximum="65535" Increment="1" controls:ProportionalPanel.DesignSize="111,21" />
-                                                <CheckBox Canvas.Left="267" Canvas.Top="3" x:Name="breakingAllowCb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.00" Foreground="Black" IsChecked="{Binding ModuleRejectEnabled}" HorizontalContentAlignment="Center" controls:ProportionalPanel.DesignSize="111,21" />
-                                                <controls:NumericInput Canvas.Left="267" Canvas.Top="84" x:Name="cameraOffsetUd" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding ModuleCameraOffset, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0" Maximum="65535" Increment="1" controls:ProportionalPanel.DesignSize="111,21" />
-                                                <Label Canvas.Left="3" Canvas.Top="0" x:Name="label25" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="258,27">
-                                                    <TextBlock Text="Включить сдув:" TextWrapping="Wrap" />
-                                                </Label>
-                                                <controls:NumericInput Canvas.Left="267" Canvas.Top="57" x:Name="breakingTimeUd" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding ModulePulse, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0" Maximum="65535" Increment="1" controls:ProportionalPanel.DesignSize="111,21" />
-                                                <Label Canvas.Left="3" Canvas.Top="54" x:Name="label27" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="258,27">
-                                                    <TextBlock Text="Время сдува, мс" TextWrapping="Wrap" />
-                                                </Label>
-                                                <Button Canvas.Left="3" Canvas.Top="81" x:Name="distanceFromSensorToCameraLb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" BorderThickness="0" Padding="5,0" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="258,27" Command="{Binding CalibrateEncoder}" Background="Transparent">
-                                                    <Button.Template><ControlTemplate TargetType="Button"><ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"/></ControlTemplate></Button.Template>
-                                                    <TextBlock Text="Расстояние от датчика до камеры, тики:" TextWrapping="Wrap" Foreground="Black" />
-                                                </Button>
-                                                <Button Canvas.Left="3" Canvas.Top="108" x:Name="distanceFromSensorToBreakerLb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" BorderThickness="0" Padding="5,0" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="258,31" Command="{Binding CalibrateEncoder}" Background="Transparent">
-                                                    <Button.Template><ControlTemplate TargetType="Button"><ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"/></ControlTemplate></Button.Template>
-                                                    <TextBlock Text="Расстояние от датчика до отбраковщика, тики:" TextWrapping="Wrap" Foreground="Black" />
-                                                </Button>
-                                            </controls:ProportionalPanel>
-                                            <controls:ProportionalPanel Canvas.Left="390" Canvas.Top="3" x:Name="tableLayoutPanel55" controls:ProportionalPanel.DesignSize="187,139">
-                                                <Label Canvas.Left="0" Canvas.Top="92" x:Name="moduleSettingsStatusLabel" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.00" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Foreground="{Binding ModuleStatusBrush}" controls:ProportionalPanel.DesignSize="187,20">
-                                                    <TextBlock Text="{Binding ModuleStatus}" TextWrapping="Wrap" />
-                                                </Label>
-                                                <Button Canvas.Left="18" Canvas.Top="33" x:Name="applyPrBreakerParamButton" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#0455BF" Content="Применить" controls:ProportionalPanel.DesignSize="150,56" Command="{Binding RememberModule}" />
-                                            </controls:ProportionalPanel>
-                                        </controls:ProportionalPanel>
-                                    </controls:ProportionalPanel>
-                                </TabItem>
-                            </TabControl>
-                            <TabControl Canvas.Left="3" Canvas.Top="3" x:Name="tabControl3" SelectedIndex="0" controls:ProportionalPanel.DesignSize="594,139">
-                                <TabItem x:Name="tabPrNetworkSettings" Header="Сетевые настройки ПР205">
-                                    <controls:ProportionalPanel Background="White" ClipToBounds="True" controls:ProportionalPanel.DesignSize="586,114">
-                                        <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel31" controls:ProportionalPanel.DesignSize="580,108">
-                                            <Button Canvas.Left="409" Canvas.Top="34" x:Name="connectPrButton" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="#F0F0F0" Background="#0455BF" Content="Подключиться к ПР" Command="{Binding ConnectController}" controls:ProportionalPanel.DesignSize="150,40" />
-                                            <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel4" controls:ProportionalPanel.DesignSize="382,102">
-                                                <TextBox Canvas.Left="267" Canvas.Top="73" x:Name="pr205IpTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Background="White" Text="{Binding ControllerAddress, Mode=OneWay}" TextAlignment="Center" IsReadOnly="True" controls:ProportionalPanel.DesignSize="112,21" />
-                                                <Label Canvas.Left="3" Canvas.Top="0" x:Name="label30" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="258,33">
-                                                    <TextBlock Text="Статус ПР205:" TextWrapping="Wrap" />
-                                                </Label>
-                                                <Label Canvas.Left="3" Canvas.Top="66" x:Name="label40" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="258,36">
-                                                    <TextBlock Text="Ip адрес сдува:" TextWrapping="Wrap" />
-                                                </Label>
-                                                <Label Canvas.Left="267" Canvas.Top="0" x:Name="moduleIOStatusLabel" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="112,33">
-                                                    <TextBlock Text="{Binding ControllerStatus}" ToolTip="{Binding ControllerError}" TextWrapping="Wrap" />
-                                                </Label>
-                                                <Label Canvas.Left="3" Canvas.Top="33" x:Name="label26" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="258,33">
-                                                    <TextBlock Text="Порт ПР205:" TextWrapping="Wrap" />
-                                                </Label>
-                                                <TextBox Canvas.Left="267" Canvas.Top="39" x:Name="pr205PortTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Background="White" Text="{Binding ControllerPort, Mode=OneWay}" TextAlignment="Center" IsReadOnly="True" controls:ProportionalPanel.DesignSize="112,21" />
-                                            </controls:ProportionalPanel>
-                                        </controls:ProportionalPanel>
-                                    </controls:ProportionalPanel>
-                                </TabItem>
-                            </TabControl>
-                        </controls:ProportionalPanel>
-                    </controls:ProportionalPanel>
-                </GroupBox>
-            </controls:ProportionalPanel>
-        </controls:ProportionalPanel>
+        <TabControl Margin="4" Background="White">
+            <TabItem Header="Настройки камеры">
+                <Grid Margin="12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <GroupBox Header="Подключение камеры" FontWeight="Bold" Padding="10">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition Height="30"/><RowDefinition Height="30"/></Grid.RowDefinitions>
+                            <TextBlock Text="Состояние:" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="{Binding CameraStatus}" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Row="1" Text="IP-адрес:" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CameraAddress}" VerticalAlignment="Center"/>
+                        </Grid>
+                    </GroupBox>
+                    <GroupBox Grid.Row="1" Header="Параметры кадра" FontWeight="Bold" Padding="10" Margin="0,10,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition Width="180"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition Height="32"/><RowDefinition Height="32"/><RowDefinition Height="32"/><RowDefinition Height="32"/></Grid.RowDefinitions>
+                            <TextBlock Text="Высота кадра:" VerticalAlignment="Center"/>
+                            <controls:NumericInput Grid.Column="1" Text="{Binding Height, UpdateSourceTrigger=PropertyChanged}" Minimum="32" Maximum="536" Increment="2"/>
+                            <TextBlock Grid.Row="1" Text="Ширина кадра:" VerticalAlignment="Center"/>
+                            <controls:NumericInput Grid.Row="1" Grid.Column="1" Text="{Binding Width, UpdateSourceTrigger=PropertyChanged}" Minimum="32" Maximum="500" Increment="4"/>
+                            <TextBlock Grid.Row="2" Text="Экспозиция, мкс:" VerticalAlignment="Center"/>
+                            <controls:NumericInput Grid.Row="2" Grid.Column="1" Text="{Binding Exposure, UpdateSourceTrigger=PropertyChanged}" Minimum="15" Maximum="9999555" Increment="1"/>
+                            <TextBlock Grid.Row="3" Text="Сатурация:" VerticalAlignment="Center"/>
+                            <controls:NumericInput Grid.Row="3" Grid.Column="1" Text="{Binding Saturation, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Maximum="255" Increment="1"/>
+                            <Button Grid.Column="2" Grid.RowSpan="4" Content="Применить параметры камеры" Command="{Binding ApplyCameraSettings}" Width="190" Height="48" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                    </GroupBox>
+                    <GroupBox Grid.Row="2" Header="Профиль камеры" FontWeight="Bold" Padding="10" Margin="0,10,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition Width="220"/><ColumnDefinition Width="110"/><ColumnDefinition Width="220"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="Текущая настройка:" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding CameraProfileNames}" SelectedItem="{Binding SelectedCameraProfile}"/>
+                            <TextBlock Grid.Column="2" Text="Название профиля:" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                            <TextBox Grid.Column="3" Text="{Binding CameraProfileName, UpdateSourceTrigger=PropertyChanged}" Margin="8,0"/>
+                            <Button Grid.Column="4" Content="Сохранить профиль" Command="{Binding SaveCameraProfile}" MinWidth="150"/>
+                        </Grid>
+                    </GroupBox>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="Настройка модуля">
+                <Grid Margin="12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <GroupBox Header="Подключение ПР205" FontWeight="Bold" Padding="10">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="150"/><ColumnDefinition Width="250"/><ColumnDefinition Width="100"/><ColumnDefinition Width="160"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="Состояние:" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="{Binding ControllerStatus}" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="2" Text="IP-адрес:" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="3" Text="{Binding ControllerAddress}" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="4" Text="Порт: 502" VerticalAlignment="Center"/>
+                        </Grid>
+                    </GroupBox>
+                    <DataGrid Grid.Row="1" Margin="0,10" ItemsSource="{Binding ModuleRegisterRows}"
+                              AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                              CanUserReorderColumns="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                              SelectionUnit="Cell" MinRowHeight="30">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Параметр" Binding="{Binding Name}" IsReadOnly="True" Width="2.2*"/>
+                            <DataGridTemplateColumn Header="Значение" Width="1.3*">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="{Binding IsSignal}" BorderThickness="0" Padding="5,2" Background="Transparent"/></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Регистр" Width="*">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><TextBox Text="{Binding Register, UpdateSourceTrigger=PropertyChanged}" BorderThickness="0" Padding="5,2" Background="Transparent"/></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <Grid Grid.Row="2">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="Профиль:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <ComboBox Width="180" ItemsSource="{Binding ModuleProfileNames}" SelectedItem="{Binding SelectedModuleProfile}"/>
+                            <TextBox Width="180" Margin="8,0" Text="{Binding ModuleProfileName, UpdateSourceTrigger=PropertyChanged}" ToolTip="Имя профиля"/>
+                            <Button Content="Сохранить профиль" Command="{Binding SaveModuleProfile}" MinWidth="150"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="Расчёт расстояний…" Command="{Binding CalibrateEncoder}" MinWidth="155" Margin="6,0"/>
+                        <TextBlock Grid.Column="2" Text="{Binding ModuleStatus}" Foreground="{Binding ModuleStatusBrush}" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0"/>
+                        <Button Grid.Column="3" Content="Применить" Command="{Binding RememberModule}" Width="135" Height="38"/>
+                    </Grid>
+                </Grid>
+            </TabItem>
+        </TabControl>
     </DataTemplate>
 </ResourceDictionary>

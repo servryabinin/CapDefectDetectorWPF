@@ -11,35 +11,37 @@ internal sealed class Pr205Session : IAsyncDisposable
     public bool IsConnected => link is { Poll.IsCompleted: false, Error: null };
     public string? Error => link?.Error;
 
-    public async Task ConnectAsync(IPAddress address, int port)
+    public async Task ConnectAsync(IPAddress address, int port, ushort connectTestRegister = 16403)
     {
-        if (IsConnected && link!.Address.Equals(address) && link.Port == port)
+        if (IsConnected && link!.Address.Equals(address) && link.Port == port && link.ConnectTestRegister == connectTestRegister)
             return;
 
-        var client = await OpenAsync(address, port);
+        var client = await OpenAsync(address, port, connectTestRegister);
         await DisposeAsync();
-        link = new Link(client, address, port);
+        link = new Link(client, address, port, connectTestRegister);
     }
 
-    public async Task TestAsync(IPAddress address, int port)
+    public async Task TestAsync(IPAddress address, int port, ushort connectTestRegister = 16403)
     {
         if (IsConnected && link!.Address.Equals(address) && link.Port == port)
         {
+            if (link.ConnectTestRegister != connectTestRegister)
+                throw new InvalidOperationException("Адрес регистра проверки соединения изменился. Переподключите ПР205.");
             await link.TestAsync();
             return;
         }
 
-        using var client = await OpenAsync(address, port);
+        using var client = await OpenAsync(address, port, connectTestRegister);
     }
 
-    private static async Task<TcpClient> OpenAsync(IPAddress address, int port)
+    private static async Task<TcpClient> OpenAsync(IPAddress address, int port, ushort connectTestRegister)
     {
         var client = new TcpClient(address.AddressFamily) { NoDelay = true };
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
             await client.ConnectAsync(address, port, timeout.Token);
-            await ReadStatusAsync(client, 1, timeout.Token);
+            await ReadStatusAsync(client, 1, connectTestRegister, timeout.Token);
             return client;
         }
         catch (OperationCanceledException)
@@ -55,7 +57,6 @@ internal sealed class Pr205Session : IAsyncDisposable
     }
 
     // Same holding register and Unit ID as the WinForms project.
-    private const ushort StatusRegister = 16403;
     private const byte UnitId = 1;
     private const byte ReadHoldingRegisters = 3;
     private const byte WriteSingleRegister = 6;
@@ -63,11 +64,11 @@ internal sealed class Pr205Session : IAsyncDisposable
     public Task WriteRegisterAsync(ushort register, ushort value) =>
         link?.WriteRegisterAsync(register, value) ?? Task.FromException(new InvalidOperationException("ПР205 не подключён."));
 
-    private static async Task ReadStatusAsync(TcpClient client, ushort transaction, CancellationToken token)
+    private static async Task ReadStatusAsync(TcpClient client, ushort transaction, ushort statusRegister, CancellationToken token)
     {
         byte[] request = [0, 0, 0, 0, 0, 6, UnitId, ReadHoldingRegisters, 0, 0, 0, 1];
         BinaryPrimitives.WriteUInt16BigEndian(request, transaction);
-        BinaryPrimitives.WriteUInt16BigEndian(request.AsSpan(8), StatusRegister);
+        BinaryPrimitives.WriteUInt16BigEndian(request.AsSpan(8), statusRegister);
         var stream = client.GetStream();
         await stream.WriteAsync(request, token);
 
@@ -82,7 +83,7 @@ internal sealed class Pr205Session : IAsyncDisposable
         byte[] response = new byte[length - 1];
         await stream.ReadExactlyAsync(response, token);
         if (length == 3 && response[0] == (ReadHoldingRegisters | 0x80))
-            throw new IOException($"ПР205 отклонил чтение регистра {StatusRegister} (Modbus 0x{response[1]:X2}).");
+            throw new IOException($"ПР205 отклонил чтение регистра {statusRegister} (Modbus 0x{response[1]:X2}).");
         if (length != 5 || response[0] != ReadHoldingRegisters || response[1] != 2)
             throw new IOException("Некорректный ответ Modbus TCP на чтение регистра.");
     }
@@ -102,16 +103,18 @@ internal sealed class Pr205Session : IAsyncDisposable
         private readonly SemaphoreSlim io = new(1, 1);
         private ushort transaction = 1;
 
-        public Link(TcpClient client, IPAddress address, int port)
+        public Link(TcpClient client, IPAddress address, int port, ushort connectTestRegister)
         {
             this.client = client;
             Address = address;
             Port = port;
+            ConnectTestRegister = connectTestRegister;
             Poll = PollAsync();
         }
 
         public IPAddress Address { get; }
         public int Port { get; }
+        public ushort ConnectTestRegister { get; }
         public Task Poll { get; }
         public string? Error { get; private set; }
 
@@ -122,7 +125,7 @@ internal sealed class Pr205Session : IAsyncDisposable
             {
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
                 timeout.CancelAfter(TimeSpan.FromSeconds(2));
-                await ReadStatusAsync(client, unchecked(++transaction), timeout.Token).ConfigureAwait(false);
+                await ReadStatusAsync(client, unchecked(++transaction), ConnectTestRegister, timeout.Token).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or InvalidOperationException)
             {
