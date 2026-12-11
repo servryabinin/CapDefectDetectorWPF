@@ -37,17 +37,29 @@
                         <DataTemplate>
                             <Grid Margin="2">
                                 <TextBlock x:Name="ReadOnlyValue" Text="{Binding Value}" VerticalAlignment="Center" Margin="5,0"/>
-                                <controls:NumericInput x:Name="NumberValue" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Minimum="{Binding DecimalMinimum}" Maximum="{Binding DecimalMaximum}" Increment="{Binding DecimalIncrement}" Margin="2" VerticalContentAlignment="Center" Visibility="Collapsed"/>
-                                <CheckBox x:Name="BooleanValue" IsChecked="{Binding BooleanValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
-                                <ComboBox x:Name="EnumerationValue" ItemsSource="{Binding EnumValues}" SelectedItem="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="2" Visibility="Collapsed"/>
-                                <TextBox x:Name="StringValue" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Margin="2" VerticalContentAlignment="Center" Visibility="Collapsed"/>
+                                <controls:NumericInput x:Name="NumberValue" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Minimum="{Binding DecimalMinimum}" Maximum="{Binding DecimalMaximum}" Increment="{Binding DecimalIncrement}" IsEnabled="{Binding IsWritable}" Margin="2" VerticalContentAlignment="Center" Visibility="Collapsed"/>
+                                <CheckBox x:Name="BooleanValue" IsChecked="{Binding BooleanValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsWritable}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                                <ComboBox x:Name="EnumerationValue" ItemsSource="{Binding EnumValues}" SelectedItem="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsWritable}" Margin="2" Visibility="Collapsed"/>
+                                <TextBox x:Name="StringValue" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsWritable}" Margin="2" VerticalContentAlignment="Center" Visibility="Collapsed"/>
                             </Grid>
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding IsWritable}" Value="True"><Setter TargetName="ReadOnlyValue" Property="Visibility" Value="Collapsed"/></DataTrigger>
-                                <DataTrigger Binding="{Binding IsNumber}" Value="True"><Setter TargetName="NumberValue" Property="Visibility" Value="Visible"/></DataTrigger>
-                                <DataTrigger Binding="{Binding IsBoolean}" Value="True"><Setter TargetName="BooleanValue" Property="Visibility" Value="Visible"/></DataTrigger>
-                                <DataTrigger Binding="{Binding IsEnumeration}" Value="True"><Setter TargetName="EnumerationValue" Property="Visibility" Value="Visible"/></DataTrigger>
-                                <DataTrigger Binding="{Binding IsString}" Value="True"><Setter TargetName="StringValue" Property="Visibility" Value="Visible"/></DataTrigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions><Condition Binding="{Binding IsWritable}" Value="True"/><Condition Binding="{Binding IsNumber}" Value="True"/></MultiDataTrigger.Conditions>
+                                    <Setter TargetName="NumberValue" Property="Visibility" Value="Visible"/>
+                                </MultiDataTrigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions><Condition Binding="{Binding IsWritable}" Value="True"/><Condition Binding="{Binding IsBoolean}" Value="True"/></MultiDataTrigger.Conditions>
+                                    <Setter TargetName="BooleanValue" Property="Visibility" Value="Visible"/>
+                                </MultiDataTrigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions><Condition Binding="{Binding IsWritable}" Value="True"/><Condition Binding="{Binding IsEnumeration}" Value="True"/></MultiDataTrigger.Conditions>
+                                    <Setter TargetName="EnumerationValue" Property="Visibility" Value="Visible"/>
+                                </MultiDataTrigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions><Condition Binding="{Binding IsWritable}" Value="True"/><Condition Binding="{Binding IsString}" Value="True"/></MultiDataTrigger.Conditions>
+                                    <Setter TargetName="StringValue" Property="Visibility" Value="Visible"/>
+                                </MultiDataTrigger>
                             </DataTemplate.Triggers>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>

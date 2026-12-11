@@ -29,15 +29,27 @@ internal static class JsonSettings
         {
             var profile = document.RootElement.Deserialize<CameraProfileOptions>(Options);
             // Saturation is now managed through the live GenICam parameter table. Older profiles
-            // stored a hard-coded default (128) here, which overwrote the camera's own value.
+            // stored hard-coded defaults that overwrote values configured directly in MVS.
             if (profile is null)
                 return null;
 
             var parameters = profile.Parameters;
-            if (profile.Frame.Saturation == 128 && parameters?.GetValueOrDefault("Saturation") == "128")
+            if (parameters is not null)
             {
-                parameters = new Dictionary<string, string>(parameters, StringComparer.Ordinal);
-                parameters.Remove("Saturation");
+                string? saturationName = parameters.Keys.FirstOrDefault(name => name.Equals("Saturation", StringComparison.OrdinalIgnoreCase));
+                string? enableName = parameters.Keys.FirstOrDefault(name => name.Equals("SaturationEnable", StringComparison.OrdinalIgnoreCase));
+                bool removeSaturation = saturationName is not null
+                    && long.TryParse(parameters[saturationName], out long saturation) && saturation == 128;
+                bool removeEnable = enableName is not null
+                    && string.Equals(parameters[enableName], "false", StringComparison.OrdinalIgnoreCase);
+                if (removeSaturation || removeEnable)
+                {
+                    parameters = new Dictionary<string, string>(parameters, StringComparer.Ordinal);
+                    if (removeSaturation)
+                        parameters.Remove(saturationName!);
+                    if (removeEnable)
+                        parameters.Remove(enableName!);
+                }
             }
             return profile with { Frame = profile.Frame with { Saturation = null }, Parameters = parameters };
         }

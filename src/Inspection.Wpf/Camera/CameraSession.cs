@@ -43,7 +43,12 @@ public sealed class CameraSession(ICameraProvider provider)
             {
                 var current = device.ReadParameters().ToDictionary(parameter => parameter.Name, StringComparer.Ordinal);
                 var failures = new List<CameraParameterApplyFailure>();
-                foreach (var (name, value) in values)
+                var attempted = new Dictionary<string, (CameraParameterInfo Parameter, string Value)>(StringComparer.Ordinal);
+                var orderedValues = values.OrderBy(pair =>
+                    pair.Key.Equals("SaturationEnable", StringComparison.OrdinalIgnoreCase)
+                        ? string.Equals(pair.Value, "true", StringComparison.OrdinalIgnoreCase) ? 0 : 2
+                        : 1);
+                foreach (var (name, value) in orderedValues)
                 {
                     if (!current.TryGetValue(name, out var parameter))
                     {
@@ -51,6 +56,8 @@ public sealed class CameraSession(ICameraProvider provider)
                         failures.Add(new(name, name, null, "параметр отсутствует или недоступен для чтения."));
                         continue;
                     }
+                    if (Equivalent(parameter, value))
+                        continue;
                     if (parameter.Access != "RW")
                     {
                         Trace.TraceWarning("Сохранённый параметр камеры {0} сейчас доступен только для чтения; пропущен.", name);
@@ -63,19 +70,44 @@ public sealed class CameraSession(ICameraProvider provider)
                         Trace.TraceWarning("Пустое сохранённое значение параметра камеры {0} пропущено.", name);
                         continue;
                     }
-                    if (Equivalent(parameter, value))
-                        continue;
                     if (!Validate(parameter, value, out string validationError))
                     {
                         failures.Add(new(name, parameter.DisplayName, parameter.Value, validationError));
                         continue;
                     }
 
-                    try { device.SetParameter(name, value); }
+                    try
+                    {
+                        device.SetParameter(name, value);
+                        attempted[name] = (parameter, value);
+                        if (name.Equals("SaturationEnable", StringComparison.OrdinalIgnoreCase)
+                            && string.Equals(value, "true", StringComparison.OrdinalIgnoreCase))
+                            current = device.ReadParameters().ToDictionary(item => item.Name, StringComparer.Ordinal);
+                    }
                     catch (Exception ex)
                     {
                         failures.Add(new(name, parameter.DisplayName, parameter.Value, ex.Message));
                         Trace.TraceWarning("Не удалось применить параметр камеры {0}: {1}", name, ex.Message);
+                    }
+                }
+
+                if (attempted.Count > 0)
+                {
+                    try
+                    {
+                        var after = device.ReadParameters().ToDictionary(parameter => parameter.Name, StringComparer.Ordinal);
+                        foreach (var (name, write) in attempted)
+                        {
+                            if (after.TryGetValue(name, out var actual) && Equivalent(actual, write.Value))
+                                continue;
+                            string? actualValue = after.TryGetValue(name, out actual) ? actual.Value : null;
+                            failures.Add(new(name, write.Parameter.DisplayName, actualValue,
+                                "камера не подтвердила записанное значение."));
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Trace.TraceWarning("Не удалось проверить результат записи параметров камеры: {0}", ex.Message);
                     }
                 }
                 return failures;
