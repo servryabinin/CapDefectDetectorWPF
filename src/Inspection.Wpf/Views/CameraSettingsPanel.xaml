@@ -8,13 +8,13 @@
         Background="White" FontFamily="Segoe UI" FontSize="12">
     <Grid Margin="16">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-        <GroupBox Header="Подключение камеры" FontWeight="Bold" Padding="12">
-            <Grid Margin="0,6,0,0">
+        <GroupBox Header="Подключение камеры" FontWeight="Bold" Padding="18">
+            <Grid Margin="0,9,0,0">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="150"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                 <Grid.RowDefinitions><RowDefinition Height="30"/><RowDefinition Height="30"/></Grid.RowDefinitions>
-                <TextBlock Text="Состояние:" VerticalAlignment="Center"/>
+                <TextBlock Text="Состояние:" Margin="6,0,0,0" VerticalAlignment="Center"/>
                 <TextBlock Grid.Column="1" Text="{Binding CameraStatus}" VerticalAlignment="Center"/>
-                <TextBlock Grid.Row="1" Text="IP-адрес:" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="1" Text="IP-адрес:" Margin="6,0,0,0" VerticalAlignment="Center"/>
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CameraAddress}" VerticalAlignment="Center"/>
             </Grid>
         </GroupBox>
@@ -33,15 +33,15 @@
                 <Button Grid.Column="2" Grid.RowSpan="4" Content="Применить параметры камеры" Command="{Binding ApplyCameraSettings}" MinWidth="190" Height="44" Margin="18"/>
             </Grid>
         </GroupBox>
-        <GroupBox Grid.Row="2" Header="Профиль камеры" FontWeight="Bold" Padding="12" Margin="0,12,0,0">
-            <Grid>
+        <GroupBox Grid.Row="2" Header="Профиль камеры" FontWeight="Bold" Padding="18" Margin="0,12,0,0">
+            <Grid Margin="0,9,0,0">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="150"/><ColumnDefinition Width="*"/><ColumnDefinition Width="150"/></Grid.ColumnDefinitions>
                 <Grid.RowDefinitions><RowDefinition Height="32"/><RowDefinition Height="32"/></Grid.RowDefinitions>
-                <TextBlock Text="Последние настройки:" VerticalAlignment="Center"/>
+                <TextBlock Text="Последние настройки:" Margin="6,0,0,0" VerticalAlignment="Center"/>
                 <ComboBox Grid.Column="1" ItemsSource="{Binding CameraProfileNames}" SelectedItem="{Binding SelectedCameraProfile}" Height="28" VerticalAlignment="Center"/>
-                <TextBlock Grid.Row="1" Text="Имя файла:" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="1" Text="Имя файла:" Margin="6,0,0,0" VerticalAlignment="Center"/>
                 <TextBox Grid.Row="1" Grid.Column="1" Margin="0,2,8,2" Height="28" VerticalContentAlignment="Center" Text="{Binding CameraProfileName, UpdateSourceTrigger=PropertyChanged}"/>
-                <Button Grid.Row="1" Grid.Column="2" Content="Сохранить профиль" Command="{Binding SaveCameraProfile}" Height="28"/>
+                <Button Grid.Row="1" Grid.Column="2" Content="Сохранить профиль" Command="{Binding SaveCameraProfile}" Height="28" Margin="0,0,9,0"/>
             </Grid>
         </GroupBox>
     </Grid>

@@ -8,7 +8,7 @@ namespace Inspection.Wpf.Equipment;
 internal sealed class Pr205Session : IAsyncDisposable
 {
     private Link? link;
-    public bool IsConnected => link is { Poll.IsCompleted: false, Error: null };
+    public bool IsConnected => link is { Poll.IsCompleted: false, Connected: true };
     public string? Error => link?.Error;
 
     public async Task ConnectAsync(IPAddress address, int port, ushort connectTestRegister = 16403)
@@ -34,12 +34,14 @@ internal sealed class Pr205Session : IAsyncDisposable
         using var client = await OpenAsync(address, port, connectTestRegister);
     }
 
-    private static async Task<TcpClient> OpenAsync(IPAddress address, int port, ushort connectTestRegister)
+    private static async Task<TcpClient> OpenAsync(IPAddress address, int port, ushort connectTestRegister,
+        CancellationToken cancellationToken = default)
     {
         var client = new TcpClient(address.AddressFamily) { NoDelay = true };
         try
         {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(2));
             await client.ConnectAsync(address, port, timeout.Token);
             await ReadStatusAsync(client, 1, connectTestRegister, timeout.Token);
             return client;
@@ -47,6 +49,8 @@ internal sealed class Pr205Session : IAsyncDisposable
         catch (OperationCanceledException)
         {
             client.Dispose();
+            if (cancellationToken.IsCancellationRequested)
+                throw;
             throw new TimeoutException("ПР205 не ответил за 2 секунды.");
         }
         catch
@@ -98,7 +102,8 @@ internal sealed class Pr205Session : IAsyncDisposable
 
     private sealed class Link : IAsyncDisposable
     {
-        private readonly TcpClient client;
+        private TcpClient client;
+        private volatile bool connected = true;
         private readonly CancellationTokenSource stop = new();
         private readonly SemaphoreSlim io = new(1, 1);
         private ushort transaction = 1;
@@ -116,6 +121,7 @@ internal sealed class Pr205Session : IAsyncDisposable
         public int Port { get; }
         public ushort ConnectTestRegister { get; }
         public Task Poll { get; }
+        public bool Connected => connected;
         public string? Error { get; private set; }
 
         public async Task TestAsync()
@@ -129,7 +135,8 @@ internal sealed class Pr205Session : IAsyncDisposable
             }
             catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or InvalidOperationException)
             {
-                Error ??= ex is OperationCanceledException ? "ПР205 не ответил за 2 секунды." : ex.Message;
+                Error = ex is OperationCanceledException ? "ПР205 не ответил за 2 секунды." : ex.Message;
+                connected = false;
                 client.Dispose();
                 if (ex is OperationCanceledException && !stop.IsCancellationRequested)
                     throw new TimeoutException(Error, ex);
@@ -161,7 +168,8 @@ internal sealed class Pr205Session : IAsyncDisposable
             }
             catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or InvalidOperationException)
             {
-                Error ??= ex is OperationCanceledException ? "ПР205 не ответил за 2 секунды." : ex.Message;
+                Error = ex is OperationCanceledException ? "ПР205 не ответил за 2 секунды." : ex.Message;
+                connected = false;
                 client.Dispose();
                 if (ex is OperationCanceledException && !stop.IsCancellationRequested)
                     throw new TimeoutException(Error, ex);
@@ -175,11 +183,57 @@ internal sealed class Pr205Session : IAsyncDisposable
 
         private async Task PollAsync()
         {
-            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
             try
             {
-                while (await timer.WaitForNextTickAsync(stop.Token).ConfigureAwait(false))
-                    await TestAsync().ConfigureAwait(false);
+                while (!stop.IsCancellationRequested)
+                {
+                    if (!connected)
+                    {
+                        await Task.Delay(TimeSpan.FromSeconds(1), stop.Token).ConfigureAwait(false);
+                        await ReconnectAsync().ConfigureAwait(false);
+                        continue;
+                    }
+
+                    try { await TestAsync().ConfigureAwait(false); }
+                    catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or InvalidOperationException or TimeoutException)
+                    {
+                        if (stop.IsCancellationRequested)
+                            break;
+                    }
+                    await Task.Delay(TimeSpan.FromSeconds(1), stop.Token).ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested)
+            {
+            }
+            finally
+            {
+                client.Dispose();
+            }
+        }
+
+        private async Task ReconnectAsync()
+        {
+            TcpClient? candidate = null;
+            try
+            {
+                candidate = await OpenAsync(Address, Port, ConnectTestRegister, stop.Token).ConfigureAwait(false);
+                await io.WaitAsync(stop.Token).ConfigureAwait(false);
+                try
+                {
+                    if (stop.IsCancellationRequested)
+                        return;
+                    var previous = client;
+                    client = candidate;
+                    candidate = null;
+                    previous.Dispose();
+                    Error = null;
+                    connected = true;
+                }
+                finally
+                {
+                    io.Release();
+                }
             }
             catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or InvalidOperationException or TimeoutException)
             {
@@ -188,7 +242,7 @@ internal sealed class Pr205Session : IAsyncDisposable
             }
             finally
             {
-                client.Dispose();
+                candidate?.Dispose();
             }
         }
 
