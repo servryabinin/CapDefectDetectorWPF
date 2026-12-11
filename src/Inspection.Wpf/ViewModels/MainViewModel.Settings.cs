@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Windows.Input;
+using System.Windows.Media;
 using Inspection.Camera;
 using Inspection.Wpf.Equipment;
 using Inspection.Wpf.Settings;
@@ -17,12 +18,20 @@ internal sealed partial class MainViewModel
     private string? selectedCameraProfile;
     private string? selectedModuleProfile;
     private EncoderCalibration calibration = new();
+    private bool moduleApplied;
+    private bool loadingModule;
+    private bool moduleRejectEnabled;
+    private bool moduleSoundEnabled;
+    private int modulePulse;
+    private int moduleCameraOffset;
+    private int moduleRejectOffset;
 
     public IReadOnlyList<string> CameraProfileNames { get; private set; } = [];
     public IReadOnlyList<string> ModuleProfileNames { get; private set; } = [];
     public string CameraProfileName { get; set; } = "";
     public string ModuleProfileName { get; set; } = "";
-    public string ModuleStatus { get; private set; } = "Локальные настройки";
+    public string ModuleStatus => moduleApplied ? "Настройки применены" : "Настройки не применены";
+    public Brush ModuleStatusBrush => moduleApplied ? Brushes.Green : Brushes.Red;
     public IReadOnlyList<string> OutputModes { get; } = ["Все", "OK", "NG"];
     public string SelectedOutputMode
     {
@@ -35,11 +44,11 @@ internal sealed partial class MainViewModel
             PropertyChanged?.Invoke(this, new(nameof(SelectedOutputMode)));
         }
     }
-    public bool ModuleRejectEnabled { get; set; }
-    public bool ModuleSoundEnabled { get; set; }
-    public int ModulePulse { get; set; }
-    public int ModuleCameraOffset { get; set; }
-    public int ModuleRejectOffset { get; set; }
+    public bool ModuleRejectEnabled { get => moduleRejectEnabled; set { if (moduleRejectEnabled != value) { moduleRejectEnabled = value; MarkModulePending(); } } }
+    public bool ModuleSoundEnabled { get => moduleSoundEnabled; set { if (moduleSoundEnabled != value) { moduleSoundEnabled = value; MarkModulePending(); } } }
+    public int ModulePulse { get => modulePulse; set { if (modulePulse != value) { modulePulse = value; MarkModulePending(); } } }
+    public int ModuleCameraOffset { get => moduleCameraOffset; set { if (moduleCameraOffset != value) { moduleCameraOffset = value; MarkModulePending(); } } }
+    public int ModuleRejectOffset { get => moduleRejectOffset; set { if (moduleRejectOffset != value) { moduleRejectOffset = value; MarkModulePending(); } } }
     public string CaptureFolder => equipment.Files.ImagesFolder;
 
     public int CycleHours
@@ -156,12 +165,14 @@ internal sealed partial class MainViewModel
             ProfileDialogs.Saved("модуля", equipment.SettingsWarning);
             return Task.CompletedTask;
         }), () => Idle));
-        settingsCommands.Add(new(() => RunAsync(() =>
+        settingsCommands.Add(new(() => RunAsync(async () =>
         {
-            SaveModule(ReadModule());
-            ProfileDialogs.Saved("модуля", equipment.SettingsWarning);
-            return Task.CompletedTask;
-        }), () => Idle));
+            moduleApplied = false;
+            Notify();
+            await equipment.ApplyModuleAsync(ReadModule());
+            moduleApplied = true;
+            Notify();
+        }), () => Idle && equipment.Controller.IsConnected));
         settingsCommands.Add(new(() => RunAsync(() =>
         {
             Directory.CreateDirectory(CaptureFolder);
@@ -191,12 +202,15 @@ internal sealed partial class MainViewModel
 
     private void LoadModule(ModuleOptions module)
     {
+        loadingModule = true;
         ModuleRejectEnabled = module.RejectEnabled;
         ModuleSoundEnabled = module.SoundEnabled;
         calibration = module.Calibration ?? new();
         ModulePulse = module.PulseMs;
         ModuleCameraOffset = module.CameraOffset;
         ModuleRejectOffset = module.RejectOffset;
+        loadingModule = false;
+        moduleApplied = false;
     }
 
     private ModuleOptions ReadModule()
@@ -209,6 +223,14 @@ internal sealed partial class MainViewModel
     private void SaveModule(ModuleOptions profile)
     {
         equipment.Save(equipment.Settings with { ModuleProfile = selectedModuleProfile, Module = profile });
-        ModuleStatus = equipment.SettingsWarning ?? "Сохранено локально";
+    }
+
+    private void MarkModulePending()
+    {
+        if (loadingModule)
+            return;
+        moduleApplied = false;
+        PropertyChanged?.Invoke(this, new(nameof(ModuleStatus)));
+        PropertyChanged?.Invoke(this, new(nameof(ModuleStatusBrush)));
     }
 }

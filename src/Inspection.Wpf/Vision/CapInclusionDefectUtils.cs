@@ -45,12 +45,14 @@ namespace Inspection.Wpf.Vision
 
         public void DrawSearchArea(Mat drawFrame, Point[] capContour)
         {
+            Cv2.Polylines(drawFrame, [GetSearchArea(capContour)], true, new Scalar(255, 0, 0), 2, LineTypes.AntiAlias);
+        }
+
+        public Point[] GetSearchArea(Point[] capContour)
+        {
             RotatedRect ellipse = Cv2.FitEllipse(capContour);
-
-            Point2f center = ellipse.Center;
-            float radius = ComputeRadius(ellipse);
-
-            Cv2.Circle(drawFrame, (Point)center, (int)radius, new Scalar(255, 0, 0), 2);
+            int radius = Math.Max(1, (int)Math.Round(ComputeRadius(ellipse)));
+            return Cv2.Ellipse2Poly((Point)ellipse.Center, new Size(radius, radius), 0, 0, 360, 5);
         }
 
         public Mat AdaptiveBinarizeStep(Mat gray, Point[] capContour)

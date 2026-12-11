@@ -58,6 +58,10 @@ internal sealed class Pr205Session : IAsyncDisposable
     private const ushort StatusRegister = 16403;
     private const byte UnitId = 1;
     private const byte ReadHoldingRegisters = 3;
+    private const byte WriteSingleRegister = 6;
+
+    public Task WriteRegisterAsync(ushort register, ushort value) =>
+        link?.WriteRegisterAsync(register, value) ?? Task.FromException(new InvalidOperationException("ПР205 не подключён."));
 
     private static async Task ReadStatusAsync(TcpClient client, ushort transaction, CancellationToken token)
     {
@@ -119,6 +123,38 @@ internal sealed class Pr205Session : IAsyncDisposable
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
                 timeout.CancelAfter(TimeSpan.FromSeconds(2));
                 await ReadStatusAsync(client, unchecked(++transaction), timeout.Token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or InvalidOperationException)
+            {
+                Error ??= ex is OperationCanceledException ? "ПР205 не ответил за 2 секунды." : ex.Message;
+                client.Dispose();
+                if (ex is OperationCanceledException && !stop.IsCancellationRequested)
+                    throw new TimeoutException(Error, ex);
+                throw;
+            }
+            finally
+            {
+                io.Release();
+            }
+        }
+
+        public async Task WriteRegisterAsync(ushort register, ushort value)
+        {
+            await io.WaitAsync(stop.Token).ConfigureAwait(false);
+            try
+            {
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
+                timeout.CancelAfter(TimeSpan.FromSeconds(2));
+                byte[] request = [0, 0, 0, 0, 0, 6, UnitId, WriteSingleRegister, 0, 0, 0, 0];
+                BinaryPrimitives.WriteUInt16BigEndian(request, unchecked(++transaction));
+                BinaryPrimitives.WriteUInt16BigEndian(request.AsSpan(8), register);
+                BinaryPrimitives.WriteUInt16BigEndian(request.AsSpan(10), value);
+                var stream = client.GetStream();
+                await stream.WriteAsync(request, timeout.Token).ConfigureAwait(false);
+                byte[] response = new byte[12];
+                await stream.ReadExactlyAsync(response, timeout.Token).ConfigureAwait(false);
+                if (!response.AsSpan().SequenceEqual(request))
+                    throw new IOException($"ПР205 вернул некорректное подтверждение записи регистра {register}.");
             }
             catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or InvalidOperationException)
             {

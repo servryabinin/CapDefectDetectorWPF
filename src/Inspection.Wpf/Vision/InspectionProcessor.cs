@@ -61,8 +61,9 @@ internal static class InspectionProcessor
     private static bool Ovality(Point[] contour, OvalityDefectSettings settings, List<ImageMark> marks,
         Action<string, Mat>? preview, Mat image)
     {
-        bool defect = new CapOvalityDefectUtils(settings).CheckOvality(contour, out var ellipse, out _);
-        marks.Add(new(ImageDrawingService.Ellipse(ellipse), defect ? Scalar.Red : Scalar.LimeGreen));
+        bool defect = new CapOvalityDefectUtils(settings).CheckOvality(contour, out var ellipse, out var ratio);
+        marks.Add(new(ImageDrawingService.Ellipse(ellipse), defect ? Scalar.Red : Scalar.LimeGreen,
+            Text: $"Ratio: {ratio:F4}", TextOrigin: new Point(12, 28)));
         if (preview is not null)
         {
             using var stage = ImageDrawingService.Draw(image, marks);
@@ -75,10 +76,12 @@ internal static class InspectionProcessor
         List<ImageMark> marks, Action<string, Mat>? preview, Mat image)
     {
         var detector = new CapInclusionDefectUtils(settings);
+        var areaMark = new ImageMark(detector.GetSearchArea(contour), new Scalar(255, 0, 0), 2,
+            Filled: true, Opacity: 0.18);
+        marks.Add(areaMark);
         if (preview != null)
         {
-            using var area = image.Clone();
-            detector.DrawSearchArea(area, contour);
+            using var area = ImageDrawingService.Draw(image, marks);
             preview("Регион", area);
         }
 
@@ -101,6 +104,7 @@ internal static class InspectionProcessor
         Action<string, Mat>? preview)
     {
         var detector = new CapPaintDefectUtils(settings);
+        marks.Add(new ImageMark(contour, new Scalar(255, 0, 0), 1, Filled: true, Opacity: 0.10));
         using var white = detector.CreateWhiteMaskStep(image, contour);
         preview?.Invoke("Маска белого", white);
         using var masked = detector.CreateMaskedDefectsStep(white, image, contour);
@@ -124,9 +128,18 @@ internal static class InspectionProcessor
     {
         using var detector = new CapObloyDefectUtils(settings);
         var center = detector.ComputeCenter(contour);
+        var radius = detector.ComputeRadius(contour, center);
+        var inner = Circle(center, radius + 3);
+        var outer = Circle(center, radius + 3 + settings.CapFlashOffset);
+        var searchZone = new ImageMark(outer, new Scalar(255, 0, 0), 2, Filled: true, Opacity: 0.22, Holes: [inner]);
+        marks.Add(searchZone);
+        if (preview != null)
+        {
+            using var zone = ImageDrawingService.Draw(image, [searchZone]);
+            preview("Маска крышки", zone);
+        }
         using var mask = new Mat(image.Size(), MatType.CV_8UC1, Scalar.Black);
-        detector.CreateCapMask(mask, image, center, detector.ComputeRadius(contour, center));
-        preview?.Invoke("Маска крышки", mask);
+        detector.CreateCapMask(mask, image, center, radius);
         preview?.Invoke("Предполагаемый облой", blur);
         using var masked = detector.ApplyCapMask(mask, blur);
         preview?.Invoke("Определение зоны анализа", masked);
@@ -154,11 +167,12 @@ internal static class InspectionProcessor
         preview?.Invoke("Коррекция цвета", corrected);
         using var gray = detector.CreateGray(corrected);
         var (outer, inner) = detector.CreateEllipses(contour);
+        var outerPoints = ImageDrawingService.Ellipse(outer);
+        var innerPoints = ImageDrawingService.Ellipse(inner);
+        marks.Add(new ImageMark(outerPoints, new Scalar(255, 0, 0), 2, Filled: true, Opacity: 0.20, Holes: [innerPoints]));
         if (preview != null)
         {
-            using var ellipses = image.Clone();
-            Cv2.Ellipse(ellipses, outer, Scalar.LimeGreen, 2);
-            Cv2.Ellipse(ellipses, inner, Scalar.Red, 2);
+            using var ellipses = ImageDrawingService.Draw(image, marks);
             preview("Эллипсы", ellipses);
         }
 
@@ -183,8 +197,14 @@ internal static class InspectionProcessor
         }
 
         bool defect = detector.AnalyzeUnderfillFFT(signal);
-        marks.Add(new(ImageDrawingService.Ellipse(inner), defect ? Scalar.Red : Scalar.LimeGreen));
+        marks.Add(new(innerPoints, defect ? Scalar.Red : Scalar.LimeGreen));
         return defect;
+    }
+
+    private static Point[] Circle(Point center, double radius)
+    {
+        int r = Math.Max(1, (int)Math.Round(radius));
+        return Cv2.Ellipse2Poly(center, new Size(r, r), 0, 0, 360, 5);
     }
 
     public static void Validate(DefectSettings settings, IReadOnlyList<DefectType>? detectors = null)

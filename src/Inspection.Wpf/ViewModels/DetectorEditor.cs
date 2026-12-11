@@ -54,13 +54,13 @@ internal sealed class DetectorEditor : INotifyPropertyChanged
         new(CapContrast.Low, "Крышка слабоконтрастная (желтая, оранжевая, и т.д.)"),
         new(CapContrast.High, "Крышка сильноконтрастная (зеленая, синяя и т.д.)")
     ];
-    public bool CanChooseContrast => ((DefectSettings)Parameters).Underfill.CapType == CapType.Colored;
+    public bool CanChooseContrast => ((UnderfillDefectSettings)Parameters).CapType == CapType.Colored;
     public CapType SelectedUnderfillCapType
     {
-        get => ((DefectSettings)Parameters).Underfill.CapType;
+        get => ((UnderfillDefectSettings)Parameters).CapType;
         set
         {
-            var underfill = ((DefectSettings)Parameters).Underfill;
+            var underfill = (UnderfillDefectSettings)Parameters;
             if (underfill.CapType == value) return;
             underfill.CapType = value;
             if (value != CapType.Colored) underfill.Contrast = CapContrast.Unspecified;
@@ -71,11 +71,11 @@ internal sealed class DetectorEditor : INotifyPropertyChanged
     }
     public CapContrast SelectedUnderfillContrast
     {
-        get => ((DefectSettings)Parameters).Underfill.Contrast;
+        get => ((UnderfillDefectSettings)Parameters).Contrast;
         set
         {
             if (!CanChooseContrast) return;
-            ((DefectSettings)Parameters).Underfill.Contrast = value;
+            ((UnderfillDefectSettings)Parameters).Contrast = value;
             PropertyChanged?.Invoke(this, new(nameof(SelectedUnderfillContrast)));
         }
     }

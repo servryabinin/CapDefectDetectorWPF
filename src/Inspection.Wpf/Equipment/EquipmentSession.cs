@@ -74,6 +74,19 @@ internal sealed class EquipmentSession : IAsyncDisposable
         Save(Settings with { ControllerAddress = address.ToString(), ControllerPort = port });
     }
 
+    public async Task ApplyModuleAsync(ModuleOptions module)
+    {
+        if (module.PulseMs is < 0 or > 65535 || module.CameraOffset is < 0 or > 65535 || module.RejectOffset is < 0 or > 65535)
+            throw new ArgumentOutOfRangeException(nameof(module), "Значения ПР205 должны быть от 0 до 65535.");
+
+        // Register addresses match the established WinForms PR205 mapping.
+        await Controller.WriteRegisterAsync(16402, (ushort)module.CameraOffset);
+        await Controller.WriteRegisterAsync(16404, (ushort)module.RejectOffset);
+        await Controller.WriteRegisterAsync(16466, (ushort)module.PulseMs);
+        await Controller.WriteRegisterAsync(16401, module.RejectEnabled ? (ushort)1 : (ushort)0);
+        Save(Settings with { ModuleProfile = Settings.ModuleProfile, Module = module });
+    }
+
     public static IPAddress ParseAddress(string value)
     {
         if (IPAddress.TryParse(value.Trim(), out var address) && address.AddressFamily == AddressFamily.InterNetwork
