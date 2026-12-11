@@ -31,7 +31,19 @@
                   GridLinesVisibility="All" HorizontalGridLinesBrush="#7A7A7A" VerticalGridLinesBrush="#7A7A7A"
                   BorderBrush="#7A7A7A" BorderThickness="1" SelectionUnit="Cell">
             <DataGrid.Columns>
-                <DataGridTextColumn Header="Параметр камеры" Binding="{Binding DisplayName}" IsReadOnly="True" Width="2*"/>
+                <DataGridTextColumn Header="Параметр камеры" Binding="{Binding IndentedDisplayName}" IsReadOnly="True" Width="2*">
+                    <DataGridTextColumn.CellStyle>
+                        <Style TargetType="DataGridCell">
+                            <Setter Property="FontWeight" Value="Normal"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsCategory}" Value="True">
+                                    <Setter Property="FontWeight" Value="Bold"/>
+                                    <Setter Property="Foreground" Value="#0057D9"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </DataGridTextColumn.CellStyle>
+                </DataGridTextColumn>
                 <DataGridTemplateColumn Header="Значение" Width="2*">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>

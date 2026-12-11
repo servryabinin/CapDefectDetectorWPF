@@ -17,17 +17,39 @@ internal sealed class MvsCamera(IDevice device, CameraInfo info, Action releaseS
         var document = XDocument.Parse(xml);
         var result = new List<CameraParameterInfo>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var element in document.Descendants().Where(node => node.Attribute("Name") is not null))
+
+        var nodes = document.Descendants()
+            .Where(node => node.Attribute("Name") is not null)
+            .GroupBy(node => (string)node.Attribute("Name")!, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+
+        void AddNode(XElement element, int depth)
         {
             string name = (string)element.Attribute("Name")!;
-            if (!seen.Add(name) || parameters.GetNodeInterfaceType(name, out var type) != MvError.MV_OK
-                || type is XmlInterfaceType.ICategory or XmlInterfaceType.IPort or XmlInterfaceType.IEnumEntry
-                    or XmlInterfaceType.IBase or XmlInterfaceType.IValue)
-                continue;
+            if (!seen.Add(name) || parameters.GetNodeInterfaceType(name, out var type) != MvError.MV_OK)
+                return;
+
+            if (type == XmlInterfaceType.ICategory)
+            {
+                string categoryName = element.Elements().FirstOrDefault(child => child.Name.LocalName == "DisplayName")?.Value ?? name;
+                result.Add(new CameraParameterInfo(name, categoryName, "ICategory", "", "RO", [], 0, 0, 0, depth));
+                foreach (string reference in element.Elements()
+                    .Where(child => child.Name.LocalName == "pFeature")
+                    .Select(child => child.Value.Trim())
+                    .Where(value => value.Length > 0))
+                {
+                    if (nodes.TryGetValue(reference, out var child))
+                        AddNode(child, depth + 1);
+                }
+                return;
+            }
+
+            if (type is XmlInterfaceType.IPort or XmlInterfaceType.IEnumEntry or XmlInterfaceType.IBase or XmlInterfaceType.IValue)
+                return;
             if (parameters.GetNodeAccessMode(name, out var access) != MvError.MV_OK)
-                continue;
+                return;
             if (access is not (XmlAccessMode.RO or XmlAccessMode.RW))
-                continue;
+                return;
 
             string interfaceName = type.ToString();
             string accessName = access.ToString();
@@ -40,41 +62,47 @@ internal sealed class MvsCamera(IDevice device, CameraInfo info, Action releaseS
                 {
                     case XmlInterfaceType.IInteger:
                         if (parameters.GetIntValue(name, out var intValue) != MvError.MV_OK)
-                            continue;
+                            return;
                         value = intValue.CurValue.ToString(System.Globalization.CultureInfo.InvariantCulture);
                         minimum = intValue.Min; maximum = intValue.Max; increment = Math.Max(1, intValue.Inc);
                         break;
                     case XmlInterfaceType.IFloat:
                         if (parameters.GetFloatValue(name, out var floatValue) != MvError.MV_OK)
-                            continue;
+                            return;
                         value = floatValue.CurValue.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
                         minimum = floatValue.Min; maximum = floatValue.Max; increment = 0.01;
                         break;
                     case XmlInterfaceType.IBoolean:
                         if (parameters.GetBoolValue(name, out bool boolValue) != MvError.MV_OK)
-                            continue;
+                            return;
                         value = boolValue ? "true" : "false";
                         break;
                     case XmlInterfaceType.IEnumeration:
                         if (parameters.GetEnumValue(name, out var enumValue) != MvError.MV_OK)
-                            continue;
+                            return;
                         value = enumValue.CurEnumEntry.Symbolic;
                         enumValues = enumValue.SupportEnumEntries.Take((int)enumValue.SupportedNum)
                             .Select(entry => entry.Symbolic).Where(symbol => !string.IsNullOrEmpty(symbol)).ToArray();
                         break;
                     case XmlInterfaceType.IString:
                         if (parameters.GetStringValue(name, out var stringValue) != MvError.MV_OK)
-                            continue;
+                            return;
                         value = stringValue.CurValue;
                         break;
                     default:
-                        continue;
+                        return;
                 }
             }
             string displayName = element.Elements().FirstOrDefault(child => child.Name.LocalName == "DisplayName")?.Value ?? name;
             result.Add(new CameraParameterInfo(name, displayName, interfaceName, value, accessName,
-                enumValues, minimum, maximum, increment));
+                enumValues, minimum, maximum, increment, depth));
         }
+
+        if (nodes.TryGetValue("Root", out var root))
+            AddNode(root, 0);
+        foreach (var element in nodes.Values)
+            AddNode(element, 0);
+
         return result;
     }
 

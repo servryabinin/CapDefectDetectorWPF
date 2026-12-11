@@ -129,6 +129,9 @@ internal sealed partial class MainViewModel
                 var profile = cameraProfiles.Read(value);
                 LoadCameraFrame(profile.Frame);
                 selectedCameraProfile = CameraProfileName = value;
+                // Remember the selected profile immediately, including when the camera is offline.
+                // Startup reads this name and reapplies that profile after reconnecting.
+                equipment.SelectCameraProfile(value, profile);
                 IReadOnlyList<CameraParameterApplyFailure> failures = [];
                 if (equipment.Camera.ConnectedCamera is not null)
                 {
@@ -137,8 +140,8 @@ internal sealed partial class MainViewModel
                         failures = await equipment.Camera.ApplyParametersAsync(profile.Parameters);
                     await RefreshCameraParametersAsync();
                     profile = profile with { Parameters = GetCameraParameterValues() };
+                    equipment.SelectCameraProfile(value, profile);
                 }
-                equipment.SelectCameraProfile(value, profile);
                 if (failures.Count > 0)
                     throw new InvalidOperationException("Некоторые параметры камера не приняла. Остальные настройки применены; отклонённые параметры возвращены к текущим значениям:\n"
                         + string.Join("\n", failures.Select(failure => $"• {failure.DisplayName}: {failure.Error}")));

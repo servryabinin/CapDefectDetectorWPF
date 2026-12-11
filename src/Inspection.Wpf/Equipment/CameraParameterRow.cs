@@ -12,6 +12,7 @@ internal sealed class CameraParameterRow : INotifyPropertyChanged
     {
         Name = parameter.Name;
         DisplayName = parameter.DisplayName;
+        IndentedDisplayName = string.Concat(Enumerable.Repeat("\u00A0", Math.Clamp(parameter.Depth, 0, 12) * 4)) + parameter.DisplayName;
         Type = parameter.Type;
         Access = parameter.Access;
         value = savedValue ?? parameter.Value;
@@ -24,6 +25,7 @@ internal sealed class CameraParameterRow : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
     public string Name { get; }
     public string DisplayName { get; }
+    public string IndentedDisplayName { get; }
     public string Type { get; }
     public string Access { get; }
     public string[] EnumValues { get; }
@@ -31,6 +33,7 @@ internal sealed class CameraParameterRow : INotifyPropertyChanged
     public double Maximum { get; }
     public double Increment { get; }
     public bool IsWritable => Access == "RW";
+    public bool IsCategory => Type == "ICategory";
     public bool IsNumber => Type is "IInteger" or "IFloat";
     public bool IsBoolean => Type == "IBoolean";
     public bool IsEnumeration => Type == "IEnumeration";
