@@ -30,7 +30,7 @@ internal sealed class CameraParameterRow : INotifyPropertyChanged
     public double Minimum { get; }
     public double Maximum { get; }
     public double Increment { get; }
-    public bool IsWritable => Access is "RW" or "WO";
+    public bool IsWritable => Access == "RW";
     public bool IsNumber => Type is "IInteger" or "IFloat";
     public bool IsBoolean => Type == "IBoolean";
     public bool IsEnumeration => Type == "IEnumeration";

@@ -26,6 +26,8 @@ internal sealed class MvsCamera(IDevice device, CameraInfo info, Action releaseS
                 continue;
             if (parameters.GetNodeAccessMode(name, out var access) != MvError.MV_OK)
                 continue;
+            if (access is not (XmlAccessMode.RO or XmlAccessMode.RW))
+                continue;
 
             string interfaceName = type.ToString();
             string accessName = access.ToString();
@@ -37,35 +39,36 @@ internal sealed class MvsCamera(IDevice device, CameraInfo info, Action releaseS
                 switch (type)
                 {
                     case XmlInterfaceType.IInteger:
-                        if (parameters.GetIntValue(name, out var intValue) == MvError.MV_OK)
-                        {
-                            value = intValue.CurValue.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                            minimum = intValue.Min; maximum = intValue.Max; increment = Math.Max(1, intValue.Inc);
-                        }
+                        if (parameters.GetIntValue(name, out var intValue) != MvError.MV_OK)
+                            continue;
+                        value = intValue.CurValue.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        minimum = intValue.Min; maximum = intValue.Max; increment = Math.Max(1, intValue.Inc);
                         break;
                     case XmlInterfaceType.IFloat:
-                        if (parameters.GetFloatValue(name, out var floatValue) == MvError.MV_OK)
-                        {
-                            value = floatValue.CurValue.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
-                            minimum = floatValue.Min; maximum = floatValue.Max; increment = 0.01;
-                        }
+                        if (parameters.GetFloatValue(name, out var floatValue) != MvError.MV_OK)
+                            continue;
+                        value = floatValue.CurValue.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+                        minimum = floatValue.Min; maximum = floatValue.Max; increment = 0.01;
                         break;
                     case XmlInterfaceType.IBoolean:
-                        if (parameters.GetBoolValue(name, out bool boolValue) == MvError.MV_OK)
-                            value = boolValue ? "true" : "false";
+                        if (parameters.GetBoolValue(name, out bool boolValue) != MvError.MV_OK)
+                            continue;
+                        value = boolValue ? "true" : "false";
                         break;
                     case XmlInterfaceType.IEnumeration:
-                        if (parameters.GetEnumValue(name, out var enumValue) == MvError.MV_OK)
-                        {
-                            value = enumValue.CurEnumEntry.Symbolic;
-                            enumValues = enumValue.SupportEnumEntries.Take((int)enumValue.SupportedNum)
-                                .Select(entry => entry.Symbolic).Where(symbol => !string.IsNullOrEmpty(symbol)).ToArray();
-                        }
+                        if (parameters.GetEnumValue(name, out var enumValue) != MvError.MV_OK)
+                            continue;
+                        value = enumValue.CurEnumEntry.Symbolic;
+                        enumValues = enumValue.SupportEnumEntries.Take((int)enumValue.SupportedNum)
+                            .Select(entry => entry.Symbolic).Where(symbol => !string.IsNullOrEmpty(symbol)).ToArray();
                         break;
                     case XmlInterfaceType.IString:
-                        if (parameters.GetStringValue(name, out var stringValue) == MvError.MV_OK)
-                            value = stringValue.CurValue;
+                        if (parameters.GetStringValue(name, out var stringValue) != MvError.MV_OK)
+                            continue;
+                        value = stringValue.CurValue;
                         break;
+                    default:
+                        continue;
                 }
             }
             string displayName = element.Elements().FirstOrDefault(child => child.Name.LocalName == "DisplayName")?.Value ?? name;
@@ -80,8 +83,19 @@ internal sealed class MvsCamera(IDevice device, CameraInfo info, Action releaseS
         var parameters = device.Parameters;
         Check(parameters.GetNodeInterfaceType(name, out var type), $"Чтение типа параметра {name}");
         Check(parameters.GetNodeAccessMode(name, out var access), $"Проверка доступа к параметру {name}");
-        if (access is not (XmlAccessMode.RW or XmlAccessMode.WO))
+        if (access == XmlAccessMode.WO)
+        {
+            Trace.TraceWarning("Параметр камеры {0} доступен только для записи без чтения; его сохранённое значение пропущено.", name);
+            return;
+        }
+        if (access != XmlAccessMode.RW)
             throw new InvalidOperationException($"Параметр «{name}» доступен только для чтения.");
+
+        if (string.IsNullOrWhiteSpace(value) && type != XmlInterfaceType.IString)
+        {
+            Trace.TraceWarning("Пустое сохранённое значение параметра камеры {0} пропущено.", name);
+            return;
+        }
 
         int result;
         try

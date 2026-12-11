@@ -18,7 +18,7 @@ internal sealed class EquipmentSession : IAsyncDisposable
         Files = new ApplicationFiles(settingsPath ?? ApplicationFiles.DefaultSettingsPath);
         Files.Initialize(migrate: settingsPath is null);
         var loaded = LoadSettings();
-        var oldCamera = loaded.CameraFrame is null ? null : new CameraProfileOptions(loaded.CameraFrame,
+        var oldCamera = loaded.CameraFrame is null ? null : new CameraProfileOptions(loaded.CameraFrame with { Saturation = null },
             loaded.CameraSerial ?? "", loaded.CameraAddress ?? "169.254.205.254");
         var oldModule = loaded.Module is { } legacyModule
             ? legacyModule with { Address = loaded.ControllerAddress ?? legacyModule.Address,
@@ -29,7 +29,7 @@ internal sealed class EquipmentSession : IAsyncDisposable
         string cameraName = loaded.CameraProfile ?? "По умолчанию";
         string moduleName = loaded.ModuleProfile ?? "По умолчанию";
         CameraSettings = oldCamera ?? (cameraProfiles.Exists(cameraName) ? cameraProfiles.Read(cameraName) : new(
-            new CameraOptions("", 496, 532, 450, 128), "", "169.254.205.254"));
+            new CameraOptions("", 496, 532, 450), "", "169.254.205.254"));
         ModuleSettings = oldModule ?? (moduleProfiles.Exists(moduleName) ? moduleProfiles.Read(moduleName) : new());
         cameraProfiles.Write(cameraName, CameraSettings, overwrite: true);
         moduleProfiles.Write(moduleName, ModuleSettings, overwrite: true);

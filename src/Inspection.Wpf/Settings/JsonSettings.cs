@@ -26,9 +26,23 @@ internal static class JsonSettings
     {
         using var document = JsonDocument.Parse(File.ReadAllText(path));
         if (document.RootElement.TryGetProperty("Frame", out _))
-            return document.RootElement.Deserialize<CameraProfileOptions>(Options);
+        {
+            var profile = document.RootElement.Deserialize<CameraProfileOptions>(Options);
+            // Saturation is now managed through the live GenICam parameter table. Older profiles
+            // stored a hard-coded default (128) here, which overwrote the camera's own value.
+            if (profile is null)
+                return null;
+
+            var parameters = profile.Parameters;
+            if (profile.Frame.Saturation == 128 && parameters?.GetValueOrDefault("Saturation") == "128")
+            {
+                parameters = new Dictionary<string, string>(parameters, StringComparer.Ordinal);
+                parameters.Remove("Saturation");
+            }
+            return profile with { Frame = profile.Frame with { Saturation = null }, Parameters = parameters };
+        }
         var old = document.RootElement.Deserialize<CameraOptions>(Options);
-        return old is null ? null : new CameraProfileOptions(old, "", "169.254.205.254");
+        return old is null ? null : new CameraProfileOptions(old with { Saturation = null }, "", "169.254.205.254");
     }
 
     public static T Clone<T>(T value) => JsonSerializer.Deserialize<T>(
