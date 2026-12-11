@@ -3,7 +3,7 @@ using MvCameraControl;
 
 namespace Inspection.Camera.Mvs;
 
-internal sealed class MvsCamera(IDevice device, CameraInfo info) : ICamera
+internal sealed class MvsCamera(IDevice device, CameraInfo info, Action releaseSdk) : ICamera
 {
     public CameraInfo Info { get; } = info;
 
@@ -87,7 +87,7 @@ internal sealed class MvsCamera(IDevice device, CameraInfo info) : ICamera
         finally
         {
             try { device.Dispose(); }
-            finally { SDKSystem.Finalize(); }
+            finally { releaseSdk(); }
         }
     }
 

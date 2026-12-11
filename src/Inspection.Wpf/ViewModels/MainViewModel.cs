@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
-using System.Net;
+using Inspection.Wpf.Equipment;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -17,20 +17,32 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     private readonly DispatcherTimer timer;
     private readonly AsyncCommand[] commands;
     private Task? operation;
-    private bool connected;
+    private bool lastControllerStatus;
+    private bool Connected => session.ConnectedCamera is not null;
+    private readonly EquipmentSession equipment;
     private bool running;
     private bool closing;
     private CameraFrame? displayedFrame;
 
-    public MainViewModel(CameraSession session)
+    public MainViewModel(EquipmentSession equipment, Action configureCamera, Action configureController)
     {
-        this.session = session;
+        this.equipment = equipment;
+        session = equipment.Camera;
+        lastControllerStatus = equipment.Controller.IsConnected;
         commands =
         [
-            new(() => RunAsync(ConnectAsync), () => Idle),
-            new(() => RunAsync(ToggleStreamAsync), () => Idle && connected),
+            new(() => RunAsync(() =>
+            {
+                var before = session.ConnectedCamera;
+                configureCamera();
+                if (before != session.ConnectedCamera)
+                    displayedFrame = null;
+                return Task.CompletedTask;
+            }), () => Idle && !running),
+            new(() => RunAsync(() => { configureController(); return Task.CompletedTask; }), () => Idle),
+            new(() => RunAsync(ToggleStreamAsync), () => Idle && Connected),
             new(() => RunAsync(() => OpenImageAsync(image => Preview = image)), () => Idle && !running),
-            new(() => RunAsync(ApplyCameraSettingsAsync), () => Idle && connected && !running),
+            new(() => RunAsync(ApplyCameraSettingsAsync), () => Idle && Connected && !running),
             new(() => RunAsync(() => OpenImageAsync(image => RecipePreview = image)), () => Idle),
             new(() => RunAsync(() => OpenImageAsync(image => TestPreview = image)), () => Idle),
             new(() => RunAsync(() => CopyCameraPreviewAsync(image => RecipePreview = image)), () => Idle && displayedFrame != null),
@@ -43,27 +55,30 @@ internal sealed class MainViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public ICommand Connect => commands[0];
-    public ICommand ToggleStream => commands[1];
-    public ICommand OpenImage => commands[2];
-    public ICommand ApplyCameraSettings => commands[3];
-    public ICommand OpenRecipeImage => commands[4];
-    public ICommand OpenTestImage => commands[5];
-    public ICommand PreviewForRecipe => commands[6];
-    public ICommand PreviewForTest => commands[7];
+    public ICommand ConnectController => commands[1];
+    public ICommand ToggleStream => commands[2];
+    public ICommand OpenImage => commands[3];
+    public ICommand ApplyCameraSettings => commands[4];
+    public ICommand OpenRecipeImage => commands[5];
+    public ICommand OpenTestImage => commands[6];
+    public ICommand PreviewForRecipe => commands[7];
+    public ICommand PreviewForTest => commands[8];
 
     public bool Idle => !closing && operation == null;
     public bool CanEdit => Idle && !running;
-    public bool CanEditAddress => Idle && !connected;
-    public string ConnectLabel => connected ? "Отключиться от камеры" : "Подключиться к камере";
     public string StreamLabel => running ? "Остановить" : "Получить изображение";
-    public string CameraStatus => connected ? "Подключена" : "Не подключена";
+    public string CameraStatus => Connected ? "Подключена" : "Не подключена";
     public string StreamStatus => running ? "Запущен" : "Не запущен";
     public string Feedback { get; private set; } = "";
     public string FrameDetails { get; private set; } = "";
     public ImageSource? Preview { get; private set; }
     public ImageSource? RecipePreview { get; private set; }
     public ImageSource? TestPreview { get; private set; }
-    public string CameraAddress { get; set; } = "169.254.205.254";
+    public string CameraAddress => session.ConnectedCamera?.Address ?? equipment.Settings.CameraAddress;
+    public string ControllerAddress => equipment.Settings.ControllerAddress;
+    public int ControllerPort => equipment.Settings.ControllerPort;
+    public string ControllerStatus => equipment.Controller.IsConnected ? "Подключён" : "Не подключён";
+    public string? ControllerError => equipment.Controller.Error;
     public string Width { get; set; } = "496";
     public string Height { get; set; } = "532";
     public string Exposure { get; set; } = "450";
@@ -92,29 +107,6 @@ internal sealed class MainViewModel : INotifyPropertyChanged
             completion.SetResult();
             Notify();
         }
-    }
-
-    private async Task ConnectAsync()
-    {
-        if (connected)
-        {
-            running = false;
-            connected = false;
-            displayedFrame = null;
-            await session.DisconnectAsync();
-            return;
-        }
-
-        if (!IPAddress.TryParse(CameraAddress.Trim(), out var address)
-            || address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)
-            throw new FormatException("Введите IP-адрес камеры IPv4.");
-
-        var cameras = await session.DiscoverAsync();
-        var camera = cameras.FirstOrDefault(candidate => candidate.Address == address.ToString())
-            ?? throw new InvalidOperationException($"Камера GigE с адресом {address} не найдена.");
-        await session.ConnectAsync(camera);
-        connected = true;
-        Feedback = $"{camera.Vendor} {camera.Model} · {camera.SerialNumber}";
     }
 
     private async Task ToggleStreamAsync()
@@ -175,6 +167,12 @@ internal sealed class MainViewModel : INotifyPropertyChanged
 
     private void RenderPreview()
     {
+        if (lastControllerStatus != equipment.Controller.IsConnected)
+        {
+            lastControllerStatus = equipment.Controller.IsConnected;
+            Notify();
+        }
+
         if (!running || closing)
             return;
 
@@ -183,7 +181,6 @@ internal sealed class MainViewModel : INotifyPropertyChanged
             _ = RunAsync(async () =>
             {
                 running = false;
-                connected = false;
                 await session.DisconnectAsync();
             });
             return;
@@ -212,7 +209,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         Notify();
         if (operation != null)
             await operation;
-        try { await session.DisconnectAsync(); }
+        try { await equipment.DisposeAsync(); }
         catch (Exception ex) { System.Diagnostics.Trace.TraceError(ex.ToString()); }
     }
 

@@ -1,0 +1,48 @@
+<Window x:Class="Inspection.Wpf.InitializationWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Kvantron Cap Defect Detector" Width="417" Height="263" ResizeMode="NoResize"
+        WindowStyle="None" WindowStartupLocation="CenterScreen" Background="White"
+        FontFamily="Segoe UI" FontSize="12">
+    <Border BorderBrush="#A0A0A0" BorderThickness="1" Padding="26,14">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="64"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="58"/>
+            </Grid.RowDefinitions>
+            <StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <TextBlock Text="CapDefectDetector" FontSize="27" FontWeight="SemiBold" Foreground="#0455BF"/>
+                    <Image Source="/Inspection.Wpf;component/Assets/logo.png" Width="65" Height="34" Margin="9,0,0,0"/>
+                </StackPanel>
+                <TextBlock Text="Инициализация оборудования" FontSize="16" Foreground="#404040" HorizontalAlignment="Center"/>
+            </StackPanel>
+            <Border Grid.Row="1" BorderBrush="#A0A0A0" BorderThickness="0,1,0,1" Margin="0,4,0,6">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="108"/>
+                        <ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                    <Button x:Name="CameraSettings" Content="..." Background="White" Foreground="Black" Width="66"
+                            HorizontalAlignment="Right" FontWeight="Bold" ToolTip="Настройка подключения к камере" Click="OpenCameraSettings"/>
+                    <TextBlock x:Name="CameraStatus" Text="Подключение камеры..." Grid.Column="1" Margin="8,0,0,0"
+                               VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    <Button x:Name="ControllerSettings" Grid.Row="1" Content="..." Background="White" Foreground="Black" Width="66"
+                            HorizontalAlignment="Right" FontWeight="Bold" ToolTip="Настройка подключения к ПР205" Click="OpenControllerSettings"/>
+                    <TextBlock x:Name="ControllerStatus" Text="Подключение ПР205..." Grid.Row="1" Grid.Column="1" Margin="8,0,0,0"
+                               VerticalAlignment="Center" TextWrapping="Wrap"/>
+                </Grid>
+            </Border>
+            <UniformGrid x:Name="Actions" Grid.Row="2" Columns="3">
+                <Button Content="✖" Background="#E57373" FontSize="26" FontWeight="Bold" Margin="3"
+                        ToolTip="Выход" AutomationProperties.Name="Выход" Click="Exit"/>
+                <Button Content="↺" Background="White" Foreground="Black" FontSize="26" FontWeight="Bold" Margin="3"
+                        ToolTip="Повторить подключение" AutomationProperties.Name="Повторить подключение" Click="Retry"/>
+                <Button Content="➔" Background="#0078D7" FontSize="26" FontWeight="Bold" Margin="3"
+                        ToolTip="Продолжить" AutomationProperties.Name="Продолжить" Click="Continue"/>
+            </UniformGrid>
+        </Grid>
+    </Border>
+</Window>

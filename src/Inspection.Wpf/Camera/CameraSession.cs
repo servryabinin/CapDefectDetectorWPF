@@ -13,6 +13,7 @@ public sealed class CameraSession(ICameraProvider provider)
     // Invoked on the capture worker. Subscribers must return promptly.
     public event Action<CameraFrame>? FrameReceived;
 
+    public CameraInfo? ConnectedCamera => camera?.Info;
     public CameraFrame? LatestPreview => Volatile.Read(ref latestPreview);
     public Task? Completion => worker;
 
@@ -20,8 +21,17 @@ public sealed class CameraSession(ICameraProvider provider)
 
     public async Task ConnectAsync(CameraInfo selected)
     {
-        await DisconnectAsync();
-        camera = await Task.Run(() => provider.Open(selected));
+        var next = await Task.Run(() => provider.Open(selected));
+        try
+        {
+            await DisconnectAsync();
+            camera = next;
+        }
+        catch
+        {
+            await Task.Run(next.Dispose);
+            throw;
+        }
     }
 
     public Task ConfigureAsync(CameraOptions options)
