@@ -121,7 +121,7 @@ public sealed class CameraSession(ICameraProvider provider)
         {
             while (!token.IsCancellationRequested)
             {
-                bool previewDue = previewClock.ElapsedMilliseconds >= 100;
+                bool previewDue = previewClock.ElapsedMilliseconds >= 33;
                 var handler = FrameReceived;
                 var frame = device.Grab(previewDue || handler is not null);
                 if (frame is null)

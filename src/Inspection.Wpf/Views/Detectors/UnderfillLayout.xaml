@@ -16,7 +16,9 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <Image x:Name="underfillSettings_underfillOriginPb" Source="{Binding Stages[Оригинал]}" Stretch="Uniform" MaxHeight="220" Grid.Column="0" Margin="4" />
+                <Border BorderBrush="#A0A0A0" BorderThickness="1" Padding="1" Grid.Column="0" Margin="4">
+                    <Image x:Name="underfillSettings_underfillOriginPb" Source="{Binding Stages[Оригинал]}" Stretch="Uniform" MaxHeight="220" />
+                </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="0">
                     <TextBlock Text="Оригинал" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
                 </Border>
@@ -29,7 +31,9 @@
                         <Grid.RowDefinitions />
                     </Grid>
                 </Border>
-                <Image x:Name="underfillSettings_underfillColorCorrectedPb" Source="{Binding Stages[Коррекция цвета]}" Stretch="Uniform" MaxHeight="220" Grid.Column="1" Margin="4" />
+                <Border BorderBrush="#A0A0A0" BorderThickness="1" Padding="1" Grid.Column="1" Margin="4">
+                    <Image x:Name="underfillSettings_underfillColorCorrectedPb" Source="{Binding Stages[Коррекция цвета]}" Stretch="Uniform" MaxHeight="220" />
+                </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="1">
                     <TextBlock Text="Коррекция цвета" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
                 </Border>
@@ -53,7 +57,9 @@
                         <ComboBox ItemsSource="{Binding Contrasts}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding SelectedUnderfillContrast, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanChooseContrast}" Grid.Column="1" Grid.Row="2" Margin="0,4" MinHeight="24" />
                     </Grid>
                 </Border>
-                <Image x:Name="underfillSettings_underfillEllipsePb" Source="{Binding Stages[Эллипсы]}" Stretch="Uniform" MaxHeight="220" Grid.Column="2" Margin="4" />
+                <Border BorderBrush="#A0A0A0" BorderThickness="1" Padding="1" Grid.Column="2" Margin="4">
+                    <Image x:Name="underfillSettings_underfillEllipsePb" Source="{Binding Stages[Эллипсы]}" Stretch="Uniform" MaxHeight="220" />
+                </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="2">
                     <TextBlock Text="Эллипсы" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
                 </Border>
@@ -70,7 +76,9 @@
                         <controls:NumericInput x:Name="underfillSettings_coefCapRadiusUnderFillNumUd" Text="{Binding Parameters.CoefCapRadiusUnderFill, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0.01" Maximum="1" Increment="0.01" Grid.Column="1" MinHeight="24" Grid.Row="0" Margin="0,4" VerticalAlignment="Center" />
                     </Grid>
                 </Border>
-                <Image x:Name="underfillSettings_underfillMaskPb" Source="{Binding Stages[Маска коронки]}" Stretch="Uniform" MaxHeight="220" Grid.Column="3" Margin="4" />
+                <Border BorderBrush="#A0A0A0" BorderThickness="1" Padding="1" Grid.Column="3" Margin="4">
+                    <Image x:Name="underfillSettings_underfillMaskPb" Source="{Binding Stages[Маска коронки]}" Stretch="Uniform" MaxHeight="220" />
+                </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="3">
                     <TextBlock Text="Маска коронки" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
                 </Border>
@@ -90,7 +98,9 @@
                         <controls:NumericInput x:Name="underfillSettings_rectHeightCoefNumUd" Text="{Binding Parameters.RectHeightCoef, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0" Maximum="1" Increment="0.01" Grid.Column="1" MinHeight="24" Grid.Row="1" Margin="0,4" VerticalAlignment="Center" />
                     </Grid>
                 </Border>
-                <Image x:Name="underfillSettings_underfillStripePb" Source="{Binding Stages[Развёртка]}" Stretch="Uniform" MaxHeight="220" Grid.Column="4" Margin="4" />
+                <Border BorderBrush="#A0A0A0" BorderThickness="1" Padding="1" Grid.Column="4" Margin="4">
+                    <Image x:Name="underfillSettings_underfillStripePb" Source="{Binding Stages[Развёртка]}" Stretch="Uniform" MaxHeight="220" />
+                </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="4">
                     <TextBlock Text="Развёртка" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
                 </Border>
@@ -107,7 +117,9 @@
                         <controls:NumericInput x:Name="underfillSettings_underFillRectWidthNumUd" Text="{Binding Parameters.UnderfillRectWidth, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="64" Maximum="1024" Increment="32" Grid.Column="1" MinHeight="24" Grid.Row="0" Margin="0,4" VerticalAlignment="Center" />
                     </Grid>
                 </Border>
-                <Image x:Name="underfillSettings_underfillSignalPb" Source="{Binding Stages[Сигнал]}" Stretch="Uniform" MaxHeight="220" Grid.Column="5" Margin="4" />
+                <Border BorderBrush="#A0A0A0" BorderThickness="1" Padding="1" Grid.Column="5" Margin="4">
+                    <Image x:Name="underfillSettings_underfillSignalPb" Source="{Binding Stages[Сигнал]}" Stretch="Uniform" MaxHeight="220" />
+                </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="5">
                     <TextBlock Text="Сигнал" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
                 </Border>
@@ -124,18 +136,14 @@
                         <controls:NumericInput x:Name="underfillSettings_corrugationsCountForUnderFillNumUd" Text="{Binding Parameters.CorrugationsCountForUnderFill, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="1" Maximum="20" Increment="1" Grid.Column="1" MinHeight="24" Grid.Row="0" Margin="0,4" VerticalAlignment="Center" />
                     </Grid>
                 </Border>
-                <Image x:Name="underfillSettings_underfillResultPb" Source="{Binding Stages[Итог]}" Stretch="Uniform" MaxHeight="220" Grid.Column="6" Margin="4" />
+                <Border BorderBrush="#A0A0A0" BorderThickness="1" Padding="1" Grid.Column="6" Margin="4">
+                    <Image x:Name="underfillSettings_underfillResultPb" Source="{Binding Stages[Итог]}" Stretch="Uniform" MaxHeight="220" />
+                </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="6">
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"><TextBlock Text="Итог" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold"/><TextBlock Text="{Binding Status}" TextWrapping="Wrap" TextAlignment="Center" FontWeight="Bold"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding HasResult}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger><DataTrigger Binding="{Binding Status}" Value="OK"><Setter Property="Foreground" Value="ForestGreen"/></DataTrigger><DataTrigger Binding="{Binding Status}" Value="NG"><Setter Property="Foreground" Value="Red"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></StackPanel>
+                    <TextBlock Text="Итог" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
                 </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,0,1,1" Padding="5" Margin="2,0" Grid.Row="2" Grid.Column="6">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="76" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions />
-                    </Grid>
+                    <TextBlock Text="{Binding Status}" TextAlignment="Center" VerticalAlignment="Center" FontWeight="Bold"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding HasResult}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger><DataTrigger Binding="{Binding Status}" Value="OK"><Setter Property="Foreground" Value="ForestGreen"/></DataTrigger><DataTrigger Binding="{Binding Status}" Value="NG"><Setter Property="Foreground" Value="Red"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
                 </Border>
             </Grid>
         </ScrollViewer>

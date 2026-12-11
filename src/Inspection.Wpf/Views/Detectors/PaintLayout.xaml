@@ -14,7 +14,9 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <Image x:Name="inpaintSettings_inpaintOriginPb" Source="{Binding Stages[Оригинал]}" Stretch="Uniform" MaxHeight="220" Grid.Column="0" Margin="4" />
+                <Border BorderBrush="#A0A0A0" BorderThickness="1" Padding="1" Grid.Column="0" Margin="4">
+                    <Image x:Name="inpaintSettings_inpaintOriginPb" Source="{Binding Stages[Оригинал]}" Stretch="Uniform" MaxHeight="220" />
+                </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="0">
                     <TextBlock Text="Оригинал" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
                 </Border>
@@ -27,7 +29,9 @@
                         <Grid.RowDefinitions />
                     </Grid>
                 </Border>
-                <Image x:Name="inpaintSettings_paintWhiteMaskPb" Source="{Binding Stages[Маска белого]}" Stretch="Uniform" MaxHeight="220" Grid.Column="1" Margin="4" />
+                <Border BorderBrush="#A0A0A0" BorderThickness="1" Padding="1" Grid.Column="1" Margin="4">
+                    <Image x:Name="inpaintSettings_paintWhiteMaskPb" Source="{Binding Stages[Маска белого]}" Stretch="Uniform" MaxHeight="220" />
+                </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="1">
                     <TextBlock Text="Маска белого" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
                 </Border>
@@ -53,7 +57,9 @@
                         <controls:NumericInput x:Name="inpaintSettings_vMaxNumUd" Text="{Binding Parameters.VMax, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0.01" Maximum="1" Increment="0.01" Grid.Column="1" MinHeight="24" Grid.Row="3" Margin="0,4" VerticalAlignment="Center" />
                     </Grid>
                 </Border>
-                <Image x:Name="inpaintSettings_paintMaskedDefectsPb" Source="{Binding Stages[Область поиска непрокраса]}" Stretch="Uniform" MaxHeight="220" Grid.Column="2" Margin="4" />
+                <Border BorderBrush="#A0A0A0" BorderThickness="1" Padding="1" Grid.Column="2" Margin="4">
+                    <Image x:Name="inpaintSettings_paintMaskedDefectsPb" Source="{Binding Stages[Область поиска непрокраса]}" Stretch="Uniform" MaxHeight="220" />
+                </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="2">
                     <TextBlock Text="Область поиска непрокраса" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
                 </Border>
@@ -66,7 +72,9 @@
                         <Grid.RowDefinitions />
                     </Grid>
                 </Border>
-                <Image x:Name="inpaintSettings_paintContoursPb" Source="{Binding Stages[Контуры]}" Stretch="Uniform" MaxHeight="220" Grid.Column="3" Margin="4" />
+                <Border BorderBrush="#A0A0A0" BorderThickness="1" Padding="1" Grid.Column="3" Margin="4">
+                    <Image x:Name="inpaintSettings_paintContoursPb" Source="{Binding Stages[Контуры]}" Stretch="Uniform" MaxHeight="220" />
+                </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="3">
                     <TextBlock Text="Контуры" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
                 </Border>
@@ -86,18 +94,14 @@
                         <controls:NumericInput x:Name="inpaintSettings_inpaintWhiteThresholdNumUd" Text="{Binding Parameters.MinInpaintWhiteThreshold, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="1" Maximum="255" Increment="1" Grid.Column="1" MinHeight="24" Grid.Row="1" Margin="0,4" VerticalAlignment="Center" />
                     </Grid>
                 </Border>
-                <Image x:Name="inpaintSettings_inpaintResultPb" Source="{Binding Stages[Итог]}" Stretch="Uniform" MaxHeight="220" Grid.Column="4" Margin="4" />
+                <Border BorderBrush="#A0A0A0" BorderThickness="1" Padding="1" Grid.Column="4" Margin="4">
+                    <Image x:Name="inpaintSettings_inpaintResultPb" Source="{Binding Stages[Итог]}" Stretch="Uniform" MaxHeight="220" />
+                </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="4">
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"><TextBlock Text="Итог" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold"/><TextBlock Text="{Binding Status}" TextWrapping="Wrap" TextAlignment="Center" FontWeight="Bold"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding HasResult}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger><DataTrigger Binding="{Binding Status}" Value="OK"><Setter Property="Foreground" Value="ForestGreen"/></DataTrigger><DataTrigger Binding="{Binding Status}" Value="NG"><Setter Property="Foreground" Value="Red"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></StackPanel>
+                    <TextBlock Text="Итог" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
                 </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,0,1,1" Padding="5" Margin="2,0" Grid.Row="2" Grid.Column="4">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="76" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions />
-                    </Grid>
+                    <TextBlock Text="{Binding Status}" TextAlignment="Center" VerticalAlignment="Center" FontWeight="Bold"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding HasResult}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger><DataTrigger Binding="{Binding Status}" Value="OK"><Setter Property="Foreground" Value="ForestGreen"/></DataTrigger><DataTrigger Binding="{Binding Status}" Value="NG"><Setter Property="Foreground" Value="Red"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
                 </Border>
             </Grid>
         </ScrollViewer>

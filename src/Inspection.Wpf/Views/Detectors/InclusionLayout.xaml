@@ -15,7 +15,9 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <Image x:Name="inclusionSettings_inclusionOriginalPb" Source="{Binding Stages[Оригинал]}" Stretch="Uniform" MaxHeight="220" Grid.Column="0" Margin="4" />
+                <Border BorderBrush="#A0A0A0" BorderThickness="1" Padding="1" Grid.Column="0" Margin="4">
+                    <Image x:Name="inclusionSettings_inclusionOriginalPb" Source="{Binding Stages[Оригинал]}" Stretch="Uniform" MaxHeight="220" />
+                </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="0">
                     <TextBlock Text="Оригинал" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
                 </Border>
@@ -28,7 +30,9 @@
                         <Grid.RowDefinitions />
                     </Grid>
                 </Border>
-                <Image x:Name="inclusionSettings_inclusionCroppedPb" Source="{Binding Stages[Регион]}" Stretch="Uniform" MaxHeight="220" Grid.Column="1" Margin="4" />
+                <Border BorderBrush="#A0A0A0" BorderThickness="1" Padding="1" Grid.Column="1" Margin="4">
+                    <Image x:Name="inclusionSettings_inclusionCroppedPb" Source="{Binding Stages[Регион]}" Stretch="Uniform" MaxHeight="220" />
+                </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="1">
                     <TextBlock Text="Регион" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
                 </Border>
@@ -45,7 +49,9 @@
                         <controls:NumericInput x:Name="inclusionSettings_circleCoefNumUpD" Text="{Binding Parameters.CoefCapRadiusInclusion, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0.10" Maximum="0.99" Increment="0.01" Grid.Column="1" MinHeight="24" Grid.Row="0" Margin="0,4" VerticalAlignment="Center" />
                     </Grid>
                 </Border>
-                <Image x:Name="inclusionSettings_inclusionBinaryPb" Source="{Binding Stages[Адаптивная бинаризация]}" Stretch="Uniform" MaxHeight="220" Grid.Column="2" Margin="4" />
+                <Border BorderBrush="#A0A0A0" BorderThickness="1" Padding="1" Grid.Column="2" Margin="4">
+                    <Image x:Name="inclusionSettings_inclusionBinaryPb" Source="{Binding Stages[Адаптивная бинаризация]}" Stretch="Uniform" MaxHeight="220" />
+                </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="2">
                     <TextBlock Text="Адаптивная бинаризация" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
                 </Border>
@@ -71,7 +77,9 @@
                         <controls:NumericInput x:Name="inclusionSettings_cNumUd" Text="{Binding Parameters.C, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="-20" Maximum="20" Increment="1" Grid.Column="1" MinHeight="24" Grid.Row="3" Margin="0,4" VerticalAlignment="Center" />
                     </Grid>
                 </Border>
-                <Image x:Name="inclusionSettings_inclusionMorphologyPb" Source="{Binding Stages[Морфология]}" Stretch="Uniform" MaxHeight="220" Grid.Column="3" Margin="4" />
+                <Border BorderBrush="#A0A0A0" BorderThickness="1" Padding="1" Grid.Column="3" Margin="4">
+                    <Image x:Name="inclusionSettings_inclusionMorphologyPb" Source="{Binding Stages[Морфология]}" Stretch="Uniform" MaxHeight="220" />
+                </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="3">
                     <TextBlock Text="Морфология" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
                 </Border>
@@ -97,7 +105,9 @@
                         <controls:NumericInput x:Name="inclusionSettings_iterationsNumUd" Text="{Binding Parameters.MorphIterations, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="1" Maximum="10" Increment="1" Grid.Column="1" MinHeight="24" Grid.Row="3" Margin="0,4" VerticalAlignment="Center" />
                     </Grid>
                 </Border>
-                <Image x:Name="inclusionSettings_inclusionContoursPb" Source="{Binding Stages[Ограничения размеров вкраплений]}" Stretch="Uniform" MaxHeight="220" Grid.Column="4" Margin="4" />
+                <Border BorderBrush="#A0A0A0" BorderThickness="1" Padding="1" Grid.Column="4" Margin="4">
+                    <Image x:Name="inclusionSettings_inclusionContoursPb" Source="{Binding Stages[Ограничения размеров вкраплений]}" Stretch="Uniform" MaxHeight="220" />
+                </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="4">
                     <TextBlock Text="Ограничения размеров вкраплений" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
                 </Border>
@@ -120,18 +130,14 @@
                         <controls:NumericInput x:Name="inclusionSettings_inclusionCircleCoefNumUd" Text="{Binding Parameters.InclusionThreshold, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0.1" Maximum="1" Increment="0.01" Grid.Column="1" MinHeight="24" Grid.Row="2" Margin="0,4" VerticalAlignment="Center" />
                     </Grid>
                 </Border>
-                <Image x:Name="inclusionSettings_inclusionResultPb" Source="{Binding Stages[Итог]}" Stretch="Uniform" MaxHeight="220" Grid.Column="5" Margin="4" />
+                <Border BorderBrush="#A0A0A0" BorderThickness="1" Padding="1" Grid.Column="5" Margin="4">
+                    <Image x:Name="inclusionSettings_inclusionResultPb" Source="{Binding Stages[Итог]}" Stretch="Uniform" MaxHeight="220" />
+                </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="5">
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"><TextBlock Text="Итог" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold"/><TextBlock Text="{Binding Status}" TextWrapping="Wrap" TextAlignment="Center" FontWeight="Bold"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding HasResult}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger><DataTrigger Binding="{Binding Status}" Value="OK"><Setter Property="Foreground" Value="ForestGreen"/></DataTrigger><DataTrigger Binding="{Binding Status}" Value="NG"><Setter Property="Foreground" Value="Red"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></StackPanel>
+                    <TextBlock Text="Итог" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
                 </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,0,1,1" Padding="5" Margin="2,0" Grid.Row="2" Grid.Column="5">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="76" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions />
-                    </Grid>
+                    <TextBlock Text="{Binding Status}" TextAlignment="Center" VerticalAlignment="Center" FontWeight="Bold"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding HasResult}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger><DataTrigger Binding="{Binding Status}" Value="OK"><Setter Property="Foreground" Value="ForestGreen"/></DataTrigger><DataTrigger Binding="{Binding Status}" Value="NG"><Setter Property="Foreground" Value="Red"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
                 </Border>
             </Grid>
         </ScrollViewer>

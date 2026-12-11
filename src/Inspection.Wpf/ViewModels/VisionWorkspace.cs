@@ -31,8 +31,10 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
     private long editRevision;
     private CapRecipe recipe = new();
     private DefectSettings settings = new();
+    private DefectSettings analysisSettingsSnapshot = new();
     private readonly HashSet<DefectType> enabledDetectors;
     private DefectType[] enabledSnapshot = [];
+    private bool isAnalyzing;
     private string? selectedRecipe;
     private string? selectedDetectors;
     private BitmapSource? recipeInput;
@@ -57,11 +59,11 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         SaveRecipe = Add(() => Completed(StoreRecipe), validate: true);
         SaveDetectors = Add(() => Completed(StoreDetectors), validate: true);
         OpenRecipeFolder = Add(() => Completed(ShowRecipeFolder));
-        EditOvality = Add(() => Completed(() => Edit(DefectType.Ovality)));
-        EditInclusion = Add(() => Completed(() => Edit(DefectType.Inclusion)));
-        EditPaint = Add(() => Completed(() => Edit(DefectType.Paint)));
-        EditObloy = Add(() => Completed(() => Edit(DefectType.Obloy)));
-        EditUnderfill = Add(() => Completed(() => Edit(DefectType.Underfill)));
+        EditOvality = Add(() => Completed(() => Edit(DefectType.Ovality)), () => !isAnalyzing);
+        EditInclusion = Add(() => Completed(() => Edit(DefectType.Inclusion)), () => !isAnalyzing);
+        EditPaint = Add(() => Completed(() => Edit(DefectType.Paint)), () => !isAnalyzing);
+        EditObloy = Add(() => Completed(() => Edit(DefectType.Obloy)), () => !isAnalyzing);
+        EditUnderfill = Add(() => Completed(() => Edit(DefectType.Underfill)), () => !isAnalyzing);
 
         Try(() =>
         {
@@ -79,12 +81,14 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
                 settings = JsonSettings.Clone(draft);
             }
         });
+        PublishAnalysisSettings();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public CapRecipe Recipe => recipe;
     public DefectSettings Settings => settings;
     public bool CanEdit => !busy;
+    public bool CanOpenDetectorSettings => !busy && !isAnalyzing;
     public IReadOnlyList<string> RecipeNames { get; private set; } = [];
     public IReadOnlyList<string> DetectorNames { get; private set; } = [];
     public string RecipeFolder => recipes.DirectoryPath;
@@ -232,6 +236,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
 
     public void QueueDetectorPreview()
     {
+        PublishAnalysisSettings();
         if (TestInput is null)
             return;
         detectorPreviewPending = true;
@@ -333,13 +338,27 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
     {
         validateInputs();
         var snapshot = recipe with { };
+        PublishAnalysisSettings();
         var detectors = JsonSettings.Clone(settings);
         if (EnabledDetectors().Length == 0)
             throw new InvalidOperationException("Включите хотя бы один детектор в таблице результатов.");
         InspectionProcessor.Validate(snapshot);
         InspectionProcessor.Validate(detectors);
-        return new InspectionRun(camera, snapshot, detectors, EnabledDetectors, archive, () => equipment.Settings);
+        return new InspectionRun(camera, snapshot, GetAnalysisSettings, EnabledDetectors, archive, () => equipment.Settings);
     }
+
+    public void SetAnalyzing(bool value)
+    {
+        if (isAnalyzing == value)
+            return;
+        isAnalyzing = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanOpenDetectorSettings)));
+        foreach (var command in commands)
+            command.Refresh();
+    }
+
+    private void PublishAnalysisSettings() => Volatile.Write(ref analysisSettingsSnapshot, JsonSettings.Clone(settings));
+    private DefectSettings GetAnalysisSettings() => JsonSettings.Clone(Volatile.Read(ref analysisSettingsSnapshot));
 
     private DefectType[] EnabledDetectors() => Volatile.Read(ref enabledSnapshot);
 
@@ -413,6 +432,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         if (!ProfileDialogs.Save(detectors, copy.Name, copy, "детекторов"))
             return;
         settings = copy;
+        PublishAnalysisSettings();
         selectedDetectors = DetectorName = copy.Name;
         RefreshProfiles();
         equipment.Save(equipment.Settings with { Detectors = copy.Name, DetectorDraft = null });

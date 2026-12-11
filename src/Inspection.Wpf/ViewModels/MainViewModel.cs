@@ -57,7 +57,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             new(() => RunAsync(() => CaptureSetupAsync(image => Vision.SetTestImage(image))), () => Idle),
             new(() => RunAsync(ToggleInspectionAsync), () => Idle && running)
         ];
-        timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+        timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) };
         timer.Tick += (_, _) => RenderPreview();
         timer.Start();
     }
@@ -213,6 +213,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         if (inspection is null)
         {
             inspection = Vision.BeginInspection(session);
+            Vision.SetAnalyzing(true);
             Counts = new();
             displayedInspectionSequence = 0;
             displayedInspectionMode = "";
@@ -228,7 +229,11 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         if (current is null)
             return;
         try { await current.DisposeAsync(); }
-        finally { Counts = current.Counts; }
+        finally
+        {
+            Counts = current.Counts;
+            Vision.SetAnalyzing(false);
+        }
     }
 
     private void RenderPreview()

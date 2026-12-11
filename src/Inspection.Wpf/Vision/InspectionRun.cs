@@ -9,8 +9,8 @@ namespace Inspection.Wpf.Vision;
 
 internal sealed record InspectionCounts(int Total = 0, int Good = 0, int Bad = 0, int Duplicates = 0,
     int Ovality = 0, int Inclusion = 0, int Paint = 0, int Obloy = 0, int Underfill = 0,
-    double ElapsedSeconds = 0, double OvalitySeconds = 0, double InclusionSeconds = 0,
-    double PaintSeconds = 0, double ObloySeconds = 0, double UnderfillSeconds = 0)
+    double FrameMilliseconds = 0, double OvalityMilliseconds = 0, double InclusionMilliseconds = 0,
+    double PaintMilliseconds = 0, double ObloyMilliseconds = 0, double UnderfillMilliseconds = 0)
 {
     public double OvalityPercent => Percent(Ovality);
     public double InclusionPercent => Percent(Inclusion);
@@ -38,25 +38,17 @@ internal sealed class InspectionRun : IAsyncDisposable
     private InspectionCounts counts = new();
     private InspectionFrameResult? latestResult;
     private long resultSequence;
-    private readonly DateTimeOffset startedAt = DateTimeOffset.Now;
 
-    public InspectionRun(CameraSession camera, CapRecipe recipe, DefectSettings settings, Func<DefectType[]> getEnabled,
+    public InspectionRun(CameraSession camera, CapRecipe recipe, Func<DefectSettings> getSettings, Func<DefectType[]> getEnabled,
         ImageArchive archive, Func<LocalConfig> archiveOptions)
     {
         this.camera = camera;
-        Completion = Task.Run(() => ProcessAsync(recipe, settings, getEnabled, archive, archiveOptions));
+        Completion = Task.Run(() => ProcessAsync(recipe, getSettings, getEnabled, archive, archiveOptions));
         camera.FrameReceived += Enqueue;
     }
 
     public Task Completion { get; }
-    public InspectionCounts Counts
-    {
-        get
-        {
-            var snapshot = Volatile.Read(ref counts);
-            return snapshot with { ElapsedSeconds = (DateTimeOffset.Now - startedAt).TotalSeconds };
-        }
-    }
+    public InspectionCounts Counts => Volatile.Read(ref counts);
     public InspectionFrameResult? LatestResult => Volatile.Read(ref latestResult);
 
     private void Enqueue(CameraFrame frame)
@@ -65,7 +57,7 @@ internal sealed class InspectionRun : IAsyncDisposable
             input.Writer.TryComplete(new InvalidOperationException("Очередь кадров заполнена. Анализ остановлен."));
     }
 
-    private async Task ProcessAsync(CapRecipe recipe, DefectSettings settings, Func<DefectType[]> getEnabled,
+    private async Task ProcessAsync(CapRecipe recipe, Func<DefectSettings> getSettings, Func<DefectType[]> getEnabled,
         ImageArchive archive, Func<LocalConfig> archiveOptions)
     {
         var recent = new HashSet<(ulong, ulong)>();
@@ -86,20 +78,23 @@ internal sealed class InspectionRun : IAsyncDisposable
                 }
 
                 using var image = CreateImage(frame);
-                var previous = Counts;
                 var enabled = getEnabled();
                 if (enabled.Length == 0)
                     throw new InvalidOperationException("Включите хотя бы один детектор в таблице результатов.");
                 var elapsed = new Dictionary<DefectType, double>();
                 byte[]? rendered = null;
-                var defects = InspectionProcessor.Inspect(image, recipe, settings, enabled,
-                    annotated => rendered = CopyBgr(annotated), detectorTiming: (type, duration) => elapsed[type] = duration.TotalSeconds);
+                var frameTimer = System.Diagnostics.Stopwatch.StartNew();
+                var frameSettings = getSettings();
+                var defects = InspectionProcessor.Inspect(image, recipe, frameSettings, enabled,
+                    annotated => rendered = CopyBgr(annotated), detectorTiming: (type, duration) => elapsed[type] = duration.TotalMilliseconds);
+                frameTimer.Stop();
                 var category = duplicate ? ImageCategory.Duplicate : defects.Count == 0 ? ImageCategory.OK : ImageCategory.NG;
                 archive.Save(image, category, archiveOptions(), defects);
                 var good = defects.Count == 0;
                 Volatile.Write(ref latestResult, new InspectionFrameResult(Interlocked.Increment(ref resultSequence),
                     rendered ?? CopyBgr(image), image.Width, image.Height,
                     category, defects.ToArray()));
+                var previous = Counts;
                 Volatile.Write(ref counts, previous with
                 {
                     Total = previous.Total + (duplicate ? 0 : 1), Good = previous.Good + (!duplicate && good ? 1 : 0),
@@ -110,12 +105,12 @@ internal sealed class InspectionRun : IAsyncDisposable
                     Paint = previous.Paint + (!duplicate && defects.Contains(DefectType.Paint) ? 1 : 0),
                     Obloy = previous.Obloy + (!duplicate && defects.Contains(DefectType.Obloy) ? 1 : 0),
                     Underfill = previous.Underfill + (!duplicate && defects.Contains(DefectType.Underfill) ? 1 : 0),
-                    ElapsedSeconds = (DateTimeOffset.Now - startedAt).TotalSeconds,
-                    OvalitySeconds = previous.OvalitySeconds + (duplicate ? 0 : elapsed.GetValueOrDefault(DefectType.Ovality)),
-                    InclusionSeconds = previous.InclusionSeconds + (duplicate ? 0 : elapsed.GetValueOrDefault(DefectType.Inclusion)),
-                    PaintSeconds = previous.PaintSeconds + (duplicate ? 0 : elapsed.GetValueOrDefault(DefectType.Paint)),
-                    ObloySeconds = previous.ObloySeconds + (duplicate ? 0 : elapsed.GetValueOrDefault(DefectType.Obloy)),
-                    UnderfillSeconds = previous.UnderfillSeconds + (duplicate ? 0 : elapsed.GetValueOrDefault(DefectType.Underfill))
+                    FrameMilliseconds = frameTimer.Elapsed.TotalMilliseconds,
+                    OvalityMilliseconds = elapsed.GetValueOrDefault(DefectType.Ovality),
+                    InclusionMilliseconds = elapsed.GetValueOrDefault(DefectType.Inclusion),
+                    PaintMilliseconds = elapsed.GetValueOrDefault(DefectType.Paint),
+                    ObloyMilliseconds = elapsed.GetValueOrDefault(DefectType.Obloy),
+                    UnderfillMilliseconds = elapsed.GetValueOrDefault(DefectType.Underfill)
                 });
             }
         }

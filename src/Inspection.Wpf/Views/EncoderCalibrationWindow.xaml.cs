@@ -35,8 +35,14 @@ public partial class EncoderCalibrationWindow : Window
     private bool TryRead(out EncoderCalibration calibration)
     {
         calibration = new();
-        if (!double.TryParse(Diameter.Text, out double diameter) || !int.TryParse(Pulses.Text, out int pulses)
-            || !double.TryParse(ToCamera.Text, out double camera) || !double.TryParse(ToReject.Text, out double reject))
+        if (!int.TryParse(Diameter.Text, NumberStyles.Integer, CultureInfo.CurrentCulture, out int diameter)
+            || diameter is < 1 or > 500
+            || !int.TryParse(Pulses.Text, NumberStyles.Integer, CultureInfo.CurrentCulture, out int pulses)
+            || pulses is < 1 or > 15000
+            || !int.TryParse(ToCamera.Text, NumberStyles.Integer, CultureInfo.CurrentCulture, out int camera)
+            || camera is < 1 or > 10000
+            || !int.TryParse(ToReject.Text, NumberStyles.Integer, CultureInfo.CurrentCulture, out int reject)
+            || reject is < 1 or > 10000)
             return false;
         calibration = new(diameter, pulses, camera, reject);
         return calibration.IsValid;

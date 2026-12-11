@@ -37,7 +37,7 @@
                                             </Label>
                                             <controls:NumericInput Canvas.Left="3" Canvas.Top="27" x:Name="coefCapRadiusMaskUnderFillNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Settings.Underfill.CoefCapRadiusUnderFill, ValidatesOnExceptions=True, UpdateSourceTrigger=PropertyChanged}" Minimum="0.01" Maximum="1" Increment="0.01" controls:ProportionalPanel.DesignSize="100,21" />
                                         </controls:ProportionalPanel>
-                                        <Button Canvas.Left="95" Canvas.Top="6" x:Name="underfillParamLb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" FontWeight="Bold" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="94,15" Content="Недолив" Command="{Binding Vision.EditUnderfill}" Background="Transparent" Cursor="Hand">
+                                        <Button Canvas.Left="95" Canvas.Top="6" x:Name="underfillParamLb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" FontWeight="Bold" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="94,15" Content="Недолив" Command="{Binding Vision.EditUnderfill}" IsEnabled="{Binding Vision.CanOpenDetectorSettings}" Background="Transparent" Cursor="Hand">
                                             </Button>
                                     </controls:ProportionalPanel>
                                     <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="441" x:Name="tableLayoutPanel53" controls:ProportionalPanel.DesignSize="285,133">
@@ -53,13 +53,13 @@
                                                 <TextBlock Text="Минимальная площадь облоя:" TextWrapping="Wrap" />
                                             </Label>
                                         </controls:ProportionalPanel>
-                                        <Button Canvas.Left="95" Canvas.Top="5" x:Name="obloyParamLb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" FontWeight="Bold" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="94,15" Content="Облой" Command="{Binding Vision.EditObloy}" Background="Transparent" Cursor="Hand">
+                                        <Button Canvas.Left="95" Canvas.Top="5" x:Name="obloyParamLb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" FontWeight="Bold" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="94,15" Content="Облой" Command="{Binding Vision.EditObloy}" IsEnabled="{Binding Vision.CanOpenDetectorSettings}" Background="Transparent" Cursor="Hand">
                                             </Button>
                                     </controls:ProportionalPanel>
                                     <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="308" x:Name="tableLayoutPanel52" controls:ProportionalPanel.DesignSize="285,127">
                                         <Border BorderBrush="#B0B0B0" BorderThickness="1" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="285,127" />
                                         <Border Canvas.Top="19" Background="#D4D4D4" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="285,1" />
-                                        <Button Canvas.Left="95" Canvas.Top="4" x:Name="inpaintParamLb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" FontWeight="Bold" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="94,15" Content="Непрокрас" Command="{Binding Vision.EditPaint}" Background="Transparent" Cursor="Hand">
+                                        <Button Canvas.Left="95" Canvas.Top="4" x:Name="inpaintParamLb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" FontWeight="Bold" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="94,15" Content="Непрокрас" Command="{Binding Vision.EditPaint}" IsEnabled="{Binding Vision.CanOpenDetectorSettings}" Background="Transparent" Cursor="Hand">
                                             </Button>
                                         <controls:ProportionalPanel Canvas.Left="2" Canvas.Top="22" x:Name="tableLayoutPanel43" controls:ProportionalPanel.DesignSize="279,103">
                                             <controls:NumericInput Canvas.Left="3" Canvas.Top="78" x:Name="whiteThresoldNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Settings.Paint.MinInpaintWhiteThreshold, ValidatesOnExceptions=True, UpdateSourceTrigger=PropertyChanged}" Minimum="1" Maximum="255" Increment="1" controls:ProportionalPanel.DesignSize="100,21" />
@@ -93,13 +93,13 @@
                                             </Label>
                                             <controls:NumericInput Canvas.Left="3" Canvas.Top="123" x:Name="maxSquareInclusionNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Settings.Inclusion.MaxAreaInclusion, ValidatesOnExceptions=True, UpdateSourceTrigger=PropertyChanged}" Minimum="1" Maximum="10000" Increment="1" controls:ProportionalPanel.DesignSize="100,21" />
                                         </controls:ProportionalPanel>
-                                        <Button Canvas.Left="95" Canvas.Top="4" x:Name="inclusionParamLb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" FontWeight="Bold" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="94,15" Content="Вкрапления" Command="{Binding Vision.EditInclusion}" Background="Transparent" Cursor="Hand">
+                                        <Button Canvas.Left="95" Canvas.Top="4" x:Name="inclusionParamLb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" FontWeight="Bold" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="94,15" Content="Вкрапления" Command="{Binding Vision.EditInclusion}" IsEnabled="{Binding Vision.CanOpenDetectorSettings}" Background="Transparent" Cursor="Hand">
                                             </Button>
                                     </controls:ProportionalPanel>
                                     <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel50" controls:ProportionalPanel.DesignSize="285,71">
                                         <Border BorderBrush="#B0B0B0" BorderThickness="1" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="285,71" />
                                         <Border Canvas.Top="18" Background="#D4D4D4" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="285,1" />
-                                        <Button Canvas.Left="95" Canvas.Top="3" x:Name="ovalityParamLb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" FontWeight="Bold" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="94,15" Content="Овальность" Command="{Binding Vision.EditOvality}" Background="Transparent" Cursor="Hand">
+                                        <Button Canvas.Left="95" Canvas.Top="3" x:Name="ovalityParamLb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" FontWeight="Bold" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="94,15" Content="Овальность" Command="{Binding Vision.EditOvality}" IsEnabled="{Binding Vision.CanOpenDetectorSettings}" Background="Transparent" Cursor="Hand">
                                             </Button>
                                         <controls:ProportionalPanel Canvas.Left="2" Canvas.Top="20" x:Name="tableLayoutPanel51" controls:ProportionalPanel.DesignSize="281,49">
                                             <controls:NumericInput Canvas.Left="3" Canvas.Top="22" x:Name="ovalityCoefNumUpD" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Vision.Settings.Ovality.OvalityThreshold, ValidatesOnExceptions=True, UpdateSourceTrigger=PropertyChanged}" Minimum="0.10" Maximum="1" Increment="0.001" controls:ProportionalPanel.DesignSize="100,21" />
