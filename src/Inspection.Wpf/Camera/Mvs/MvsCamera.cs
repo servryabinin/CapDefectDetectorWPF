@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Diagnostics;
 using MvCameraControl;
 
 namespace Inspection.Camera.Mvs;
@@ -21,7 +22,12 @@ internal sealed class MvsCamera(IDevice device, CameraInfo info, Action releaseS
         }
 
         if (options.Saturation is long saturation)
-            Check(parameters.SetIntValue("Saturation", saturation), "Сатурация");
+        {
+            int result = parameters.SetIntValue("Saturation", saturation);
+            if (result != MvError.MV_OK)
+                Trace.TraceWarning("Камера {0} не приняла настройку Saturation={1} (MVS 0x{2:X8}); остальные параметры и получение кадров продолжаются.",
+                    Info.SerialNumber, saturation, result);
+        }
 
         if (options.TriggerSource.Length != 0)
         {
