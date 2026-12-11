@@ -132,14 +132,31 @@ internal sealed partial class MainViewModel
                 var profile = cameraProfiles.Read(value);
                 LoadCameraFrame(profile.Frame);
                 selectedCameraProfile = CameraProfileName = value;
-                equipment.SelectCameraProfile(value, profile);
+                IReadOnlyList<CameraParameterApplyFailure> failures = [];
                 if (equipment.Camera.ConnectedCamera is not null)
                 {
                     await equipment.Camera.ConfigureAsync(profile.Frame);
                     if (profile.Parameters is { Count: > 0 })
-                        await equipment.Camera.ApplyParametersAsync(profile.Parameters);
-                    await RefreshCameraParametersAsync();
+                        failures = await equipment.Camera.ApplyParametersAsync(profile.Parameters);
+                    if (failures.Count > 0)
+                    {
+                        var normalized = new Dictionary<string, string>(profile.Parameters!, StringComparer.Ordinal);
+                        foreach (var failure in failures)
+                        {
+                            if (failure.CurrentValue is null)
+                                normalized.Remove(failure.Name);
+                            else
+                                normalized[failure.Name] = failure.CurrentValue;
+                        }
+                        profile = profile with { Parameters = normalized };
+                    }
                 }
+                equipment.SelectCameraProfile(value, profile);
+                if (equipment.Camera.ConnectedCamera is not null)
+                    await RefreshCameraParametersAsync();
+                if (failures.Count > 0)
+                    throw new InvalidOperationException("Некоторые параметры камера не приняла. Остальные настройки применены; отклонённые параметры возвращены к текущим значениям:\n"
+                        + string.Join("\n", failures.Select(failure => $"• {failure.DisplayName}: {failure.Error}")));
             });
         }
     }

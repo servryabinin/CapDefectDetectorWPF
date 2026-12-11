@@ -89,7 +89,23 @@ internal sealed class EquipmentSession : IAsyncDisposable
 
         await Camera.ConfigureAsync(CameraSettings.Frame);
         if (CameraSettings.Parameters is { Count: > 0 } parameters)
-            await Camera.ApplyParametersAsync(parameters);
+        {
+            var failures = await Camera.ApplyParametersAsync(parameters);
+            if (failures.Count > 0)
+            {
+                var normalized = new Dictionary<string, string>(parameters, StringComparer.Ordinal);
+                foreach (var failure in failures)
+                {
+                    if (failure.CurrentValue is null)
+                        normalized.Remove(failure.Name);
+                    else
+                        normalized[failure.Name] = failure.CurrentValue;
+                    Trace.TraceWarning("Параметр камеры {0} оставлен в текущем значении при подключении: {1}",
+                        failure.Name, failure.Error);
+                }
+                CameraSettings = CameraSettings with { Parameters = normalized };
+            }
+        }
 
         CameraSettings = CameraSettings with { Serial = cameraInfo.SerialNumber, Address = cameraInfo.Address };
         Files.Profiles(ApplicationFiles.CameraFolder, JsonSettings.ReadCameraProfile)

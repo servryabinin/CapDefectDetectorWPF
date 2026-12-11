@@ -4,6 +4,7 @@ public sealed record CameraInfo(string Vendor, string Model, string SerialNumber
 public sealed record CameraOptions(string TriggerSource, int? Width, int? Height, float? ExposureMicroseconds, long? Saturation = null);
 public sealed record CameraParameterInfo(string Name, string DisplayName, string Type, string Value, string Access,
     string[] EnumValues, double Minimum, double Maximum, double Increment);
+public sealed record CameraParameterApplyFailure(string Name, string DisplayName, string? CurrentValue, string Error);
 public sealed record FrameInfo(ulong Number, int Width, int Height, string PixelFormat,
     ulong DeviceTimestamp, long HostTimestamp, uint TriggerIndex, uint LostPackets);
 public sealed record CameraFrame(FrameInfo Info, ReadOnlyMemory<byte> Pixels, byte[]? PreviewBgr24);

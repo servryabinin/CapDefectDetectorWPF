@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 
 namespace Inspection.Camera;
 
@@ -30,7 +31,7 @@ public sealed class CameraSession(ICameraProvider provider)
         finally { lifecycle.Release(); }
     }
 
-    public async Task ApplyParametersAsync(IReadOnlyDictionary<string, string> values)
+    public async Task<IReadOnlyList<CameraParameterApplyFailure>> ApplyParametersAsync(IReadOnlyDictionary<string, string> values)
     {
         await lifecycle.WaitAsync();
         try
@@ -38,14 +39,99 @@ public sealed class CameraSession(ICameraProvider provider)
             var device = camera ?? throw new InvalidOperationException("Сначала подключите камеру.");
             if (worker != null)
                 throw new InvalidOperationException("Остановите видеопоток перед изменением настроек камеры.");
-            await Task.Run(() =>
+            return await Task.Run<IReadOnlyList<CameraParameterApplyFailure>>(() =>
             {
+                var current = device.ReadParameters().ToDictionary(parameter => parameter.Name, StringComparer.Ordinal);
+                var failures = new List<CameraParameterApplyFailure>();
                 foreach (var (name, value) in values)
-                    device.SetParameter(name, value);
+                {
+                    if (!current.TryGetValue(name, out var parameter))
+                    {
+                        Trace.TraceWarning("Сохранённый параметр камеры {0} отсутствует или сейчас недоступен для чтения; пропущен.", name);
+                        failures.Add(new(name, name, null, "параметр отсутствует или недоступен для чтения."));
+                        continue;
+                    }
+                    if (parameter.Access != "RW")
+                    {
+                        Trace.TraceWarning("Сохранённый параметр камеры {0} сейчас доступен только для чтения; пропущен.", name);
+                        failures.Add(new(name, parameter.DisplayName, parameter.Value,
+                            "параметр сейчас доступен только для чтения."));
+                        continue;
+                    }
+                    if (string.IsNullOrWhiteSpace(value) && parameter.Type != "IString")
+                    {
+                        Trace.TraceWarning("Пустое сохранённое значение параметра камеры {0} пропущено.", name);
+                        continue;
+                    }
+                    if (Equivalent(parameter, value))
+                        continue;
+                    if (!Validate(parameter, value, out string validationError))
+                    {
+                        failures.Add(new(name, parameter.DisplayName, parameter.Value, validationError));
+                        continue;
+                    }
+
+                    try { device.SetParameter(name, value); }
+                    catch (Exception ex)
+                    {
+                        failures.Add(new(name, parameter.DisplayName, parameter.Value, ex.Message));
+                        Trace.TraceWarning("Не удалось применить параметр камеры {0}: {1}", name, ex.Message);
+                    }
+                }
+                return failures;
             });
         }
         finally { lifecycle.Release(); }
     }
+
+    private static bool Equivalent(CameraParameterInfo parameter, string desired)
+    {
+        if (parameter.Type == "IInteger")
+            return long.TryParse(parameter.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out long current)
+                && long.TryParse(desired, NumberStyles.Integer, CultureInfo.InvariantCulture, out long requested)
+                && current == requested;
+        if (parameter.Type == "IFloat")
+            return TryParseFloat(parameter.Value, out double current) && TryParseFloat(desired, out double requested)
+                && Math.Abs(current - requested) <= Math.Max(1e-7, Math.Abs(current) * 1e-7);
+        if (parameter.Type == "IBoolean")
+            return bool.TryParse(parameter.Value, out bool current) && bool.TryParse(desired, out bool requested)
+                && current == requested;
+        return string.Equals(parameter.Value, desired, StringComparison.Ordinal);
+    }
+
+    private static bool Validate(CameraParameterInfo parameter, string value, out string error)
+    {
+        error = "";
+        if (parameter.Type == "IInteger")
+        {
+            if (!long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out long number)
+                || number < parameter.Minimum || number > parameter.Maximum)
+                error = $"Значение «{value}» вне допустимого диапазона {parameter.Minimum}–{parameter.Maximum}.";
+            return error.Length == 0;
+        }
+        if (parameter.Type == "IFloat")
+        {
+            if (!TryParseFloat(value, out double number) || number < parameter.Minimum || number > parameter.Maximum)
+                error = $"Значение «{value}» вне допустимого диапазона {parameter.Minimum}–{parameter.Maximum}.";
+            return error.Length == 0;
+        }
+        if (parameter.Type == "IBoolean" && !bool.TryParse(value, out _))
+        {
+            error = $"Ожидалось логическое значение, получено «{value}».";
+            return false;
+        }
+        if (parameter.Type == "IEnumeration" && parameter.EnumValues.Length > 0
+            && !parameter.EnumValues.Contains(value, StringComparer.Ordinal))
+        {
+            error = $"Значение «{value}» отсутствует среди доступных вариантов.";
+            return false;
+        }
+        return true;
+    }
+
+    private static bool TryParseFloat(string value, out double number) =>
+        double.TryParse(value, NumberStyles.Float, CultureInfo.CurrentCulture, out number)
+        || double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out number);
     public Task StartAsync() => WithDeviceAsync(StartCoreAsync);
     public Task StopAsync() => WithDeviceAsync(StopCoreAsync);
     public Task DisconnectAsync() => WithDeviceAsync(DisconnectCoreAsync);

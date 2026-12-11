@@ -159,9 +159,24 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         var parameters = CameraParameterRows.Where(row => row.IsWritable && row.Type is not "ICommand")
             .ToDictionary(row => row.Name, row => row.Value, StringComparer.Ordinal);
         await session.ConfigureAsync(cameraFrame);
-        await session.ApplyParametersAsync(parameters);
+        var failures = await session.ApplyParametersAsync(parameters);
+        var effectiveParameters = GetCameraParameterValues();
+        foreach (var failure in failures)
+        {
+            if (failure.CurrentValue is null)
+                effectiveParameters.Remove(failure.Name);
+            else
+                effectiveParameters[failure.Name] = failure.CurrentValue;
+            var row = CameraParameterRows.FirstOrDefault(parameter => parameter.Name == failure.Name);
+            if (row is not null && failure.CurrentValue is not null)
+                row.Value = failure.CurrentValue;
+        }
         equipment.SelectCameraProfile(equipment.Settings.CameraProfile ?? "По умолчанию",
-            equipment.CameraSettings with { Frame = cameraFrame, Parameters = parameters });
+            equipment.CameraSettings with { Frame = cameraFrame, Parameters = effectiveParameters });
+        await RefreshCameraParametersAsync();
+        if (failures.Count > 0)
+            throw new InvalidOperationException("Некоторые параметры камера не приняла. Остальные настройки применены; отклонённые параметры возвращены к текущим значениям:\n"
+                + string.Join("\n", failures.Select(failure => $"• {failure.DisplayName}: {failure.Error}")));
     }
 
     private static int ParseInteger(string text, int min, int max, string label)
