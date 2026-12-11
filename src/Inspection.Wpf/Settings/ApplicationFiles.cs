@@ -24,6 +24,11 @@ internal sealed class ApplicationFiles(string settingsPath)
         Directory.CreateDirectory(ImagesFolder);
         if (migrate)
             MigrateSettings();
+
+        JsonSettings.NormalizeUnicodeEscapes(SettingsPath);
+        foreach (var folder in new[] { RecipeFolder, DetectorsFolder, CameraFolder, ModuleFolder })
+            foreach (string file in Directory.EnumerateFiles(Path.Combine(SettingsFolder, folder), "*.json"))
+                JsonSettings.NormalizeUnicodeEscapes(file);
     }
 
     private void MigrateSettings()

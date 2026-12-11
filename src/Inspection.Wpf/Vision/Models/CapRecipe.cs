@@ -1,10 +1,5 @@
 namespace Inspection.Wpf.Vision;
 
-public enum CapType { Unspecified, Dark, Colorless, Colored }
-public enum CapContrast { Unspecified, Low, High }
-public enum DefectType { Ovality, Inclusion, Paint, Obloy, Underfill }
-public enum ContourStage { Original, Saturation, Color, Window, Morphology, Median, Canny, Corrected }
-
 public sealed record CapRecipe
 {
     public string Name { get; set; } = "";

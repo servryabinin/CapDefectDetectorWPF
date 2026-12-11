@@ -1,6 +1,9 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Encodings.Web;
 using System.Text.Json.Serialization;
+using System.Text;
+using System.Diagnostics;
 using Inspection.Wpf.Vision;
 
 namespace Inspection.Wpf.Settings;
@@ -11,6 +14,7 @@ internal static class JsonSettings
     {
         WriteIndented = true,
         PropertyNameCaseInsensitive = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         Converters = { new JsonStringEnumConverter() }
     };
 
@@ -32,6 +36,41 @@ internal static class JsonSettings
         {
             if (File.Exists(temporary))
                 File.Delete(temporary);
+        }
+    }
+
+    public static void NormalizeUnicodeEscapes(string path)
+    {
+        string? temporary = null;
+        try
+        {
+            if (!File.Exists(path))
+                return;
+
+            string source = File.ReadAllText(path);
+            if (!source.Contains("\\u", StringComparison.OrdinalIgnoreCase))
+                return;
+
+            temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            using var document = JsonDocument.Parse(source);
+            File.WriteAllText(temporary, JsonSerializer.Serialize(document.RootElement, Options), new UTF8Encoding(false));
+            File.Move(temporary, path, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            Trace.TraceWarning("Не удалось обновить JSON-кодировку {0}: {1}", path, ex.Message);
+        }
+        finally
+        {
+            try
+            {
+                if (temporary is not null && File.Exists(temporary))
+                    File.Delete(temporary);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Trace.TraceWarning("Не удалось удалить временный JSON-файл {0}: {1}", temporary, ex.Message);
+            }
         }
     }
 
