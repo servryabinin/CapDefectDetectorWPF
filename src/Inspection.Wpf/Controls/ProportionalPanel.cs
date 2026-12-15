@@ -63,6 +63,17 @@ public sealed class ProportionalPanel : Panel
         var element = GetDesignSize(child);
         double x = Canvas.GetLeft(child);
         double y = Canvas.GetTop(child);
+        // Give enlarged text a little more vertical space in the original compact layouts.
+        if (GetDesignFontSize(child) is >= 12.5 and < 16)
+        {
+            double extra = child is Label && element.Height <= 26 ? 6
+                : child is TextBox && element.Height < 18 ? 4 : 0;
+            if (extra > 0)
+            {
+                y = (double.IsNaN(y) ? 0 : y) - extra / 2;
+                element.Height += extra;
+            }
+        }
         return new Rect(double.IsNaN(x) ? 0 : x * scaleX, double.IsNaN(y) ? 0 : y * scaleY,
             element.Width * scaleX, element.Height * scaleY);
     }
