@@ -4,7 +4,7 @@
     xmlns:controls="clr-namespace:Inspection.Wpf.Controls"
     Background="White" FontFamily="Segoe UI" FontSize="12"
     HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-    <Border Background="#F8F9FB" BorderBrush="#D6DCE5" BorderThickness="1" CornerRadius="12" Padding="10">
+    <Border Background="White" BorderBrush="#D6DCE5" BorderThickness="1" CornerRadius="12" Padding="10">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="*"/><RowDefinition Height="Auto"/>
