@@ -21,7 +21,12 @@ internal enum ModuleRegisterKey
     [Description("Допуск отбраковки")] RejectTolerance,
     [Description("Состояние оборудования на линии")] LineEquipmentGroup,
     [Description("Проверка исправности датчика")] SensorStatus,
-    [Description("Проверка исправности энкодера")] EncoderStatus
+    [Description("Проверка исправности энкодера")] EncoderStatus,
+    [Description("Светофор")] TrafficGroup,
+    [Description("Красный сигнал")] RedLight,
+    [Description("Оранжевый сигнал")] OrangeLight,
+    [Description("Зелёный сигнал")] GreenLight,
+    [Description("Звуковой сигнал")] Buzzer
 }
 
 internal sealed class ModuleRegisterRow : INotifyPropertyChanged
@@ -44,7 +49,7 @@ internal sealed class ModuleRegisterRow : INotifyPropertyChanged
     public ModuleRegisterKey Key { get; }
     public string Name { get; }
     public bool IsCategory => Key is ModuleRegisterKey.PhotographyGroup or ModuleRegisterKey.RejectGroup
-        or ModuleRegisterKey.ServiceGroup or ModuleRegisterKey.LineEquipmentGroup;
+        or ModuleRegisterKey.ServiceGroup or ModuleRegisterKey.LineEquipmentGroup or ModuleRegisterKey.TrafficGroup;
     public string IndentedName => IsCategory ? Name : "\u00A0\u00A0\u00A0\u00A0" + Name;
     public bool IsSignal { get; }
     public bool IsBoolean => Key is ModuleRegisterKey.RejectEnabled or ModuleRegisterKey.SoundEnabled;

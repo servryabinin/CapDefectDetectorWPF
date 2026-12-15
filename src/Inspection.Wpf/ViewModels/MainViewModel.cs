@@ -123,6 +123,8 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         }
     }
 
+    public LineStatus TrafficStatus => equipment.Controller.LineStatus;
+
     private static EquipmentStatusRow LineRow(string name, LineEquipmentState state) =>
         new(name, EnumHelper.Description(state), state switch
         {
@@ -326,6 +328,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         {
             lastLineStatus = lineStatus;
             PropertyChanged?.Invoke(this, new(nameof(LineStatuses)));
+            PropertyChanged?.Invoke(this, new(nameof(TrafficStatus)));
         }
         if (lastControllerStatus != equipment.Controller.IsConnected)
         {

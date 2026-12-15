@@ -5,7 +5,8 @@ using System.Net.Sockets;
 
 namespace Inspection.Wpf.Equipment;
 
-internal sealed record LineStatus(LineEquipmentState Sensor, LineEquipmentState Encoder);
+internal sealed record LineStatus(LineEquipmentState Sensor, LineEquipmentState Encoder,
+    bool? Red = null, bool? Orange = null, bool? Green = null, bool? Buzzer = null);
 
 internal sealed class Pr205Session : IAsyncDisposable
 {
@@ -15,7 +16,16 @@ internal sealed class Pr205Session : IAsyncDisposable
     public LineStatus LineStatus => link is { Connected: true } current
         ? current.LineStatus : new(LineEquipmentState.Unknown, LineEquipmentState.Unknown);
 
-    public void ConfigureLineRegisters(ushort sensor, ushort encoder) => link?.ConfigureLineRegisters(sensor, encoder);
+    public void ConfigureLineRegisters(Pr205RegisterMap registers)
+    {
+        _ = checked((ushort)registers.SensorStatusRegister);
+        _ = checked((ushort)registers.EncoderStatusRegister);
+        _ = checked((ushort)registers.RedLightRegister);
+        _ = checked((ushort)registers.OrangeLightRegister);
+        _ = checked((ushort)registers.GreenLightRegister);
+        _ = checked((ushort)registers.BuzzerRegister);
+        link?.ConfigureLineRegisters(registers);
+    }
 
     public async Task ConnectAsync(IPAddress address, int port, ushort connectTestRegister = 16403)
     {
@@ -116,14 +126,13 @@ internal sealed class Pr205Session : IAsyncDisposable
         private readonly CancellationTokenSource stop = new();
         private readonly SemaphoreSlim io = new(1, 1);
         private ushort transaction = 1;
-        private sealed record LineRegisters(ushort Sensor, ushort Encoder);
-        private volatile LineRegisters lineRegisters = new(16414, 16415);
+        private volatile Pr205RegisterMap lineRegisters = new();
         private volatile LineStatus lineStatus = new(LineEquipmentState.Unknown, LineEquipmentState.Unknown);
         public LineStatus LineStatus => lineStatus;
 
-        public void ConfigureLineRegisters(ushort sensor, ushort encoder)
+        public void ConfigureLineRegisters(Pr205RegisterMap registers)
         {
-            lineRegisters = new(sensor, encoder);
+            lineRegisters = registers;
             lineStatus = new(LineEquipmentState.Unknown, LineEquipmentState.Unknown);
         }
 
@@ -152,19 +161,27 @@ internal sealed class Pr205Session : IAsyncDisposable
                 timeout.CancelAfter(TimeSpan.FromSeconds(2));
                 await ReadStatusAsync(client, unchecked(++transaction), ConnectTestRegister, timeout.Token).ConfigureAwait(false);
                 var registers = lineRegisters;
-                async Task<LineEquipmentState> ReadLineAsync(ushort register)
+                async Task<ushort?> ReadLineAsync(int register)
                 {
                     try
                     {
-                        ushort value = await ReadStatusAsync(client, unchecked(++transaction), register, timeout.Token).ConfigureAwait(false);
-                        return value switch { 0 => LineEquipmentState.Healthy, 1 => LineEquipmentState.Fault, _ => LineEquipmentState.Unknown };
+                        return await ReadStatusAsync(client, unchecked(++transaction), checked((ushort)register), timeout.Token).ConfigureAwait(false);
                     }
-                    catch (ModbusRegisterException) { return LineEquipmentState.Unknown; }
+                    catch (ModbusRegisterException) { return null; }
                 }
-                var sensor = await ReadLineAsync(registers.Sensor).ConfigureAwait(false);
-                var encoder = await ReadLineAsync(registers.Encoder).ConfigureAwait(false);
+                static LineEquipmentState EquipmentState(ushort? value) => value switch
+                {
+                    0 => LineEquipmentState.Healthy, 1 => LineEquipmentState.Fault, _ => LineEquipmentState.Unknown
+                };
+                static bool? LightState(ushort? value) => value switch { 0 => false, 1 => true, _ => null };
+                var sensor = EquipmentState(await ReadLineAsync(registers.SensorStatusRegister).ConfigureAwait(false));
+                var encoder = EquipmentState(await ReadLineAsync(registers.EncoderStatusRegister).ConfigureAwait(false));
+                var red = LightState(await ReadLineAsync(registers.RedLightRegister).ConfigureAwait(false));
+                var orange = LightState(await ReadLineAsync(registers.OrangeLightRegister).ConfigureAwait(false));
+                var green = LightState(await ReadLineAsync(registers.GreenLightRegister).ConfigureAwait(false));
+                var buzzer = LightState(await ReadLineAsync(registers.BuzzerRegister).ConfigureAwait(false));
                 if (ReferenceEquals(registers, lineRegisters))
-                    lineStatus = new(sensor, encoder);
+                    lineStatus = new(sensor, encoder, red, orange, green, buzzer);
             }
             catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or InvalidOperationException)
             {

@@ -13,4 +13,8 @@ internal sealed record Pr205RegisterMap(
     int CameraToleranceRegister = 16409,
     int BreakerToleranceRegister = 16464,
     int SensorStatusRegister = 16414,
-    int EncoderStatusRegister = 16415);
+    int EncoderStatusRegister = 16415,
+    int RedLightRegister = 16410,
+    int OrangeLightRegister = 16411,
+    int GreenLightRegister = 16412,
+    int BuzzerRegister = 16413);

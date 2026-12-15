@@ -8,6 +8,14 @@
             <Setter Property="Foreground" Value="#0455BF"/>
             <Setter Property="FontWeight" Value="Bold"/>
         </Style>
+        <Style x:Key="SignalLight" TargetType="Ellipse">
+            <Setter Property="Width" Value="24"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="Fill" Value="LightGray"/>
+            <Setter Property="Stroke" Value="Gray"/>
+            <Setter Property="StrokeThickness" Value="1"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+        </Style>
     </UserControl.Resources>
     <Grid Margin="3,3">
         <Grid.ColumnDefinitions>
@@ -19,6 +27,65 @@
         <GroupBox Grid.Column="1" Header="Состояние аппаратуры на линии" Margin="4,0,0,0">
             <views:StatusTable Rows="{Binding LineStatuses}" Margin="8,12,6,3" FontWeight="Normal" Foreground="Black"/>
         </GroupBox>
-        <GroupBox Grid.Column="2" Header="Состояние светофора" Margin="7,0,0,0"/>
+        <GroupBox Grid.Column="2" Header="Состояние светофора" Margin="7,0,0,0">
+            <UniformGrid Columns="4" Margin="8,15,6,3" VerticalAlignment="Center">
+                <StackPanel>
+                    <Ellipse>
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse" BasedOn="{StaticResource SignalLight}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding TrafficStatus.Red}" Value="True">
+                                        <Setter Property="Fill" Value="Red"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock Text="Красный" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                </StackPanel>
+                <StackPanel>
+                    <Ellipse>
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse" BasedOn="{StaticResource SignalLight}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding TrafficStatus.Orange}" Value="True">
+                                        <Setter Property="Fill" Value="Orange"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock Text="Оранжевый" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                </StackPanel>
+                <StackPanel>
+                    <Ellipse>
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse" BasedOn="{StaticResource SignalLight}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding TrafficStatus.Green}" Value="True">
+                                        <Setter Property="Fill" Value="LimeGreen"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock Text="Зелёный" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                </StackPanel>
+                <StackPanel>
+                    <Ellipse>
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse" BasedOn="{StaticResource SignalLight}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding TrafficStatus.Buzzer}" Value="True">
+                                        <Setter Property="Fill" Value="DodgerBlue"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock Text="Звук" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                </StackPanel>
+            </UniformGrid>
+        </GroupBox>
     </Grid>
 </UserControl>
