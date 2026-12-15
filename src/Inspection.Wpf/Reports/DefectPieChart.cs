@@ -19,8 +19,7 @@ public sealed class DefectPieChart : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         base.OnRender(dc);
-        double labelWidth = Math.Min(105, ActualWidth * 0.28);
-        double radius = Math.Min(ActualHeight / 2 - 8, ActualWidth / 2 - labelWidth - 12);
+        double radius = Math.Min(ActualWidth, ActualHeight) / 2 - 8;
         if (radius <= 0) return;
         var center = new Point(ActualWidth / 2, ActualHeight / 2);
         var items = Items?.OfType<ReportDefectRow>().Where(item => item.Count > 0).ToArray() ?? [];
@@ -57,35 +56,36 @@ public sealed class DefectPieChart : FrameworkElement
             angle = next;
         }
 
+        if (radius < 20) return;
         foreach (bool right in new[] { false, true })
         {
             var side = labels.Where(label => label.Right == right).OrderBy(label => label.DesiredY).ToArray();
             if (side.Length == 0) continue;
-            double lineHeight = Math.Min(18, (ActualHeight - 4) / side.Length);
-            if (lineHeight <= 0) continue;
+            double lineHeight = Math.Min(20, radius * 1.5 / side.Length);
+            if (lineHeight < 2) continue;
             var positions = new double[side.Length];
             for (int i = 0; i < side.Length; i++)
-                positions[i] = Math.Max(Math.Clamp(side[i].DesiredY, lineHeight / 2, ActualHeight - lineHeight / 2),
+                positions[i] = Math.Max(Math.Clamp(center.Y + (side[i].DesiredY - center.Y) * 0.65,
+                        center.Y - radius * 0.75 + lineHeight / 2, center.Y + radius * 0.75 - lineHeight / 2),
                     i == 0 ? 0 : positions[i - 1] + lineHeight);
-            double overflow = Math.Max(0, positions[^1] - (ActualHeight - lineHeight / 2));
+            double overflow = Math.Max(0, positions[^1] - (center.Y + radius * 0.75 - lineHeight / 2));
             for (int i = 0; i < side.Length; i++)
             {
                 double y = positions[i] - overflow;
-                double bendX = center.X + (right ? radius + 5 : -radius - 5);
-                double endX = right ? ActualWidth - labelWidth : labelWidth;
-                var pen = new Pen(side[i].Item.Color, 1);
-                dc.DrawLine(pen, side[i].Edge, new Point(bendX, y));
-                dc.DrawLine(pen, new Point(bendX, y), new Point(endX, y));
                 var text = new FormattedText(side[i].Item.Name, CultureInfo.CurrentCulture,
                     FlowDirection.LeftToRight, new Typeface("Segoe UI"), Math.Min(11, lineHeight - 1),
                     Brushes.Black, VisualTreeHelper.GetDpi(this).PixelsPerDip)
                 {
-                    MaxTextWidth = Math.Max(1, labelWidth - 3),
+                    MaxTextWidth = Math.Max(1, radius * 0.95),
                     MaxLineCount = 1,
-                    Trimming = TextTrimming.CharacterEllipsis,
-                    TextAlignment = right ? TextAlignment.Left : TextAlignment.Right
+                    Trimming = TextTrimming.CharacterEllipsis
                 };
-                dc.DrawText(text, new Point(right ? endX + 2 : 1, y - text.Height / 2));
+                double x = center.X + (right ? 1 : -1) * radius * 0.35 - text.Width / 2;
+                x = Math.Clamp(x, center.X - radius + 3, center.X + radius - text.Width - 3);
+                var box = new Rect(x - 2, y - text.Height / 2 - 1, text.Width + 4, text.Height + 2);
+                dc.DrawLine(new Pen(Brushes.White, 1), side[i].Edge, new Point(x + text.Width / 2, y));
+                dc.DrawRoundedRectangle(Brushes.White, null, box, 2, 2);
+                dc.DrawText(text, new Point(x, y - text.Height / 2));
             }
         }
     }
