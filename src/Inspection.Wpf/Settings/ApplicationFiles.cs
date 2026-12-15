@@ -17,15 +17,20 @@ internal sealed class ApplicationFiles(string settingsPath)
     public Profiles<T> Profiles<T>(string folder, Func<string, T?> read) where T : class =>
         new(Path.Combine(SettingsFolder, folder), read);
 
-    public void Initialize()
+    public bool Initialize()
     {
+        bool missing = false;
         foreach (var folder in new[] { RecipeFolder, DetectorsFolder, CameraFolder, ModuleFolder })
+        {
+            missing |= !Directory.Exists(Path.Combine(SettingsFolder, folder));
             Directory.CreateDirectory(Path.Combine(SettingsFolder, folder));
+        }
         Directory.CreateDirectory(ImagesFolder);
         JsonSettings.NormalizeUnicodeEscapes(SettingsPath);
         foreach (var folder in new[] { RecipeFolder, DetectorsFolder, CameraFolder, ModuleFolder })
             foreach (string file in Directory.EnumerateFiles(Path.Combine(SettingsFolder, folder), "*.json"))
                 JsonSettings.NormalizeUnicodeEscapes(file);
+        return missing;
     }
 
 }

@@ -32,7 +32,7 @@ public partial class StatusTable : UserControl
     {
         if (StatusGrid is null || StatusGrid.ActualHeight <= 0)
             return;
-        int count = StatusGrid.Items.Count;
+        int count = Rows?.Cast<object>().Count() ?? 0;
         if (count > 0)
             StatusGrid.RowHeight = Math.Max(0, (StatusGrid.ActualHeight - StatusGrid.ColumnHeaderHeight - 3) / count);
     }

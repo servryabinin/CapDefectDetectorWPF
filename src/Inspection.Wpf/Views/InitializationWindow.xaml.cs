@@ -27,30 +27,38 @@ public partial class InitializationWindow : Window
     private async Task InitializeEquipmentAsync()
     {
         busy = true;
-        CameraSettings.IsEnabled = ControllerSettings.IsEnabled = Actions.IsEnabled = false;
+        CameraSettings.IsEnabled = ControllerSettings.IsEnabled = ContinueButton.IsEnabled = false;
         try
         {
-            await ConnectAsync(CameraStatus, "Подключение камеры…", equipment.OpenSavedCameraAsync, DescribeCamera);
-            await ConnectAsync(ControllerStatus, "Подключение ПР205…", equipment.OpenSavedControllerAsync, DescribeController);
+            await ConnectAsync(CameraStatus, CameraSettings, "Подключение камеры…", equipment.OpenSavedCameraAsync, DescribeCamera);
+            Progress.Value = 1;
+            await ConnectAsync(ControllerStatus, ControllerSettings, "Подключение ПР205…", equipment.OpenSavedControllerAsync, DescribeController);
+            Progress.Value = 2;
+            SetStatus(FolderStatus, equipment.CreatedDefaultSettings
+                ? "Созданы настройки по умолчанию" : "Проверено каталогов: 4", Brushes.ForestGreen);
+            Progress.Value = 3;
+            InitializationStatus.Text = "Инициализация завершена";
+            InitializationStatus.Foreground = Brushes.ForestGreen;
         }
         finally
         {
             busy = false;
-            CameraSettings.IsEnabled = ControllerSettings.IsEnabled = Actions.IsEnabled = true;
+            CameraSettings.IsEnabled = ControllerSettings.IsEnabled = ContinueButton.IsEnabled = true;
         }
     }
 
-    private static async Task ConnectAsync(TextBlock status, string pending, Func<Task> connect, Func<string?> connected)
+    private static async Task ConnectAsync(TextBlock status, Button indicator, string pending, Func<Task> connect, Func<string?> connected)
     {
         SetStatus(status, pending, Brushes.DimGray);
         try
         {
             await connect();
-            ShowStatus(status, connected(), "Устройство не подключено");
+            ShowStatus(status, indicator, connected(), "Устройство не подключено");
         }
         catch (Exception ex)
         {
             SetStatus(status, "[Ошибка] " + ex.Message, Brushes.Firebrick);
+            indicator.Background = Brushes.Firebrick;
         }
     }
 
@@ -60,9 +68,12 @@ public partial class InitializationWindow : Window
     private string? DescribeController() => equipment.Controller.IsConnected
         ? $"ПР205 подключён ({equipment.ModuleSettings.Address}:{equipment.ModuleSettings.Port})" : null;
 
-    private static void ShowStatus(TextBlock status, string? connected, string disconnected) =>
-        SetStatus(status, connected is null ? disconnected : "[ОК] " + connected,
-            connected is null ? Brushes.Firebrick : Brushes.ForestGreen);
+    private static void ShowStatus(TextBlock status, Button indicator, string? connected, string disconnected)
+    {
+        var color = connected is null ? Brushes.Firebrick : Brushes.ForestGreen;
+        SetStatus(status, connected ?? disconnected, color);
+        indicator.Background = color;
+    }
 
     private static void SetStatus(TextBlock status, string text, Brush color)
     {
@@ -74,18 +85,16 @@ public partial class InitializationWindow : Window
     private void OpenCameraSettings(object sender, RoutedEventArgs e)
     {
         new CameraConnectionWindow(equipment) { Owner = this }.ShowDialog();
-        ShowStatus(CameraStatus, DescribeCamera(), "Камера не подключена");
+        ShowStatus(CameraStatus, CameraSettings, DescribeCamera(), "Камера не подключена");
     }
 
     private void OpenControllerSettings(object sender, RoutedEventArgs e)
     {
         new ControllerConnectionWindow(equipment) { Owner = this }.ShowDialog();
-        ShowStatus(ControllerStatus, DescribeController(), "ПР205 не подключён");
+        ShowStatus(ControllerStatus, ControllerSettings, DescribeController(), "ПР205 не подключён");
     }
 
-    private async void Retry(object sender, RoutedEventArgs e) => await InitializeEquipmentAsync();
     private void Continue(object sender, RoutedEventArgs e) => DialogResult = true;
-    private void Exit(object sender, RoutedEventArgs e) => DialogResult = false;
 
     protected override void OnClosing(CancelEventArgs e)
     {

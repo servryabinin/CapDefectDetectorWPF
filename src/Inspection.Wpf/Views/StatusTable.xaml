@@ -1,7 +1,8 @@
 <UserControl x:Class="Inspection.Wpf.StatusTable" x:Name="Table"
+    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <DataGrid x:Name="StatusGrid" ItemsSource="{Binding Rows, ElementName=Table}"
+    <DataGrid x:Name="StatusGrid" ItemsSource="{Binding Rows, ElementName=Table}" VerticalAlignment="Stretch"
               AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False"
               CanUserReorderColumns="False" CanUserResizeRows="False" HeadersVisibility="Column"
               GridLinesVisibility="All" HorizontalGridLinesBrush="#7A7A7A" VerticalGridLinesBrush="#7A7A7A"

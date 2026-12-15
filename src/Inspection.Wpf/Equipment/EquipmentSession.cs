@@ -16,10 +16,16 @@ internal sealed class EquipmentSession : IAsyncDisposable
     {
         Camera = camera;
         Files = new ApplicationFiles(settingsPath ?? ApplicationFiles.DefaultSettingsPath);
-        Files.Initialize();
+        CreatedDefaultSettings = Files.Initialize();
         var loaded = LoadSettings();
         var cameraProfiles = Files.Profiles(ApplicationFiles.CameraFolder, JsonSettings.ReadCameraProfile);
         var moduleProfiles = Files.Profiles(ApplicationFiles.ModuleFolder, JsonSettings.Read<ModuleOptions>);
+        var recipeProfiles = Files.Profiles(ApplicationFiles.RecipeFolder, JsonSettings.ReadRecipe);
+        var detectorProfiles = Files.Profiles(ApplicationFiles.DetectorsFolder, JsonSettings.Read<DefectSettings>);
+        CreatedDefaultSettings |= cameraProfiles.Names().Count == 0 || moduleProfiles.Names().Count == 0
+            || recipeProfiles.Names().Count == 0 || detectorProfiles.Names().Count == 0;
+        string recipeName = recipeProfiles.ResolveInitial(loaded.Recipe, name => new CapRecipe { Name = name });
+        string detectorName = detectorProfiles.ResolveInitial(loaded.Detectors, name => new DefectSettings { Name = name });
         string cameraName = cameraProfiles.ResolveInitial(loaded.CameraProfile, _ => new(
             new CameraOptions("", 496, 532, 450), "", "169.254.205.254"));
         string moduleName = moduleProfiles.ResolveInitial(loaded.ModuleProfile, _ => new());
@@ -30,6 +36,8 @@ internal sealed class EquipmentSession : IAsyncDisposable
             startupTime.Hour, startupTime.Minute, 0, startupTime.Offset);
         Settings = loaded with
         {
+            Recipe = recipeName,
+            Detectors = detectorName,
             CameraProfile = cameraName,
             ModuleProfile = moduleName,
             CameraFrame = null,
@@ -47,6 +55,7 @@ internal sealed class EquipmentSession : IAsyncDisposable
     }
 
     public ApplicationFiles Files { get; }
+    public bool CreatedDefaultSettings { get; }
     public CameraSession Camera { get; }
     public Pr205Session Controller { get; } = new();
     public LocalConfig Settings { get; private set; }
