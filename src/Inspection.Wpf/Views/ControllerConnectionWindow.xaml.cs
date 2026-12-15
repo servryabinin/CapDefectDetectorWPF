@@ -54,7 +54,8 @@ public partial class ControllerConnectionWindow : Window
     }
 
     private async void TestConnection(object sender, RoutedEventArgs e) =>
-        await RunAsync((address, port) => equipment.Controller.TestAsync(address, port), false);
+        await RunAsync((address, port) => equipment.Controller.TestAsync(address, port,
+            checked((ushort)(equipment.ModuleSettings.Registers ?? new Pr205RegisterMap()).ConnectTestRegister)), false);
 
     private async void Connect(object sender, RoutedEventArgs e) =>
         await RunAsync((address, port) => equipment.OpenControllerAsync(address, port), true);

@@ -130,7 +130,15 @@ internal sealed class EquipmentSession : IAsyncDisposable
         await Controller.ConnectAsync(address, port, checked((ushort)registers.ConnectTestRegister));
         Controller.ConfigureLineRegisters(registers);
         ModuleSettings = module with { Address = address.ToString(), Port = port };
-        await ApplyModuleAsync(ModuleSettings with { Registers = registers });
+        try
+        {
+            await ApplyModuleAsync(ModuleSettings with { Registers = registers });
+        }
+        catch (Exception ex) when (ex is IOException or TimeoutException or ArgumentException)
+        {
+            throw new InvalidOperationException("Соединение установлено, но настройки модуля не применены. "
+                + "Часть регистров могла быть записана. " + ex.Message, ex);
+        }
     }
 
     public async Task ApplyModuleAsync(ModuleOptions module)

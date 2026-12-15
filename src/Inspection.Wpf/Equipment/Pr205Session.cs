@@ -54,11 +54,13 @@ internal sealed class Pr205Session : IAsyncDisposable
         CancellationToken cancellationToken = default)
     {
         var client = new TcpClient(address.AddressFamily) { NoDelay = true };
+        bool tcpConnected = false;
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(2));
             await client.ConnectAsync(address, port, timeout.Token);
+            tcpConnected = true;
             await ReadStatusAsync(client, 1, connectTestRegister, timeout.Token);
             return client;
         }
@@ -67,7 +69,14 @@ internal sealed class Pr205Session : IAsyncDisposable
             client.Dispose();
             if (cancellationToken.IsCancellationRequested)
                 throw;
-            throw new TimeoutException("ПР205 не ответил за 2 секунды.");
+            throw new TimeoutException(tcpConnected
+                ? $"TCP подключён, но ПР205 не ответил на чтение регистра {connectTestRegister} за 2 секунды."
+                : $"Нет TCP-ответа от {address}:{port} за 2 секунды.");
+        }
+        catch (SocketException ex)
+        {
+            client.Dispose();
+            throw new IOException($"Не удалось подключиться к {address}:{port}: {ex.Message}", ex);
         }
         catch
         {
@@ -212,10 +221,23 @@ internal sealed class Pr205Session : IAsyncDisposable
                 BinaryPrimitives.WriteUInt16BigEndian(request.AsSpan(10), value);
                 var stream = client.GetStream();
                 await stream.WriteAsync(request, timeout.Token).ConfigureAwait(false);
-                byte[] response = new byte[12];
+                byte[] header = new byte[7];
+                await stream.ReadExactlyAsync(header, timeout.Token).ConfigureAwait(false);
+                int length = BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(4, 2));
+                if (BinaryPrimitives.ReadUInt16BigEndian(header) != transaction
+                    || BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(2, 2)) != 0
+                    || header[6] != UnitId || length is not (3 or 6))
+                    throw new IOException("Некорректный заголовок ответа Modbus TCP на запись.");
+                byte[] response = new byte[length - 1];
                 await stream.ReadExactlyAsync(response, timeout.Token).ConfigureAwait(false);
-                if (!response.AsSpan().SequenceEqual(request))
+                if (length == 3 && response[0] == (WriteSingleRegister | 0x80))
+                    throw new ModbusRegisterException($"ПР205 отклонил запись регистра {register} (Modbus 0x{response[1]:X2}).");
+                if (length != 6 || !response.AsSpan().SequenceEqual(request.AsSpan(7)))
                     throw new IOException($"ПР205 вернул некорректное подтверждение записи регистра {register}.");
+            }
+            catch (ModbusRegisterException)
+            {
+                throw;
             }
             catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or InvalidOperationException)
             {
