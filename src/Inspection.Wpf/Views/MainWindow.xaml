@@ -153,8 +153,8 @@
                             <Label Canvas.Left="142" Canvas.Top="210" x:Name="label41" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="13.00" HorizontalContentAlignment="Right" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="91,42">
                                 <TextBlock Text="Процент NG, %:" TextWrapping="Wrap" />
                             </Label>
-                            <Label Canvas.Left="150" Canvas.Top="252" x:Name="label42" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="13.00" HorizontalContentAlignment="Right" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="83,46">
-                                <TextBlock Text="Время кадра, мс:" TextWrapping="Wrap" />
+                            <Label Canvas.Left="120" Canvas.Top="252" x:Name="label42" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="13.00" HorizontalContentAlignment="Right" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="113,46">
+                                <TextBlock Text="Время кадра, мс:" TextWrapping="NoWrap" />
                             </Label>
                             <TextBox Canvas.Left="239" Canvas.Top="52" x:Name="generalCapsCountTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="13.00" Text="{Binding Counts.Total, Mode=OneWay}" IsReadOnly="True" controls:ProportionalPanel.DesignSize="230,21" />
                             <TextBox Canvas.Left="239" Canvas.Top="94" x:Name="okCapsCountTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="13.00" Text="{Binding Counts.Good, Mode=OneWay}" IsReadOnly="True" controls:ProportionalPanel.DesignSize="230,21" />
