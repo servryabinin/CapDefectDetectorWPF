@@ -117,7 +117,7 @@
                     <controls:ProportionalPanel controls:ProportionalPanel.DesignSize="303,857">
                         <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="17" x:Name="tableLayoutPanel27" controls:ProportionalPanel.DesignSize="297,837">
                             <Button Canvas.Left="3" Canvas.Top="754" x:Name="testDefectParamBt" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#0455BF" Content="Протестировать" controls:ProportionalPanel.DesignSize="291,80" Command="{Binding Vision.Test}" />
-                            <Image Canvas.Left="3" Canvas.Top="362" x:Name="testingResultPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="291,303" Source="{Binding Vision.TestOutput}" ToolTip="{Binding Vision.TestStatus}" />
+                            <controls:RoundedImage Canvas.Left="3" Canvas.Top="362" x:Name="testingResultPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="291,303" Source="{Binding Vision.TestOutput}" ToolTip="{Binding Vision.TestStatus}" />
                             <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="671" x:Name="tableLayoutPanel8" controls:ProportionalPanel.DesignSize="291,77">
                                 <Button Canvas.Left="148" Canvas.Top="3" x:Name="loadImageForTestDefectFromCameraBt" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Загрузить изображение с камеры" Command="{Binding PreviewForTest}" controls:ProportionalPanel.DesignSize="140,71" />
                                 <Button Canvas.Left="3" Canvas.Top="3" x:Name="loadImageTestBt" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Загрузить изображение с папки" Command="{Binding OpenTestImage}" controls:ProportionalPanel.DesignSize="139,71" />
@@ -125,7 +125,7 @@
                             <Label Canvas.Left="3" Canvas.Top="0" x:Name="label14" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="291,25">
                                 <TextBlock Text="Исходное изображение:" TextWrapping="Wrap" />
                             </Label>
-                            <Image Canvas.Left="3" Canvas.Top="28" x:Name="testingPb" Source="{Binding Vision.TestInput}" Stretch="Uniform" controls:ProportionalPanel.DesignSize="291,303" />
+                            <controls:RoundedImage Canvas.Left="3" Canvas.Top="28" x:Name="testingPb" Source="{Binding Vision.TestInput}" Stretch="Uniform" controls:ProportionalPanel.DesignSize="291,303" />
                             <Label Canvas.Left="3" Canvas.Top="334" x:Name="label17" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="291,25">
                                 <TextBlock Text="{Binding Vision.TestStatus, StringFormat=Результат тестирования: {0}}" TextWrapping="Wrap" />
                             </Label>
