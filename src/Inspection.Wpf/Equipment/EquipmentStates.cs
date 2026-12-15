@@ -17,6 +17,7 @@ internal enum ConnectionState
 
 internal enum LineEquipmentState
 {
+    [Description("Не проверяется до начала анализа")] NotChecked,
     [Description("Нет данных")] Unknown,
     [Description("Исправен")] Healthy,
     [Description("Неисправен")] Fault

@@ -101,15 +101,36 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         : running ? ProcessingState.Capture : ProcessingState.Off;
     public IReadOnlyList<EquipmentStatusRow> EquipmentStatuses =>
     [
-        new("Камера", EnumHelper.Description(Connected ? ConnectionState.Connected : ConnectionState.Disconnected)),
-        new("Модуль", EnumHelper.Description(equipment.Controller.IsConnected ? ConnectionState.Connected : ConnectionState.Disconnected)),
-        new("Обработка", EnumHelper.Description(Processing))
+        new("Камера", EnumHelper.Description(Connected ? ConnectionState.Connected : ConnectionState.Disconnected),
+            Connected ? Brushes.ForestGreen : Brushes.Firebrick),
+        new("Модуль", EnumHelper.Description(equipment.Controller.IsConnected ? ConnectionState.Connected : ConnectionState.Disconnected),
+            equipment.Controller.IsConnected ? Brushes.ForestGreen : Brushes.Firebrick),
+        new("Обработка", EnumHelper.Description(Processing), Processing switch
+        {
+            ProcessingState.Capture => Brushes.RoyalBlue,
+            ProcessingState.Analysis => Brushes.ForestGreen,
+            _ => Brushes.Black
+        })
     ];
-    public IReadOnlyList<EquipmentStatusRow> LineStatuses =>
-    [
-        new("Датчик", EnumHelper.Description(equipment.Controller.LineStatus.Sensor)),
-        new("Энкодер", EnumHelper.Description(equipment.Controller.LineStatus.Encoder))
-    ];
+    public IReadOnlyList<EquipmentStatusRow> LineStatuses
+    {
+        get
+        {
+            var line = equipment.Controller.LineStatus;
+            var sensor = Processing == ProcessingState.Analysis ? line.Sensor : LineEquipmentState.NotChecked;
+            var encoder = Processing == ProcessingState.Analysis ? line.Encoder : LineEquipmentState.NotChecked;
+            return [LineRow("Датчик", sensor), LineRow("Энкодер", encoder)];
+        }
+    }
+
+    private static EquipmentStatusRow LineRow(string name, LineEquipmentState state) =>
+        new(name, EnumHelper.Description(state), state switch
+        {
+            LineEquipmentState.Healthy => Brushes.ForestGreen,
+            LineEquipmentState.Fault => Brushes.Firebrick,
+            LineEquipmentState.Unknown => Brushes.DimGray,
+            _ => Brushes.Black
+        });
     public string Feedback { get; private set; } = "";
     public string FrameDetails { get; private set; } = "";
     public ImageSource? Preview { get; private set; }
@@ -450,4 +471,4 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     }
 }
 
-internal sealed record EquipmentStatusRow(string Element, string Status);
+internal sealed record EquipmentStatusRow(string Element, string Status, Brush StatusBrush);
