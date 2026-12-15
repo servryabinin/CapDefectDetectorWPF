@@ -40,8 +40,8 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                <TextBlock Text="Дата отчёта" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,10,0"/>
-                <ComboBox ItemsSource="{Binding Reports.Dates}" SelectedItem="{Binding Reports.SelectedDate}"
+                <TextBlock Text="Дата отчёта" VerticalAlignment="Center" FontWeight="Normal" Margin="0,0,10,0"/>
+                <ComboBox FontWeight="Normal" ItemsSource="{Binding Reports.Dates}" SelectedItem="{Binding Reports.SelectedDate}"
                           Width="150" Height="28"/>
         </StackPanel>
         <StackPanel Grid.Row="1">

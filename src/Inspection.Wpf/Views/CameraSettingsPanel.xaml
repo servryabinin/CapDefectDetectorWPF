@@ -13,7 +13,7 @@
                 <Grid.ColumnDefinitions><ColumnDefinition Width="165"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                 <Grid.RowDefinitions><RowDefinition Height="28"/><RowDefinition Height="28"/><RowDefinition Height="28"/><RowDefinition Height="32"/></Grid.RowDefinitions>
                 <TextBlock Text="Состояние:" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="1" Text="{Binding CameraStatus}" Foreground="{Binding CameraStatusBrush}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                <TextBlock Grid.Column="1" Text="{Binding CameraStatus}" Foreground="{Binding CameraStatusBrush}" VerticalAlignment="Center" FontWeight="Normal"/>
                 <TextBlock Grid.Row="1" Text="IP-адрес:" VerticalAlignment="Center"/>
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CameraAddress}" VerticalAlignment="Center"/>
                 <TextBlock Grid.Row="2" Text="Серийный номер камеры:" VerticalAlignment="Center"/>
@@ -49,10 +49,10 @@
                         <DataTemplate>
                             <Grid Margin="2">
                                 <TextBlock x:Name="ReadOnlyValue" Text="{Binding Value}" VerticalAlignment="Center" Margin="5,0"/>
-                                <controls:NumericInput x:Name="NumberValue" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Minimum="{Binding DecimalMinimum}" Maximum="{Binding DecimalMaximum}" Increment="{Binding DecimalIncrement}" IsEnabled="{Binding IsWritable}" Margin="2" VerticalContentAlignment="Center" Visibility="Collapsed"/>
+                                <controls:NumericInput FontWeight="Normal" x:Name="NumberValue" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Minimum="{Binding DecimalMinimum}" Maximum="{Binding DecimalMaximum}" Increment="{Binding DecimalIncrement}" IsEnabled="{Binding IsWritable}" Margin="2" VerticalContentAlignment="Center" Visibility="Collapsed"/>
                                 <CheckBox x:Name="BooleanValue" IsChecked="{Binding BooleanValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsWritable}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
-                                <ComboBox x:Name="EnumerationValue" ItemsSource="{Binding EnumValues}" SelectedItem="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsWritable}" Margin="2" Visibility="Collapsed"/>
-                                <TextBox x:Name="StringValue" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsWritable}" Margin="2" VerticalContentAlignment="Center" Visibility="Collapsed"/>
+                                <ComboBox FontWeight="Normal" x:Name="EnumerationValue" ItemsSource="{Binding EnumValues}" SelectedItem="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsWritable}" Margin="2" Visibility="Collapsed"/>
+                                <TextBox FontWeight="Normal" x:Name="StringValue" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsWritable}" Margin="2" VerticalContentAlignment="Center" Visibility="Collapsed"/>
                             </Grid>
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding IsWritable}" Value="True"><Setter TargetName="ReadOnlyValue" Property="Visibility" Value="Collapsed"/></DataTrigger>
@@ -86,9 +86,9 @@
                 <Grid.RowDefinitions><RowDefinition Height="32"/><RowDefinition Height="32"/></Grid.RowDefinitions>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition Width="*"/><ColumnDefinition Width="120"/></Grid.ColumnDefinitions>
                 <TextBlock Text="Последние настройки:" VerticalAlignment="Center"/>
-                <ComboBox Grid.Column="1" ItemsSource="{Binding CameraProfileNames}" SelectedItem="{Binding SelectedCameraProfile}" Height="28" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox FontWeight="Normal" Grid.Column="1" ItemsSource="{Binding CameraProfileNames}" SelectedItem="{Binding SelectedCameraProfile}" Height="28" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <TextBlock Grid.Row="1" Text="Имя файла для сохранения:" VerticalAlignment="Center"/>
-                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding CameraProfileName, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,8,2" Height="28" VerticalContentAlignment="Center"/>
+                <TextBox FontWeight="Normal" Grid.Row="1" Grid.Column="1" Text="{Binding CameraProfileName, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,8,2" Height="28" VerticalContentAlignment="Center"/>
                 <Button Grid.Row="1" Grid.Column="2" Content="Сохранить" Command="{Binding SaveCameraProfile}" Height="28"/>
             </Grid>
         </GroupBox>

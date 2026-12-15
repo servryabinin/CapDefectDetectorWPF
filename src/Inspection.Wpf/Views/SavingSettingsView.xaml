@@ -12,15 +12,15 @@
                             <CheckBox Canvas.Left="114" Canvas.Top="12" x:Name="ngCapsSaveCb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Foreground="Black" IsChecked="{Binding SaveBad}" Content="Плохие" controls:ProportionalPanel.DesignSize="65,17" />
                             <CheckBox Canvas.Left="190" Canvas.Top="12" Content="Дубликаты" IsChecked="{Binding SaveDuplicate}" controls:ProportionalPanel.DesignSize="120,17" />
                         </controls:ProportionalPanel>
-                        <Label Canvas.Left="26" Canvas.Top="17" x:Name="label18" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="162,13">
+                        <Label FontWeight="Normal" Canvas.Left="26" Canvas.Top="17" x:Name="label18" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="162,13">
                             <TextBlock Text="Цикл создания новой папки:" TextWrapping="Wrap" />
                         </Label>
-                        <TextBox Canvas.Left="194" Canvas.Top="110" x:Name="currentFolderTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Foreground="Black" Text="{Binding CaptureFolder, Mode=OneWay}" IsReadOnly="True" controls:ProportionalPanel.DesignSize="178,21" />
-                        <controls:NumericInput Canvas.Left="194" Canvas.Top="13" x:Name="cycleUpDown" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Text="{Binding CycleHours, ValidatesOnExceptions=True}" Minimum="1" Maximum="24" Increment="1" controls:ProportionalPanel.DesignSize="178,21" />
-                        <Label Canvas.Left="90" Canvas.Top="65" x:Name="label19" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="98,13">
+                        <TextBox FontWeight="Normal" Canvas.Left="194" Canvas.Top="110" x:Name="currentFolderTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Foreground="Black" Text="{Binding CaptureFolder, Mode=OneWay}" IsReadOnly="True" controls:ProportionalPanel.DesignSize="178,21" />
+                        <controls:NumericInput FontWeight="Normal" Canvas.Left="194" Canvas.Top="13" x:Name="cycleUpDown" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Text="{Binding CycleHours, ValidatesOnExceptions=True}" Minimum="1" Maximum="24" Increment="1" controls:ProportionalPanel.DesignSize="178,21" />
+                        <Label FontWeight="Normal" Canvas.Left="90" Canvas.Top="65" x:Name="label19" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="98,13">
                             <TextBlock Text="Какие сохранять:" TextWrapping="Wrap" />
                         </Label>
-                        <Label Canvas.Left="154" Canvas.Top="114" x:Name="label20" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="34,13">
+                        <Label FontWeight="Normal" Canvas.Left="154" Canvas.Top="114" x:Name="label20" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="34,13">
                             <TextBlock Text="Путь:" TextWrapping="Wrap" />
                         </Label>
                     </controls:ProportionalPanel>
