@@ -30,6 +30,9 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
     private bool detectorPreviewPending;
     private long editRevision;
     private CapRecipe recipe = new();
+    private CapRecipe? savedRecipe;
+    private readonly DispatcherTimer recipeDraftTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private bool recipeDraftPending;
     private DefectSettings settings = new();
     private DefectSettings analysisSettingsSnapshot = new();
     private readonly HashSet<DefectType> enabledDetectors;
@@ -51,6 +54,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         this.validateInputs = validateInputs;
         this.captureImage = captureImage;
         previewTimer.Tick += async (_, _) => await RefreshPreviewsAsync();
+        recipeDraftTimer.Tick += (_, _) => FlushRecipeDraft();
         archive = new ImageArchive(equipment.Files.ImagesFolder);
         recipes = equipment.Files.Profiles(ApplicationFiles.RecipeFolder, JsonSettings.ReadRecipe);
         detectors = equipment.Files.Profiles(ApplicationFiles.DetectorsFolder, JsonSettings.Read<DefectSettings>);
@@ -67,19 +71,29 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
 
         Try(() =>
         {
+            string name = recipes.ResolveInitial(equipment.Settings.Recipe, n => new CapRecipe { Name = n });
+            LoadRecipe(name, remember: false);
+            if (equipment.Settings.RecipeDraft is { } draft)
+            {
+                InspectionProcessor.Validate(draft);
+                recipe = draft with { };
+            }
+            if (equipment.Settings.Recipe != name)
+                equipment.Save(equipment.Settings with { Recipe = name });
             RefreshProfiles();
-            if (equipment.Settings.Recipe is { } name && RecipeNames.Contains(name, StringComparer.OrdinalIgnoreCase))
-                LoadRecipe(name);
         });
         Try(() =>
         {
-            if (equipment.Settings.Detectors is { } name && DetectorNames.Contains(name, StringComparer.OrdinalIgnoreCase))
-                LoadDetectors(name, remember: false);
+            string name = detectors.ResolveInitial(equipment.Settings.Detectors, n => new DefectSettings { Name = n });
+            LoadDetectors(name, remember: false);
             if (equipment.Settings.DetectorDraft is { } draft)
             {
                 InspectionProcessor.Validate(draft);
                 settings = JsonSettings.Clone(draft);
             }
+            if (equipment.Settings.Detectors != name)
+                equipment.Save(equipment.Settings with { Detectors = name });
+            RefreshProfiles();
         });
         PublishAnalysisSettings();
     }
@@ -148,6 +162,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
             if (value != CapType.Colored)
                 recipe.Contrast = CapContrast.Unspecified;
             InvalidateContour();
+            RecipeEdited();
         }
     }
 
@@ -160,6 +175,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
                 return;
             recipe.Contrast = value;
             InvalidateContour();
+            RecipeEdited();
         }
     }
 
@@ -224,6 +240,29 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
             return;
         recipePreviewPending = true;
         QueueRefresh();
+    }
+
+    public void RecipeEdited()
+    {
+        recipeDraftPending = true;
+        recipeDraftTimer.Stop();
+        recipeDraftTimer.Start();
+        QueueRecipePreview();
+    }
+
+    public void FlushRecipeDraft()
+    {
+        recipeDraftTimer.Stop();
+        if (!recipeDraftPending)
+            return;
+        recipeDraftPending = false;
+        try
+        {
+            InspectionProcessor.Validate(recipe);
+            CapRecipe? draft = recipe == savedRecipe ? null : recipe with { };
+            equipment.Save(equipment.Settings with { RecipeDraft = draft });
+        }
+        catch (ArgumentException ex) { Trace.TraceWarning("Черновик рецепта не сохранён: {0}", ex.Message); }
     }
 
     public void QueueDetectorPreview()
@@ -381,13 +420,17 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         }
     }
 
-    private void LoadRecipe(string name)
+    private void LoadRecipe(string name, bool remember = true)
     {
         var loaded = recipes.Read(name);
         InspectionProcessor.Validate(loaded);
         recipe = loaded;
+        savedRecipe = loaded with { };
+        recipeDraftTimer.Stop();
+        recipeDraftPending = false;
         selectedRecipe = RecipeName = name;
-        equipment.Save(equipment.Settings with { Recipe = name });
+        if (remember)
+            equipment.Save(equipment.Settings with { Recipe = name, RecipeDraft = null });
         InvalidateContour();
     }
 
@@ -412,9 +455,12 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         if (!ProfileDialogs.Save(recipes, named.Name, named, "рецепта"))
             return;
         recipe = named;
+        savedRecipe = named with { };
+        recipeDraftTimer.Stop();
+        recipeDraftPending = false;
         selectedRecipe = RecipeName = named.Name;
         RefreshProfiles();
-        equipment.Save(equipment.Settings with { Recipe = named.Name });
+        equipment.Save(equipment.Settings with { Recipe = named.Name, RecipeDraft = null });
         ProfileDialogs.Saved("рецепта", equipment.SettingsWarning);
     }
 

@@ -26,8 +26,9 @@ internal sealed class EquipmentSession : IAsyncDisposable
             : null;
         var cameraProfiles = Files.Profiles(ApplicationFiles.CameraFolder, JsonSettings.ReadCameraProfile);
         var moduleProfiles = Files.Profiles(ApplicationFiles.ModuleFolder, JsonSettings.Read<ModuleOptions>);
-        string cameraName = loaded.CameraProfile ?? "По умолчанию";
-        string moduleName = loaded.ModuleProfile ?? "По умолчанию";
+        string cameraName = cameraProfiles.ResolveInitial(loaded.CameraProfile, _ => oldCamera ?? new(
+            new CameraOptions("", 496, 532, 450), "", "169.254.205.254"));
+        string moduleName = moduleProfiles.ResolveInitial(loaded.ModuleProfile, _ => oldModule ?? new());
         CameraSettings = oldCamera ?? (cameraProfiles.Exists(cameraName) ? cameraProfiles.Read(cameraName) : new(
             new CameraOptions("", 496, 532, 450), "", "169.254.205.254"));
         ModuleSettings = oldModule ?? (moduleProfiles.Exists(moduleName) ? moduleProfiles.Read(moduleName) : new());
@@ -263,7 +264,8 @@ internal sealed record LocalConfig(
     string? Recipe = null, string? Detectors = null,
     int CaptureCycleHours = 6, bool SaveGood = false, bool SaveBad = true, bool SaveDuplicate = true,
     string? CameraProfile = null, string? ModuleProfile = null, DefectSettings? DetectorDraft = null, DefectType[]? EnabledDetectors = null,
-    DateTimeOffset? CycleStartedAt = null, string DisplayMode = "Все", bool MonitorCamera = true, bool MonitorModule = true)
+    DateTimeOffset? CycleStartedAt = null, string DisplayMode = "Все", bool MonitorCamera = true, bool MonitorModule = true,
+    CapRecipe? RecipeDraft = null)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CameraSerial { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CameraAddress { get; init; }

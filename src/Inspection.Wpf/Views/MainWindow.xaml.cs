@@ -42,7 +42,7 @@ public partial class MainWindow : Window
             _ => null
         };
         if (path?.StartsWith("Vision.Recipe.", StringComparison.Ordinal) == true)
-            model.Vision.QueueRecipePreview();
+            model.Vision.RecipeEdited();
         else if (path?.StartsWith("Vision.Settings.", StringComparison.Ordinal) == true)
             model.Vision.QueueDetectorPreview();
     }

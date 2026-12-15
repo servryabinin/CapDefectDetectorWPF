@@ -451,6 +451,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             return;
         closing = true;
         timer.Stop();
+        Vision.FlushRecipeDraft();
         Reports.Dispose();
         session.FrameReceived -= OnCameraFrameReceived;
         Notify();

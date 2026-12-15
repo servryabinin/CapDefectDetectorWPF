@@ -146,6 +146,7 @@ internal static class JsonSettings
 
 internal sealed class Profiles<T>(string directory, Func<string, T?> read) where T : class
 {
+    public const string DefaultName = "По умолчанию";
     public string DirectoryPath { get; } = directory;
 
     public IReadOnlyList<string> Names() => Directory.Exists(DirectoryPath)
@@ -156,6 +157,20 @@ internal sealed class Profiles<T>(string directory, Func<string, T?> read) where
     public T Read(string name) => read(FilePath(name)) ?? throw new InvalidDataException("Файл настроек пуст.");
 
     public bool Exists(string name) => File.Exists(FilePath(name));
+
+    public string ResolveInitial(string? preferred, Func<string, T> createDefault)
+    {
+        var names = Names();
+        if (preferred is not null && names.FirstOrDefault(name =>
+                string.Equals(name, preferred, StringComparison.OrdinalIgnoreCase)) is { } selected)
+            return selected;
+        if (names.FirstOrDefault(name => string.Equals(name, DefaultName, StringComparison.OrdinalIgnoreCase)) is { } existing)
+            return existing;
+        if (names.Count > 0)
+            return names[0];
+        Write(DefaultName, createDefault(DefaultName));
+        return DefaultName;
+    }
 
     public void Write(string name, T profile, bool overwrite = false) =>
         JsonSettings.Write(FilePath(name), profile, overwrite);
