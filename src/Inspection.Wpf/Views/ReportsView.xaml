@@ -11,15 +11,16 @@
             <Setter Property="CanUserResizeRows" Value="False"/>
             <Setter Property="HeadersVisibility" Value="Column"/>
             <Setter Property="GridLinesVisibility" Value="All"/>
-            <Setter Property="HorizontalGridLinesBrush" Value="#D6DCE5"/>
-            <Setter Property="VerticalGridLinesBrush" Value="#D6DCE5"/>
-            <Setter Property="RowHeight" Value="30"/>
+            <Setter Property="HorizontalGridLinesBrush" Value="#7A7A7A"/>
+            <Setter Property="VerticalGridLinesBrush" Value="#7A7A7A"/>
+            <Setter Property="BorderBrush" Value="#7A7A7A"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CanUserReorderColumns" Value="False"/>
+            <Setter Property="SelectionUnit" Value="Cell"/>
+            <Setter Property="RowHeight" Value="34"/>
+            <Setter Property="ColumnHeaderHeight" Value="30"/>
         </Style>
         <Style TargetType="DataGridColumnHeader">
-            <Setter Property="Background" Value="#0455BF"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="Padding" Value="4,7"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="ContentTemplate">
                 <Setter.Value>
@@ -32,16 +33,21 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
     </UserControl.Resources>
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="12">
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                 <TextBlock Text="Дата отчёта" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,10,0"/>
                 <ComboBox ItemsSource="{Binding Reports.Dates}" SelectedItem="{Binding Reports.SelectedDate}"
                           Width="150" Height="28"/>
-            </StackPanel>
-            <TextBlock Text="{Binding Reports.EmptyMessage}" Foreground="#667085" Margin="0,0,0,8"/>
+        </StackPanel>
+        <StackPanel Grid.Row="1">
+            <TextBlock Text="{Binding Reports.EmptyMessage}" Foreground="#667085" Margin="0,0,0,4"/>
             <TextBlock Text="Сводка за день" Foreground="#0455BF" FontWeight="Bold" Margin="0,0,0,5"/>
-            <DataGrid ItemsSource="{Binding Reports.SummaryRows}" Margin="0,0,0,14">
+            <DataGrid ItemsSource="{Binding Reports.SummaryRows}" Margin="0,0,0,8">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Время и дата начала" Binding="{Binding StartedAt}" Width="1.5*" ElementStyle="{StaticResource CenteredCell}"/>
                     <DataGridTextColumn Header="Общее кол-во крышек, шт" Binding="{Binding Total}" Width="*" ElementStyle="{StaticResource CenteredCell}"/>
@@ -52,17 +58,19 @@
                 </DataGrid.Columns>
             </DataGrid>
             <TextBlock Text="Дефекты" Foreground="#0455BF" FontWeight="Bold" Margin="0,0,0,5"/>
-            <DataGrid ItemsSource="{Binding Reports.Defects}" Margin="0,0,0,14">
+            <DataGrid ItemsSource="{Binding Reports.Defects}" Margin="0,0,0,8">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Название дефекта" Binding="{Binding Name}" Width="2*"/>
                     <DataGridTextColumn Header="Количество, шт" Binding="{Binding Count}" Width="*" ElementStyle="{StaticResource CenteredCell}"/>
                     <DataGridTextColumn Header="Процент, %" Binding="{Binding Percent, StringFormat=F2}" Width="*" ElementStyle="{StaticResource CenteredCell}"/>
                 </DataGrid.Columns>
             </DataGrid>
-            <GroupBox Header="Доля дефектов" Foreground="#0455BF" FontWeight="Bold" Padding="8">
+        </StackPanel>
+            <GroupBox Grid.Row="2" Header="Доля дефектов" Foreground="#0455BF" FontWeight="Bold" Padding="8">
                 <Grid Margin="6,14,6,6">
+                    <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
-                    <reports:DefectPieChart Items="{Binding Reports.Defects}" Height="240"/>
+                    <reports:DefectPieChart Items="{Binding Reports.Defects}" MinHeight="100"/>
                     <ItemsControl Grid.Column="1" ItemsSource="{Binding Reports.Defects}" VerticalAlignment="Center" Margin="8,0,0,0">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -75,9 +83,9 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding Reports.ChartNote}"
+                               TextWrapping="Wrap" Foreground="#667085" FontWeight="Normal" Margin="0,6,0,0"/>
                 </Grid>
             </GroupBox>
-            <TextBlock Text="{Binding Reports.ChartNote}" TextWrapping="Wrap" Foreground="#667085" Margin="0,6,0,0"/>
-        </StackPanel>
-    </ScrollViewer>
+    </Grid>
 </UserControl>
