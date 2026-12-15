@@ -6,8 +6,11 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="860" d:DesignHeight="720"
         Background="White" FontFamily="Segoe UI" FontSize="12">
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="16">
+        <Grid Margin="16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/><RowDefinition Height="*"/>
+                <RowDefinition Height="44"/><RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
             <GroupBox Header="Подключение модуля" FontWeight="Bold" Padding="18">
                 <Grid Margin="12,20,12,10">
                     <Grid.ColumnDefinitions>
@@ -33,22 +36,32 @@
                 </Grid>
             </GroupBox>
 
-            <Grid Margin="0,12,0,0">
-                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="34"/></Grid.RowDefinitions>
-            <DataGrid ItemsSource="{Binding ModuleRegisterRows}"
-                      Height="{Binding ModuleTableHeight}" RowHeight="34" ColumnHeaderHeight="30"
+            <DataGrid Grid.Row="1" Margin="0,12,0,0" ItemsSource="{Binding ModuleRegisterRows}"
+                      RowHeight="34" ColumnHeaderHeight="30"
                       AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
                       CanUserReorderColumns="False" CanUserResizeRows="False" HeadersVisibility="Column"
                       GridLinesVisibility="All" HorizontalGridLinesBrush="#7A7A7A" VerticalGridLinesBrush="#7A7A7A"
                       BorderBrush="#7A7A7A" BorderThickness="1" SelectionUnit="Cell"
-                      ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                      ScrollViewer.VerticalScrollBarVisibility="Auto">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="Параметр" Binding="{Binding Name}" IsReadOnly="True" Width="2.2*"/>
+                    <DataGridTextColumn Header="Параметр модуля" Binding="{Binding IndentedName}" IsReadOnly="True" Width="2*">
+                        <DataGridTextColumn.CellStyle>
+                            <Style TargetType="DataGridCell">
+                                <Setter Property="FontWeight" Value="Normal"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsCategory}" Value="True">
+                                        <Setter Property="FontWeight" Value="Bold"/>
+                                        <Setter Property="Foreground" Value="#0057D9"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGridTextColumn.CellStyle>
+                    </DataGridTextColumn>
                     <DataGridTemplateColumn Header="Значение" Width="1.3*">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <Grid Margin="2">
-                                    <TextBlock x:Name="Signal" Text="{Binding Value}" VerticalAlignment="Center" Margin="6,0" Visibility="Collapsed"/>
+                                    <TextBlock x:Name="Signal" Text="{Binding Value}" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed"/>
                                     <CheckBox x:Name="Flag" IsChecked="{Binding BooleanValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed"/>
                                     <Grid x:Name="Number">
                                         <controls:NumericInput Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Maximum="65535" Increment="1" Margin="2" VerticalContentAlignment="Center"/>
@@ -63,6 +76,9 @@
                                         <Setter TargetName="Flag" Property="Visibility" Value="Visible"/>
                                         <Setter TargetName="Number" Property="Visibility" Value="Collapsed"/>
                                     </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsCategory}" Value="True">
+                                        <Setter TargetName="Number" Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
                                 </DataTemplate.Triggers>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
@@ -70,27 +86,31 @@
                     <DataGridTemplateColumn Header="Регистр" Width="*">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <controls:NumericInput Text="{Binding Register, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Maximum="65535" Increment="1" Margin="2" VerticalContentAlignment="Center"/>
+                                <Grid>
+                                    <controls:NumericInput x:Name="RegisterInput" Text="{Binding Register, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Maximum="65535" Increment="1" Margin="2" VerticalContentAlignment="Center"/>
+                                </Grid>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsCategory}" Value="True">
+                                        <Setter TargetName="RegisterInput" Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
                 </DataGrid.Columns>
             </DataGrid>
-                <Border Grid.Row="1" BorderBrush="#7A7A7A" BorderThickness="1,0,1,1" Background="#F1F1F1">
-                    <TextBlock Text="{Binding ModuleStatus}" Foreground="{Binding ModuleStatusBrush}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                </Border>
-            </Grid>
-
-            <Grid Margin="0,12,0,0">
+            <Grid Grid.Row="2" Margin="0,8,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-                <Button Content="Расчёт расстояний…" Command="{Binding CalibrateEncoder}" Height="40" Margin="0,0,6,0"/>
-                <Button Grid.Column="1" Content="Применить" Command="{Binding RememberModule}" Height="40" Margin="6,0,0,0"/>
+                <Button Content="Расчет расстояний линии" Command="{Binding CalibrateEncoder}" Margin="0,0,6,0"/>
+                <TextBlock Grid.Column="1" Text="{Binding ModuleStatus}" Foreground="{Binding ModuleStatusBrush}" FontWeight="Bold" Margin="6,0" VerticalAlignment="Center"/>
+                <Button Grid.Column="2" Content="Применить" Command="{Binding RememberModule}" Margin="6,0,0,0"/>
             </Grid>
 
-            <GroupBox Header="Сохранение настроек модуля" FontWeight="Bold" Padding="18" Margin="0,12,0,0" MinHeight="104">
+            <GroupBox Grid.Row="3" Header="Сохранение настроек модуля" FontWeight="Bold" Padding="18" Margin="0,12,0,0" MinHeight="104">
                 <Grid Margin="12,18,12,10">
                     <Grid.RowDefinitions><RowDefinition Height="32"/><RowDefinition Height="32"/></Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
@@ -105,6 +125,5 @@
                     <Button Grid.Row="1" Grid.Column="2" Content="Сохранить" Command="{Binding SaveModuleProfile}" Height="28"/>
                 </Grid>
             </GroupBox>
-        </StackPanel>
-    </ScrollViewer>
+        </Grid>
 </UserControl>

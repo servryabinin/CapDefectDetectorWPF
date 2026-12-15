@@ -6,7 +6,8 @@ namespace Inspection.Wpf.Equipment;
 internal enum ModuleRegisterKey
 {
     Pulse, CameraOffset, RejectOffset, RejectEnabled, SoundEnabled,
-    ConnectTest, QualitySignal, StartRecognition, ApplicationActive
+    ConnectTest, QualitySignal, StartRecognition, ApplicationActive,
+    PhotographyGroup, RejectGroup, ServiceGroup, CameraTolerance, RejectTolerance
 }
 
 internal sealed class ModuleRegisterRow : INotifyPropertyChanged
@@ -28,6 +29,8 @@ internal sealed class ModuleRegisterRow : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
     public ModuleRegisterKey Key { get; }
     public string Name { get; }
+    public bool IsCategory => Key is ModuleRegisterKey.PhotographyGroup or ModuleRegisterKey.RejectGroup or ModuleRegisterKey.ServiceGroup;
+    public string IndentedName => IsCategory ? Name : "\u00A0\u00A0\u00A0\u00A0" + Name;
     public bool IsSignal { get; }
     public bool IsBoolean => Key is ModuleRegisterKey.RejectEnabled or ModuleRegisterKey.SoundEnabled;
     public bool BooleanValue
@@ -41,7 +44,7 @@ internal sealed class ModuleRegisterRow : INotifyPropertyChanged
         get => value;
         set
         {
-            if (IsSignal || this.value == value)
+            if (IsCategory || IsSignal || this.value == value)
                 return;
             this.value = value;
             OnPropertyChanged();

@@ -26,6 +26,8 @@ internal sealed partial class MainViewModel
     private int modulePulse;
     private int moduleCameraOffset;
     private int moduleRejectOffset;
+    private int moduleCameraTolerance;
+    private int moduleRejectTolerance;
 
     public IReadOnlyList<string> CameraProfileNames { get; private set; } = [];
     public IReadOnlyList<string> ModuleProfileNames { get; private set; } = [];
@@ -230,6 +232,8 @@ internal sealed partial class MainViewModel
                 ModuleRejectOffset = (int)result.RejectTicks;
                 FindModuleRow(ModuleRegisterKey.CameraOffset).Value = ModuleCameraOffset.ToString(CultureInfo.CurrentCulture);
                 FindModuleRow(ModuleRegisterKey.RejectOffset).Value = ModuleRejectOffset.ToString(CultureInfo.CurrentCulture);
+                FindModuleRow(ModuleRegisterKey.CameraTolerance).Value = ((int)result.CameraToleranceTicks).ToString(CultureInfo.CurrentCulture);
+                FindModuleRow(ModuleRegisterKey.RejectTolerance).Value = ((int)result.RejectToleranceTicks).ToString(CultureInfo.CurrentCulture);
                 SaveModule(ReadModule());
             }
             return Task.CompletedTask;
@@ -265,6 +269,8 @@ internal sealed partial class MainViewModel
         ModulePulse = module.PulseMs;
         ModuleCameraOffset = module.CameraOffset;
         ModuleRejectOffset = module.RejectOffset;
+        moduleCameraTolerance = module.CameraTolerance;
+        moduleRejectTolerance = module.RejectTolerance;
         CreateModuleRegisterRows(module.Registers ?? new Pr205RegisterMap());
         loadingModule = false;
         moduleApplied = equipment.Controller.IsConnected && equipment.ApplicationActive;
@@ -296,26 +302,35 @@ internal sealed partial class MainViewModel
             FindModuleRow(ModuleRegisterKey.SoundEnabled).RegisterValue("Разрешение звукового сигнала"),
             FindModuleRow(ModuleRegisterKey.StartRecognition).RegisterValue("Запуск анализа"),
             FindModuleRow(ModuleRegisterKey.ApplicationActive).RegisterValue("Состояние ПО"),
-            FindModuleRow(ModuleRegisterKey.QualitySignal).RegisterValue("Результат крышки"));
+            FindModuleRow(ModuleRegisterKey.QualitySignal).RegisterValue("Результат крышки"),
+            FindModuleRow(ModuleRegisterKey.CameraTolerance).RegisterValue("Допуск фотографирования"),
+            FindModuleRow(ModuleRegisterKey.RejectTolerance).RegisterValue("Допуск отбраковки"));
         return new(Flag(ModuleRegisterKey.RejectEnabled, "Разрешение отбраковки"),
             Flag(ModuleRegisterKey.SoundEnabled, "Разрешение звукового сигнала"),
             Value(ModuleRegisterKey.Pulse, "Время сдува"), Value(ModuleRegisterKey.CameraOffset, "Расстояние от датчика до камеры"),
             Value(ModuleRegisterKey.RejectOffset, "Расстояние от датчика до отбраковщика"), calibration, registers,
-            equipment.ModuleSettings.Address, equipment.ModuleSettings.Port);
+            equipment.ModuleSettings.Address, equipment.ModuleSettings.Port,
+            Value(ModuleRegisterKey.CameraTolerance, "Допуск фотографирования"),
+            Value(ModuleRegisterKey.RejectTolerance, "Допуск отбраковки"));
     }
 
     private void CreateModuleRegisterRows(Pr205RegisterMap registers)
     {
         ModuleRegisterRows.Clear();
-        Add(ModuleRegisterKey.Pulse, "Время сдува, мс", modulePulse.ToString(CultureInfo.CurrentCulture), registers.BreakingTimeRegister);
+        Add(ModuleRegisterKey.PhotographyGroup, "Настройки фотографирования", "", 0);
         Add(ModuleRegisterKey.CameraOffset, "Расстояние от датчика до камеры, шаги", moduleCameraOffset.ToString(CultureInfo.CurrentCulture), registers.CameraOffsetRegister);
+        Add(ModuleRegisterKey.CameraTolerance, "Допуск фотографирования, шаги", moduleCameraTolerance.ToString(CultureInfo.CurrentCulture), registers.CameraToleranceRegister);
+        Add(ModuleRegisterKey.RejectGroup, "Настройки отбраковки", "", 0);
         Add(ModuleRegisterKey.RejectOffset, "Расстояние от датчика до отбраковщика, шаги", moduleRejectOffset.ToString(CultureInfo.CurrentCulture), registers.BreakerOffsetRegister);
+        Add(ModuleRegisterKey.RejectTolerance, "Допуск отбраковки, шаги", moduleRejectTolerance.ToString(CultureInfo.CurrentCulture), registers.BreakerToleranceRegister);
         Add(ModuleRegisterKey.RejectEnabled, "Разрешить отбраковку", moduleRejectEnabled ? "1" : "0", registers.BreakerAllowRegister);
+        Add(ModuleRegisterKey.QualitySignal, "Сигнал качества", "—", registers.QualitySignalRegister, signal: true);
+        Add(ModuleRegisterKey.Pulse, "Время сдува, мс", modulePulse.ToString(CultureInfo.CurrentCulture), registers.BreakingTimeRegister);
+        Add(ModuleRegisterKey.ServiceGroup, "Служебные параметры", "", 0);
         Add(ModuleRegisterKey.SoundEnabled, "Разрешить звуковой сигнал", moduleSoundEnabled ? "1" : "0", registers.SoundSignalAllowRegister);
         Add(ModuleRegisterKey.ConnectTest, "Проверка соединения", "—", registers.ConnectTestRegister, signal: true);
-        Add(ModuleRegisterKey.QualitySignal, "Сигнал качества", "—", registers.QualitySignalRegister, signal: true);
         Add(ModuleRegisterKey.StartRecognition, "Анализ: запущен/отключен", "—", registers.StartRecognizeProcessingRegister, signal: true);
-        Add(ModuleRegisterKey.ApplicationActive, "ПО: включено/запущено", "—", registers.IsApplicationActiveRegister, signal: true);
+        Add(ModuleRegisterKey.ApplicationActive, "ПО: запущено/отключено", "—", registers.IsApplicationActiveRegister, signal: true);
 
         void Add(ModuleRegisterKey key, string name, string value, int register, bool signal = false) =>
             ModuleRegisterRows.Add(new ModuleRegisterRow(key, name, value, register, signal, ModuleRowChanged));
@@ -334,6 +349,8 @@ internal sealed partial class MainViewModel
                 case ModuleRegisterKey.Pulse: modulePulse = value; break;
                 case ModuleRegisterKey.CameraOffset: moduleCameraOffset = value; break;
                 case ModuleRegisterKey.RejectOffset: moduleRejectOffset = value; break;
+                case ModuleRegisterKey.CameraTolerance: moduleCameraTolerance = value; break;
+                case ModuleRegisterKey.RejectTolerance: moduleRejectTolerance = value; break;
                 case ModuleRegisterKey.RejectEnabled when value is 0 or 1: moduleRejectEnabled = value == 1; break;
                 case ModuleRegisterKey.SoundEnabled when value is 0 or 1: moduleSoundEnabled = value == 1; break;
             }

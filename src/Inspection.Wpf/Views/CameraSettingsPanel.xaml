@@ -25,7 +25,7 @@
             </Grid>
         </GroupBox>
 
-        <DataGrid Grid.Row="1" Margin="0,12,0,0" ItemsSource="{Binding CameraParameterRows}"
+        <DataGrid Grid.Row="1" Margin="0,12,0,0" ItemsSource="{Binding CameraParameterRows}" RowHeight="34" ColumnHeaderHeight="30"
                   AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
                   CanUserReorderColumns="False" CanUserResizeRows="False" HeadersVisibility="Column"
                   GridLinesVisibility="All" HorizontalGridLinesBrush="#7A7A7A" VerticalGridLinesBrush="#7A7A7A"

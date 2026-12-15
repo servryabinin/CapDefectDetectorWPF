@@ -133,13 +133,16 @@ internal sealed class EquipmentSession : IAsyncDisposable
 
     public async Task ApplyModuleAsync(ModuleOptions module)
     {
-        if (module.PulseMs is < 0 or > 65535 || module.CameraOffset is < 0 or > 65535 || module.RejectOffset is < 0 or > 65535)
+        if (module.PulseMs is < 0 or > 65535 || module.CameraOffset is < 0 or > 65535 || module.RejectOffset is < 0 or > 65535
+            || module.CameraTolerance is < 0 or > 65535 || module.RejectTolerance is < 0 or > 65535)
             throw new ArgumentOutOfRangeException(nameof(module), "Значения ПР205 должны быть от 0 до 65535.");
 
         var registers = module.Registers ?? new Pr205RegisterMap();
         ValidateRegisterMap(registers);
         await Controller.WriteRegisterAsync((ushort)registers.CameraOffsetRegister, (ushort)module.CameraOffset);
         await Controller.WriteRegisterAsync((ushort)registers.BreakerOffsetRegister, (ushort)module.RejectOffset);
+        await Controller.WriteRegisterAsync((ushort)registers.CameraToleranceRegister, (ushort)module.CameraTolerance);
+        await Controller.WriteRegisterAsync((ushort)registers.BreakerToleranceRegister, (ushort)module.RejectTolerance);
         await Controller.WriteRegisterAsync((ushort)registers.BreakingTimeRegister, (ushort)module.PulseMs);
         await Controller.WriteRegisterAsync((ushort)registers.BreakerAllowRegister, module.RejectEnabled ? (ushort)1 : (ushort)0);
         await Controller.WriteRegisterAsync((ushort)registers.SoundSignalAllowRegister, module.SoundEnabled ? (ushort)1 : (ushort)0);
@@ -181,7 +184,7 @@ internal sealed class EquipmentSession : IAsyncDisposable
         int[] values = [registers.ConnectTestRegister, registers.BreakingTimeRegister, registers.CameraOffsetRegister,
             registers.BreakerOffsetRegister, registers.BreakerAllowRegister, registers.SoundSignalAllowRegister,
             registers.StartRecognizeProcessingRegister, registers.IsApplicationActiveRegister,
-            registers.QualitySignalRegister];
+            registers.QualitySignalRegister, registers.CameraToleranceRegister, registers.BreakerToleranceRegister];
         if (values.Any(value => value is < 0 or > ushort.MaxValue) || values.Distinct().Count() != values.Length)
             throw new ArgumentException("Адреса регистров ПР205 должны быть уникальными числами от 0 до 65535.");
     }
@@ -269,7 +272,8 @@ internal sealed record LocalConfig(
 
 internal sealed record ModuleOptions(bool RejectEnabled = false, bool SoundEnabled = false,
     int PulseMs = 0, int CameraOffset = 0, int RejectOffset = 0, EncoderCalibration? Calibration = null,
-    Pr205RegisterMap? Registers = null, string Address = "10.10.69.38", int Port = 502);
+    Pr205RegisterMap? Registers = null, string Address = "10.10.69.38", int Port = 502,
+    int CameraTolerance = 0, int RejectTolerance = 0);
 
 internal sealed record CameraProfileOptions(CameraOptions Frame, string Serial, string Address,
     Dictionary<string, string>? Parameters = null);
