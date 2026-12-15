@@ -14,10 +14,10 @@
             <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
         <GroupBox Header="Состояние оборудования" Margin="0,0,4,0">
-            <views:StatusTable Rows="{Binding EquipmentStatuses}" Margin="5,12,5,4" FontWeight="Normal" Foreground="Black"/>
+            <views:StatusTable Rows="{Binding EquipmentStatuses}" Margin="10,15,8,5" FontWeight="Normal" Foreground="Black"/>
         </GroupBox>
         <GroupBox Grid.Column="1" Header="Состояние аппаратуры на линии" Margin="4,0">
-            <views:StatusTable Rows="{Binding LineStatuses}" Margin="5,12,5,4" FontWeight="Normal" Foreground="Black"/>
+            <views:StatusTable Rows="{Binding LineStatuses}" Margin="10,15,8,5" FontWeight="Normal" Foreground="Black"/>
         </GroupBox>
         <GroupBox Grid.Column="2" Header="Состояние светофора" Margin="4,0,0,0"/>
     </Grid>

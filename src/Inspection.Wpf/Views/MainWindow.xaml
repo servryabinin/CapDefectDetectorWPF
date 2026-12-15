@@ -55,7 +55,7 @@
                     <Border BorderBrush="#A0A0A0" BorderThickness="2" controls:ProportionalPanel.DesignSize="482,882">
 
                         </Border>
-                    <controls:ProportionalPanel Canvas.Left="0" Canvas.Top="0" x:Name="tableLayoutPanel19" controls:ProportionalPanel.DesignSize="478,878">
+                    <controls:ProportionalPanel Canvas.Left="2" Canvas.Top="2" x:Name="tableLayoutPanel19" controls:ProportionalPanel.DesignSize="478,878">
                         <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="511" x:Name="tableLayoutPanel2" controls:ProportionalPanel.DesignSize="472,364">
                             <Border BorderBrush="#B0B0B0" BorderThickness="1" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="472,364" />
                             <Border Canvas.Left="63" Background="#D4D4D4" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="1,364" />
@@ -128,10 +128,10 @@
                             <Button Canvas.Left="100" Canvas.Top="3" x:Name="startStreamButton" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="{Binding StreamLabel}" Command="{Binding ToggleStream}" controls:ProportionalPanel.DesignSize="104,60" />
                             <Button Canvas.Left="210" Canvas.Top="3" x:Name="recognizeButton" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#0455BF" Content="{Binding InspectionLabel}" Command="{Binding ToggleInspection}" controls:ProportionalPanel.DesignSize="96,60" />
                         </controls:ProportionalPanel>
-                        <Label Canvas.Left="0" Canvas.Top="464" x:Name="label44" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="16.00" FontWeight="Bold" Foreground="White" Background="#0455BF" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" BorderThickness="2" BorderBrush="#A0A0A0" controls:ProportionalPanel.DesignSize="478,44">
+                        <Label Canvas.Left="0" Canvas.Top="464" x:Name="label44" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="16.00" FontWeight="Bold" Foreground="White" Background="#0455BF" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" BorderThickness="0" controls:ProportionalPanel.DesignSize="478,44">
                             <TextBlock Text="Результаты работы" TextWrapping="Wrap" />
                         </Label>
-                        <Label Canvas.Left="0" Canvas.Top="0" x:Name="label2" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="16.00" FontWeight="Bold" Foreground="White" Background="#0455BF" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" BorderThickness="2" BorderBrush="#A0A0A0" controls:ProportionalPanel.DesignSize="478,44">
+                        <Label Canvas.Left="0" Canvas.Top="0" x:Name="label2" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="16.00" FontWeight="Bold" Foreground="White" Background="#0455BF" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" BorderThickness="0" controls:ProportionalPanel.DesignSize="478,44">
                             <TextBlock Text="Получение изображения и анализ" TextWrapping="Wrap" />
                         </Label>
                         <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="163" x:Name="tableLayoutPanel1" controls:ProportionalPanel.DesignSize="472,298">
@@ -164,7 +164,7 @@
                             <TextBox Canvas.Left="239" Canvas.Top="178" x:Name="percentOkCapsTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Counts.GoodPercent, StringFormat={}{0:F1}, Mode=OneWay}" IsReadOnly="True" controls:ProportionalPanel.DesignSize="230,21" />
                             <TextBox Canvas.Left="239" Canvas.Top="220" x:Name="percentNgCapsTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="{Binding Counts.BadPercent, StringFormat={}{0:F1}, Mode=OneWay}" IsReadOnly="True" controls:ProportionalPanel.DesignSize="230,21" />
                         </controls:ProportionalPanel>
-                        <Label Canvas.Left="0" Canvas.Top="116" x:Name="label34" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="16.00" FontWeight="Bold" Foreground="White" Background="#0455BF" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" BorderThickness="2" BorderBrush="#A0A0A0" controls:ProportionalPanel.DesignSize="478,44">
+                        <Label Canvas.Left="0" Canvas.Top="116" x:Name="label34" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="16.00" FontWeight="Bold" Foreground="White" Background="#0455BF" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" BorderThickness="0" controls:ProportionalPanel.DesignSize="478,44">
                             <TextBlock Text="Общая информация" TextWrapping="Wrap" />
                         </Label>
                     </controls:ProportionalPanel>
