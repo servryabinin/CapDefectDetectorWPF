@@ -27,16 +27,16 @@
                     <controls:ProportionalPanel Canvas.Left="0" Canvas.Top="0" x:Name="tableLayoutPanel17" controls:ProportionalPanel.DesignSize="368,141">
                         <Image Canvas.Left="3" Canvas.Top="3" x:Name="pictureBox2" Source="/Inspection.Wpf;component/Assets/profile.png" Stretch="Uniform" controls:ProportionalPanel.DesignSize="121,135" />
                         <controls:ProportionalPanel Canvas.Left="130" Canvas.Top="3" x:Name="tableLayoutPanel18" controls:ProportionalPanel.DesignSize="235,135">
-                            <Button Canvas.Left="3" Canvas.Top="93" x:Name="changeProfileBt" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Сменить профиль" IsEnabled="False" controls:ProportionalPanel.DesignSize="229,39" />
+                            <Button Canvas.Left="3" Canvas.Top="93" x:Name="changeProfileBt" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Сменить профиль" Click="ChangeProfile" controls:ProportionalPanel.DesignSize="229,39" />
                             <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel11" controls:ProportionalPanel.DesignSize="229,84">
-                                <Label FontWeight="Normal" Canvas.Left="3" Canvas.Top="14" x:Name="label9" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="77,13">
+                                <Label FontWeight="Normal" Canvas.Left="3" Canvas.Top="14" x:Name="label9" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="77,13">
                                     <TextBlock Text="Профиль:" TextWrapping="Wrap" />
                                 </Label>
-                                <Label FontWeight="Normal" Canvas.Left="3" Canvas.Top="50" x:Name="label10" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="77,26">
+                                <Label FontWeight="Normal" Canvas.Left="3" Canvas.Top="50" x:Name="label10" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="77,26">
                                     <TextBlock Text="Время до выхода, с:" TextWrapping="Wrap" />
                                 </Label>
-                                <TextBox FontWeight="Normal" Canvas.Left="86" Canvas.Top="10" x:Name="profileStatusTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="" IsReadOnly="True" controls:ProportionalPanel.DesignSize="140,21" />
-                                <TextBox FontWeight="Normal" Canvas.Left="86" Canvas.Top="52" x:Name="timeLeftTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="10.40" Text="" IsReadOnly="True" controls:ProportionalPanel.DesignSize="140,21" />
+                                <TextBox FontWeight="Normal" Canvas.Left="86" Canvas.Top="10" x:Name="profileStatusTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Text="{Binding ProfileName, Mode=OneWay}" IsReadOnly="True" controls:ProportionalPanel.DesignSize="140,21" />
+                                <TextBox FontWeight="Normal" Canvas.Left="86" Canvas.Top="52" x:Name="timeLeftTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Text="{Binding RoleSecondsRemaining, Mode=OneWay}" IsReadOnly="True" controls:ProportionalPanel.DesignSize="140,21" />
                             </controls:ProportionalPanel>
                         </controls:ProportionalPanel>
                     </controls:ProportionalPanel>

@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Inspection.Camera;
 using Inspection.Wpf.Settings;
+using Inspection.Wpf.Security;
 using Inspection.Wpf.Vision;
 
 namespace Inspection.Wpf.Equipment;
@@ -36,6 +37,11 @@ internal sealed class EquipmentSession : IAsyncDisposable
             startupTime.Hour, startupTime.Minute, 0, startupTime.Offset);
         Settings = loaded with
         {
+            AdminPasswordHash = !string.IsNullOrEmpty(loaded.AdminPassword)
+                ? AdminPassword.Hash(loaded.AdminPassword)
+                : loaded.AdminPasswordHash ?? AdminPassword.Hash("admin"),
+            AdminPassword = null,
+            AdminSessionSeconds = loaded.AdminSessionSeconds > 0 ? loaded.AdminSessionSeconds : 300,
             Recipe = recipeName,
             Detectors = detectorName,
             CameraProfile = cameraName,
@@ -276,6 +282,9 @@ internal sealed record LocalConfig(
     DateTimeOffset? CycleStartedAt = null, string DisplayMode = "Все", bool MonitorCamera = true, bool MonitorModule = true,
     CapRecipe? RecipeDraft = null)
 {
+    public int AdminSessionSeconds { get; init; } = 300;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? AdminPassword { get; init; }
+    public string? AdminPasswordHash { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CameraSerial { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CameraAddress { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ControllerAddress { get; init; }

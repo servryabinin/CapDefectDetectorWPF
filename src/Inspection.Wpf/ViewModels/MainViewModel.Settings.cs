@@ -70,6 +70,8 @@ internal sealed partial class MainViewModel
 
     public async Task LoadCameraParametersAsync()
     {
+        if (!IsAdministrator)
+            return;
         await RunAsync(async () =>
         {
             var parameters = await equipment.Camera.ReadParametersAsync();
@@ -124,7 +126,7 @@ internal sealed partial class MainViewModel
         get => selectedCameraProfile;
         set
         {
-            if (value is null || value == selectedCameraProfile)
+            if (!IsAdministrator || value is null || value == selectedCameraProfile)
                 return;
             _ = RunAsync(async () =>
             {
@@ -187,6 +189,7 @@ internal sealed partial class MainViewModel
 
         settingsCommands.Add(new(() => RunAsync(() =>
         {
+            RequireCameraAdministrator();
             var profile = equipment.CameraSettings with { Parameters = GetCameraParameterValues() };
             var name = CameraProfileName.Trim();
             if (!ProfileDialogs.Save(cameraProfiles, name, profile, "камеры"))
@@ -196,7 +199,7 @@ internal sealed partial class MainViewModel
             equipment.SelectCameraProfile(name, profile);
             ProfileDialogs.Saved("камеры", equipment.SettingsWarning);
             return Task.CompletedTask;
-        }), () => CanEdit));
+        }), () => CanEdit && IsAdministrator));
         settingsCommands.Add(new(() => RunAsync(() =>
         {
             var profile = ReadModule();

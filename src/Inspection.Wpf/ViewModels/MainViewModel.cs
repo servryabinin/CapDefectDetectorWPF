@@ -62,7 +62,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             new(() => RunAsync(() => { configureController(); return Task.CompletedTask; }), () => Idle),
             new(() => RunAsync(ToggleStreamAsync), () => Idle && Connected),
             new(() => RunAsync(() => OpenImageAsync(image => Preview = image)), () => Idle && !running),
-            new(() => RunAsync(ApplyCameraSettingsAsync), () => Idle && Connected && !running),
+            new(() => RunAsync(ApplyCameraSettingsAsync), () => Idle && Connected && !running && IsAdministrator),
             new(() => RunAsync(() => OpenImageAsync(image => Vision.SetRecipeImage((BitmapSource)image))), () => Idle),
             new(() => RunAsync(() => OpenImageAsync(image => Vision.SetTestImage((BitmapSource)image))), () => Idle),
             new(() => RunAsync(() => CaptureSetupAsync(image => Vision.SetRecipeImage(image))), () => Idle),
@@ -201,6 +201,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
 
     private async Task ApplyCameraSettingsAsync()
     {
+        RequireCameraAdministrator();
         var cameraFrame = equipment.CameraSettings.Frame;
         var parameters = CameraParameterRows.Where(row => row.IsWritable && row.Type is not "ICommand")
             .ToDictionary(row => row.Name, row => row.Value, StringComparer.Ordinal);
@@ -309,6 +310,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
 
     private void RenderPreview()
     {
+        UpdateRoleTime();
         UpdateModuleSignalRows(inspection is not null);
         if (inspection is not null && !connectionLossHandling)
         {

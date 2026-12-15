@@ -47,6 +47,9 @@ public partial class MainWindow : Window
             model.Vision.QueueDetectorPreview();
     }
 
+    private void ChangeProfile(object sender, RoutedEventArgs e) =>
+        new RoleWindow(model) { Owner = this }.ShowDialog();
+
     protected override async void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
