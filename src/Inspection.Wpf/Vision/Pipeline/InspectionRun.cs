@@ -23,11 +23,11 @@ internal sealed class InspectionRun : IAsyncDisposable
 
     public InspectionRun(CameraSession camera, CapRecipe recipe, Func<DefectSettings> getSettings, Func<DefectType[]> getEnabled,
         ImageArchive archive, Func<LocalConfig> archiveOptions, Func<bool, Task> reportQuality,
-        InspectionCounts initialCounts)
+        InspectionCounts initialCounts, Action<DateTimeOffset, IReadOnlyCollection<DefectType>> recordReport)
     {
         this.camera = camera;
         counts = initialCounts;
-        Completion = Task.Run(() => ProcessAsync(recipe, getSettings, getEnabled, archive, archiveOptions, reportQuality));
+        Completion = Task.Run(() => ProcessAsync(recipe, getSettings, getEnabled, archive, archiveOptions, reportQuality, recordReport));
         camera.FrameReceived += Enqueue;
     }
 
@@ -42,7 +42,8 @@ internal sealed class InspectionRun : IAsyncDisposable
     }
 
     private async Task ProcessAsync(CapRecipe recipe, Func<DefectSettings> getSettings, Func<DefectType[]> getEnabled,
-        ImageArchive archive, Func<LocalConfig> archiveOptions, Func<bool, Task> reportQuality)
+        ImageArchive archive, Func<LocalConfig> archiveOptions, Func<bool, Task> reportQuality,
+        Action<DateTimeOffset, IReadOnlyCollection<DefectType>> recordReport)
     {
         var recent = new HashSet<(ulong, ulong)>();
         var order = new Queue<(ulong, ulong)>();
@@ -74,6 +75,7 @@ internal sealed class InspectionRun : IAsyncDisposable
                 frameTimer.Stop();
                 if (!duplicate)
                 {
+                    recordReport(DateTimeOffset.Now, defects);
                     try { await reportQuality(defects.Count == 0).ConfigureAwait(false); }
                     catch (Exception ex) { System.Diagnostics.Trace.TraceError("Не удалось отправить статус качества в ПР205: {0}", ex); }
                 }

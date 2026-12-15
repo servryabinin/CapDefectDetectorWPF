@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using Inspection.Wpf.Equipment;
 using Inspection.Wpf.Archive;
+using Inspection.Wpf.Reports;
 using Inspection.Wpf.Vision;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -23,6 +24,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     private bool lastCameraStatus;
     private bool Connected => session.IsConnected;
     private readonly EquipmentSession equipment;
+    private readonly DailyReportStore reportStore;
     private bool running;
     private bool closing;
     private CameraFrame? displayedFrame;
@@ -37,6 +39,8 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     public MainViewModel(EquipmentSession equipment, Action configureCamera, Action configureController, Func<DetectorEditor, bool> showEditor, Action validateInputs, Func<EncoderCalibration, EncoderCalibration?> calibrate)
     {
         this.equipment = equipment;
+        reportStore = new DailyReportStore(Path.Combine(equipment.Files.SettingsFolder, "Reports"));
+        Reports = new ReportWorkspace(reportStore);
         Vision = new VisionWorkspace(equipment, showEditor, validateInputs, CaptureSetupImageAsync);
         InitializeSettings(calibrate);
         session = equipment.Camera;
@@ -69,6 +73,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     }
 
     public VisionWorkspace Vision { get; }
+    public ReportWorkspace Reports { get; }
     public event PropertyChangedEventHandler? PropertyChanged;
     public ICommand Connect => commands[0];
     public ICommand ConnectController => commands[1];
@@ -234,7 +239,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             await equipment.SetAnalysisActiveAsync(true);
             try
             {
-                inspection = Vision.BeginInspection(session, Counts);
+                inspection = Vision.BeginInspection(session, Counts, reportStore.Record);
                 Vision.SetAnalyzing(true);
                 displayedInspectionSequence = 0;
                 displayedInspectionMode = "";
@@ -404,12 +409,14 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             return;
         closing = true;
         timer.Stop();
+        Reports.Dispose();
         session.FrameReceived -= OnCameraFrameReceived;
         Notify();
         if (operation != null)
             await operation;
         try { await StopInspectionAsync(); }
         catch (Exception ex) { System.Diagnostics.Trace.TraceError(ex.ToString()); }
+        await reportStore.DisposeAsync();
         try { await equipment.DisposeAsync(); }
         catch (Exception ex) { System.Diagnostics.Trace.TraceError(ex.ToString()); }
     }

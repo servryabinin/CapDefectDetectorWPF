@@ -334,7 +334,8 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         NotifyPreviews();
     }
 
-    public InspectionRun BeginInspection(CameraSession camera, InspectionCounts initialCounts)
+    public InspectionRun BeginInspection(CameraSession camera, InspectionCounts initialCounts,
+        Action<DateTimeOffset, IReadOnlyCollection<DefectType>> recordReport)
     {
         validateInputs();
         var snapshot = recipe with { };
@@ -345,7 +346,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         InspectionProcessor.Validate(snapshot);
         InspectionProcessor.Validate(detectors);
         return new InspectionRun(camera, snapshot, GetAnalysisSettings, EnabledDetectors, archive,
-            () => equipment.Settings, equipment.SendQualitySignalAsync, initialCounts);
+            () => equipment.Settings, equipment.SendQualitySignalAsync, initialCounts, recordReport);
     }
 
     public void SetAnalyzing(bool value)

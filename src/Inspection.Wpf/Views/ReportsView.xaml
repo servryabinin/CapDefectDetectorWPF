@@ -1,0 +1,83 @@
+<UserControl x:Class="Inspection.Wpf.ReportsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:reports="clr-namespace:Inspection.Wpf.Reports"
+    Background="White" FontFamily="Segoe UI" FontSize="12">
+    <UserControl.Resources>
+        <Style TargetType="DataGrid">
+            <Setter Property="AutoGenerateColumns" Value="False"/>
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="CanUserAddRows" Value="False"/>
+            <Setter Property="CanUserResizeRows" Value="False"/>
+            <Setter Property="HeadersVisibility" Value="Column"/>
+            <Setter Property="GridLinesVisibility" Value="All"/>
+            <Setter Property="HorizontalGridLinesBrush" Value="#D6DCE5"/>
+            <Setter Property="VerticalGridLinesBrush" Value="#D6DCE5"/>
+            <Setter Property="RowHeight" Value="30"/>
+        </Style>
+        <Style TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="#0455BF"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Padding" Value="4,7"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="ContentTemplate">
+                <Setter.Value>
+                    <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" TextAlignment="Center"/></DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="CenteredCell" TargetType="TextBlock">
+            <Setter Property="TextAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="12">
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                <TextBlock Text="Дата отчёта" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,10,0"/>
+                <ComboBox ItemsSource="{Binding Reports.Dates}" SelectedItem="{Binding Reports.SelectedDate}"
+                          Width="150" Height="28"/>
+            </StackPanel>
+            <TextBlock Text="{Binding Reports.EmptyMessage}" Foreground="#667085" Margin="0,0,0,8"/>
+            <TextBlock Text="Сводка за день" Foreground="#0455BF" FontWeight="Bold" Margin="0,0,0,5"/>
+            <DataGrid ItemsSource="{Binding Reports.SummaryRows}" Margin="0,0,0,14">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Время и дата начала" Binding="{Binding StartedAt}" Width="1.5*" ElementStyle="{StaticResource CenteredCell}"/>
+                    <DataGridTextColumn Header="Общее кол-во крышек, шт" Binding="{Binding Total}" Width="*" ElementStyle="{StaticResource CenteredCell}"/>
+                    <DataGridTextColumn Header="Кол-во OK, шт" Binding="{Binding Good}" Width="*" ElementStyle="{StaticResource CenteredCell}"/>
+                    <DataGridTextColumn Header="Кол-во NG, шт" Binding="{Binding Bad}" Width="*" ElementStyle="{StaticResource CenteredCell}"/>
+                    <DataGridTextColumn Header="Процент OK, %" Binding="{Binding GoodPercent, StringFormat=F2}" Width="*" ElementStyle="{StaticResource CenteredCell}"/>
+                    <DataGridTextColumn Header="Процент NG, %" Binding="{Binding BadPercent, StringFormat=F2}" Width="*" ElementStyle="{StaticResource CenteredCell}"/>
+                </DataGrid.Columns>
+            </DataGrid>
+            <TextBlock Text="Дефекты" Foreground="#0455BF" FontWeight="Bold" Margin="0,0,0,5"/>
+            <DataGrid ItemsSource="{Binding Reports.Defects}" Margin="0,0,0,14">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Название дефекта" Binding="{Binding Name}" Width="2*"/>
+                    <DataGridTextColumn Header="Количество, шт" Binding="{Binding Count}" Width="*" ElementStyle="{StaticResource CenteredCell}"/>
+                    <DataGridTextColumn Header="Процент, %" Binding="{Binding Percent, StringFormat=F2}" Width="*" ElementStyle="{StaticResource CenteredCell}"/>
+                </DataGrid.Columns>
+            </DataGrid>
+            <GroupBox Header="Доля дефектов" Foreground="#0455BF" FontWeight="Bold" Padding="8">
+                <Grid Margin="6,14,6,6">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+                    <reports:DefectPieChart Items="{Binding Reports.Defects}" Height="240"/>
+                    <ItemsControl Grid.Column="1" ItemsSource="{Binding Reports.Defects}" VerticalAlignment="Center" Margin="8,0,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" Margin="0,4">
+                                    <Border Background="{Binding Color}" Width="12" Height="12" Margin="0,0,6,0"/>
+                                    <TextBlock Foreground="Black" FontWeight="Normal">
+                                        <Run Text="{Binding Name}"/><Run Text=" · "/><Run Text="{Binding Percent, StringFormat=F2}"/><Run Text="%"/>
+                                    </TextBlock>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Grid>
+            </GroupBox>
+            <TextBlock Text="{Binding Reports.ChartNote}" TextWrapping="Wrap" Foreground="#667085" Margin="0,6,0,0"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

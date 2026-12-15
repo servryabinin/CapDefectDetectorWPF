@@ -32,6 +32,7 @@
                 <TabItem x:Name="tabPage3" Header="Настройка параметров дефектов" Content="{Binding}" ContentTemplate="{StaticResource DefectSettingsView}" />
                 <TabItem x:Name="tabPage1" Header="Настройки аппаратуры"><views:HardwareSettingsView /></TabItem>
                 <TabItem x:Name="tabPage2" Header="Настройки сохранения" Content="{Binding}" ContentTemplate="{StaticResource SavingSettingsView}" />
+                <TabItem Header="Отчёты"><views:ReportsView /></TabItem>
             </TabControl>
             <controls:ProportionalPanel Canvas.Left="1104" Canvas.Top="3" x:Name="tableLayoutPanel15" controls:ProportionalPanel.DesignSize="626,151">
                 <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="panel1" controls:ProportionalPanel.DesignSize="372,145">
