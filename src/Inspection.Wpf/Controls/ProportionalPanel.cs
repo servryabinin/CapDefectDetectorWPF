@@ -63,6 +63,12 @@ public sealed class ProportionalPanel : Panel
         var element = GetDesignSize(child);
         double x = Canvas.GetLeft(child);
         double y = Canvas.GetTop(child);
+        if (child is ComboBox && element.Height is > 0 and < 26)
+        {
+            double extra = 26 - element.Height;
+            y = (double.IsNaN(y) ? 0 : y) - extra / 2;
+            element.Height = 26;
+        }
         // Give enlarged text a little more vertical space in the original compact layouts.
         if (GetDesignFontSize(child) is >= 12.5 and < 16)
         {
