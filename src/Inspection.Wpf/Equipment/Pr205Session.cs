@@ -5,11 +5,17 @@ using System.Net.Sockets;
 
 namespace Inspection.Wpf.Equipment;
 
+internal sealed record LineStatus(LineEquipmentState Sensor, LineEquipmentState Encoder);
+
 internal sealed class Pr205Session : IAsyncDisposable
 {
     private Link? link;
     public bool IsConnected => link is { Poll.IsCompleted: false, Connected: true };
     public string? Error => link?.Error;
+    public LineStatus LineStatus => link is { Connected: true } current
+        ? current.LineStatus : new(LineEquipmentState.Unknown, LineEquipmentState.Unknown);
+
+    public void ConfigureLineRegisters(ushort sensor, ushort encoder) => link?.ConfigureLineRegisters(sensor, encoder);
 
     public async Task ConnectAsync(IPAddress address, int port, ushort connectTestRegister = 16403)
     {
@@ -68,7 +74,9 @@ internal sealed class Pr205Session : IAsyncDisposable
     public Task WriteRegisterAsync(ushort register, ushort value) =>
         link?.WriteRegisterAsync(register, value) ?? Task.FromException(new InvalidOperationException("ПР205 не подключён."));
 
-    private static async Task ReadStatusAsync(TcpClient client, ushort transaction, ushort statusRegister, CancellationToken token)
+    private sealed class ModbusRegisterException(string message) : IOException(message);
+
+    private static async Task<ushort> ReadStatusAsync(TcpClient client, ushort transaction, ushort statusRegister, CancellationToken token)
     {
         byte[] request = [0, 0, 0, 0, 0, 6, UnitId, ReadHoldingRegisters, 0, 0, 0, 1];
         BinaryPrimitives.WriteUInt16BigEndian(request, transaction);
@@ -87,9 +95,10 @@ internal sealed class Pr205Session : IAsyncDisposable
         byte[] response = new byte[length - 1];
         await stream.ReadExactlyAsync(response, token);
         if (length == 3 && response[0] == (ReadHoldingRegisters | 0x80))
-            throw new IOException($"ПР205 отклонил чтение регистра {statusRegister} (Modbus 0x{response[1]:X2}).");
+            throw new ModbusRegisterException($"ПР205 отклонил чтение регистра {statusRegister} (Modbus 0x{response[1]:X2}).");
         if (length != 5 || response[0] != ReadHoldingRegisters || response[1] != 2)
             throw new IOException("Некорректный ответ Modbus TCP на чтение регистра.");
+        return BinaryPrimitives.ReadUInt16BigEndian(response.AsSpan(2));
     }
 
     public async ValueTask DisposeAsync()
@@ -107,6 +116,16 @@ internal sealed class Pr205Session : IAsyncDisposable
         private readonly CancellationTokenSource stop = new();
         private readonly SemaphoreSlim io = new(1, 1);
         private ushort transaction = 1;
+        private sealed record LineRegisters(ushort Sensor, ushort Encoder);
+        private volatile LineRegisters lineRegisters = new(16414, 16415);
+        private volatile LineStatus lineStatus = new(LineEquipmentState.Unknown, LineEquipmentState.Unknown);
+        public LineStatus LineStatus => lineStatus;
+
+        public void ConfigureLineRegisters(ushort sensor, ushort encoder)
+        {
+            lineRegisters = new(sensor, encoder);
+            lineStatus = new(LineEquipmentState.Unknown, LineEquipmentState.Unknown);
+        }
 
         public Link(TcpClient client, IPAddress address, int port, ushort connectTestRegister)
         {
@@ -132,11 +151,26 @@ internal sealed class Pr205Session : IAsyncDisposable
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
                 timeout.CancelAfter(TimeSpan.FromSeconds(2));
                 await ReadStatusAsync(client, unchecked(++transaction), ConnectTestRegister, timeout.Token).ConfigureAwait(false);
+                var registers = lineRegisters;
+                async Task<LineEquipmentState> ReadLineAsync(ushort register)
+                {
+                    try
+                    {
+                        ushort value = await ReadStatusAsync(client, unchecked(++transaction), register, timeout.Token).ConfigureAwait(false);
+                        return value switch { 0 => LineEquipmentState.Healthy, 1 => LineEquipmentState.Fault, _ => LineEquipmentState.Unknown };
+                    }
+                    catch (ModbusRegisterException) { return LineEquipmentState.Unknown; }
+                }
+                var sensor = await ReadLineAsync(registers.Sensor).ConfigureAwait(false);
+                var encoder = await ReadLineAsync(registers.Encoder).ConfigureAwait(false);
+                if (ReferenceEquals(registers, lineRegisters))
+                    lineStatus = new(sensor, encoder);
             }
             catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or InvalidOperationException)
             {
                 Error = ex is OperationCanceledException ? "ПР205 не ответил за 2 секунды." : ex.Message;
                 connected = false;
+                lineStatus = new(LineEquipmentState.Unknown, LineEquipmentState.Unknown);
                 client.Dispose();
                 if (ex is OperationCanceledException && !stop.IsCancellationRequested)
                     throw new TimeoutException(Error, ex);
@@ -170,6 +204,7 @@ internal sealed class Pr205Session : IAsyncDisposable
             {
                 Error = ex is OperationCanceledException ? "ПР205 не ответил за 2 секунды." : ex.Message;
                 connected = false;
+                lineStatus = new(LineEquipmentState.Unknown, LineEquipmentState.Unknown);
                 client.Dispose();
                 if (ex is OperationCanceledException && !stop.IsCancellationRequested)
                     throw new TimeoutException(Error, ex);

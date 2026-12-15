@@ -304,7 +304,9 @@ internal sealed partial class MainViewModel
             FindModuleRow(ModuleRegisterKey.ApplicationActive).RegisterValue("Состояние ПО"),
             FindModuleRow(ModuleRegisterKey.QualitySignal).RegisterValue("Результат крышки"),
             FindModuleRow(ModuleRegisterKey.CameraTolerance).RegisterValue("Допуск фотографирования"),
-            FindModuleRow(ModuleRegisterKey.RejectTolerance).RegisterValue("Допуск отбраковки"));
+            FindModuleRow(ModuleRegisterKey.RejectTolerance).RegisterValue("Допуск отбраковки"),
+            FindModuleRow(ModuleRegisterKey.SensorStatus).RegisterValue("Проверка исправности датчика"),
+            FindModuleRow(ModuleRegisterKey.EncoderStatus).RegisterValue("Проверка исправности энкодера"));
         return new(Flag(ModuleRegisterKey.RejectEnabled, "Разрешение отбраковки"),
             Flag(ModuleRegisterKey.SoundEnabled, "Разрешение звукового сигнала"),
             Value(ModuleRegisterKey.Pulse, "Время сдува"), Value(ModuleRegisterKey.CameraOffset, "Расстояние от датчика до камеры"),
@@ -326,6 +328,9 @@ internal sealed partial class MainViewModel
         Add(ModuleRegisterKey.Pulse, "Время сдува, мс", modulePulse.ToString(CultureInfo.CurrentCulture), registers.BreakingTimeRegister);
         Add(ModuleRegisterKey.RejectEnabled, "Разрешить отбраковку", moduleRejectEnabled ? "1" : "0", registers.BreakerAllowRegister);
         Add(ModuleRegisterKey.QualitySignal, "Сигнал качества", "—", registers.QualitySignalRegister, signal: true);
+        Add(ModuleRegisterKey.LineEquipmentGroup, "Состояние оборудования на линии", "", 0);
+        Add(ModuleRegisterKey.SensorStatus, "Проверка исправности датчика", "—", registers.SensorStatusRegister, signal: true);
+        Add(ModuleRegisterKey.EncoderStatus, "Проверка исправности энкодера", "—", registers.EncoderStatusRegister, signal: true);
         Add(ModuleRegisterKey.ServiceGroup, "Служебные параметры", "", 0);
         Add(ModuleRegisterKey.SoundEnabled, "Разрешить звуковой сигнал", moduleSoundEnabled ? "1" : "0", registers.SoundSignalAllowRegister);
         Add(ModuleRegisterKey.ConnectTest, "Проверка соединения", "—", registers.ConnectTestRegister, signal: true);

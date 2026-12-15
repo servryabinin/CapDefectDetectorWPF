@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.ComponentModel;
 using System.IO;
 using Inspection.Wpf.Equipment;
 using Inspection.Wpf.Vision;
@@ -6,7 +7,12 @@ using OpenCvSharp;
 
 namespace Inspection.Wpf.Archive;
 
-internal enum ImageCategory { OK, NG, Duplicate }
+internal enum ImageCategory
+{
+    [Description("OK")] OK,
+    [Description("NG")] NG,
+    [Description("Дубликат")] Duplicate
+}
 
 internal sealed class ImageArchive(string root)
 {

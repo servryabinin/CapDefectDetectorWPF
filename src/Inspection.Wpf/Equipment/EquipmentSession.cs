@@ -127,6 +127,7 @@ internal sealed class EquipmentSession : IAsyncDisposable
         var module = ModuleSettings;
         var registers = module.Registers ?? new Pr205RegisterMap();
         await Controller.ConnectAsync(address, port, checked((ushort)registers.ConnectTestRegister));
+        Controller.ConfigureLineRegisters(checked((ushort)registers.SensorStatusRegister), checked((ushort)registers.EncoderStatusRegister));
         ModuleSettings = module with { Address = address.ToString(), Port = port };
         await ApplyModuleAsync(ModuleSettings with { Registers = registers });
     }
@@ -139,6 +140,7 @@ internal sealed class EquipmentSession : IAsyncDisposable
 
         var registers = module.Registers ?? new Pr205RegisterMap();
         ValidateRegisterMap(registers);
+        Controller.ConfigureLineRegisters((ushort)registers.SensorStatusRegister, (ushort)registers.EncoderStatusRegister);
         await Controller.WriteRegisterAsync((ushort)registers.CameraOffsetRegister, (ushort)module.CameraOffset);
         await Controller.WriteRegisterAsync((ushort)registers.BreakerOffsetRegister, (ushort)module.RejectOffset);
         await Controller.WriteRegisterAsync((ushort)registers.CameraToleranceRegister, (ushort)module.CameraTolerance);
@@ -184,7 +186,8 @@ internal sealed class EquipmentSession : IAsyncDisposable
         int[] values = [registers.ConnectTestRegister, registers.BreakingTimeRegister, registers.CameraOffsetRegister,
             registers.BreakerOffsetRegister, registers.BreakerAllowRegister, registers.SoundSignalAllowRegister,
             registers.StartRecognizeProcessingRegister, registers.IsApplicationActiveRegister,
-            registers.QualitySignalRegister, registers.CameraToleranceRegister, registers.BreakerToleranceRegister];
+            registers.QualitySignalRegister, registers.CameraToleranceRegister, registers.BreakerToleranceRegister,
+            registers.SensorStatusRegister, registers.EncoderStatusRegister];
         if (values.Any(value => value is < 0 or > ushort.MaxValue) || values.Distinct().Count() != values.Length)
             throw new ArgumentException("Адреса регистров ПР205 должны быть уникальными числами от 0 до 65535.");
     }

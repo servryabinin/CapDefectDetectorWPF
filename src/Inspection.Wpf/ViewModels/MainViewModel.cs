@@ -4,6 +4,7 @@ using System.IO;
 using Inspection.Wpf.Equipment;
 using Inspection.Wpf.Archive;
 using Inspection.Wpf.Reports;
+using Inspection.Wpf.Settings;
 using Inspection.Wpf.Vision;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -22,6 +23,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     private Task? operation;
     private bool lastControllerStatus;
     private bool lastCameraStatus;
+    private LineStatus lastLineStatus = new(LineEquipmentState.Unknown, LineEquipmentState.Unknown);
     private bool Connected => session.IsConnected;
     private readonly EquipmentSession equipment;
     private readonly DailyReportStore reportStore;
@@ -95,6 +97,19 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     public string CameraStatus => Connected ? "Подключена" : "Не подключена";
     public Brush CameraStatusBrush => Connected ? Brushes.ForestGreen : Brushes.Firebrick;
     public string StreamStatus => running ? "Запущен" : "Не запущен";
+    public ProcessingState Processing => inspection is not null ? ProcessingState.Analysis
+        : running ? ProcessingState.Capture : ProcessingState.Off;
+    public IReadOnlyList<EquipmentStatusRow> EquipmentStatuses =>
+    [
+        new("Камера", EnumHelper.Description(Connected ? ConnectionState.Connected : ConnectionState.Disconnected)),
+        new("Модуль", EnumHelper.Description(equipment.Controller.IsConnected ? ConnectionState.Connected : ConnectionState.Disconnected)),
+        new("Обработка", EnumHelper.Description(Processing))
+    ];
+    public IReadOnlyList<EquipmentStatusRow> LineStatuses =>
+    [
+        new("Датчик", EnumHelper.Description(equipment.Controller.LineStatus.Sensor)),
+        new("Энкодер", EnumHelper.Description(equipment.Controller.LineStatus.Encoder))
+    ];
     public string Feedback { get; private set; } = "";
     public string FrameDetails { get; private set; } = "";
     public ImageSource? Preview { get; private set; }
@@ -285,6 +300,12 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         }
         try { Vision.EnsureImageCycleFolder(DateTimeOffset.Now); }
         catch (Exception ex) { System.Diagnostics.Trace.TraceWarning(ex.ToString()); }
+        var lineStatus = equipment.Controller.LineStatus;
+        if (lineStatus != lastLineStatus)
+        {
+            lastLineStatus = lineStatus;
+            PropertyChanged?.Invoke(this, new(nameof(LineStatuses)));
+        }
         if (lastControllerStatus != equipment.Controller.IsConnected)
         {
             lastControllerStatus = equipment.Controller.IsConnected;
@@ -319,7 +340,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
                         null, result.Bgr24, result.Width * 3);
                     var details = result.Category == ImageCategory.Duplicate
                         ? "Duplicate"
-                        : result.Defects.Count == 0 ? "OK" : string.Join(", ", result.Defects.Select(DetectorEditor.DisplayName));
+                        : result.Defects.Count == 0 ? "OK" : string.Join(", ", result.Defects.Select(EnumHelper.Description));
                     FrameDetails = $"Анализ · {details}";
                     PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Preview)));
                     PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FrameDetails)));
@@ -428,3 +449,5 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             command.Refresh();
     }
 }
+
+internal sealed record EquipmentStatusRow(string Element, string Status);

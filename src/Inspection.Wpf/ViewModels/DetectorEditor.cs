@@ -32,7 +32,7 @@ internal sealed class DetectorEditor : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public DefectType Type { get; }
-    public string Title => $"Настройка параметров · {DisplayName(Type)}";
+    public string Title => $"Настройка параметров · {EnumHelper.Description(Type)}";
     public string Status { get; private set; } = "";
     public bool HasResult => Status is "OK" or "NG";
     public string Error { get; private set; } = "";
@@ -43,17 +43,10 @@ internal sealed class DetectorEditor : INotifyPropertyChanged
     public ThresholdTypes[] ThresholdTypes { get; } = [OpenCvSharp.ThresholdTypes.Binary, OpenCvSharp.ThresholdTypes.BinaryInv];
     public MorphTypes[] MorphTypes { get; } = Enum.GetValues<MorphTypes>();
     public MorphShapes[] MorphShapes { get; } = Enum.GetValues<MorphShapes>();
-    public IReadOnlyList<Choice<CapType>> CapTypes { get; } =
-    [
-        new(CapType.Unspecified, "Не указано"), new(CapType.Dark, "Крышка черная/коричневая"),
-        new(CapType.Colorless, "Крышка бесцветная (белая, серая и т.д.)"), new(CapType.Colored, "Крышка цветная")
-    ];
-    public IReadOnlyList<Choice<CapContrast>> Contrasts { get; } =
-    [
-        new(CapContrast.Unspecified, "Не указано"),
-        new(CapContrast.Low, "Крышка слабоконтрастная (желтая, оранжевая, и т.д.)"),
-        new(CapContrast.High, "Крышка сильноконтрастная (зеленая, синяя и т.д.)")
-    ];
+    public IReadOnlyList<Choice<CapType>> CapTypes { get; } = EnumHelper.Values<CapType>()
+        .Select(item => new Choice<CapType>(item.Value, item.Label)).ToArray();
+    public IReadOnlyList<Choice<CapContrast>> Contrasts { get; } = EnumHelper.Values<CapContrast>()
+        .Select(item => new Choice<CapContrast>(item.Value, item.Label)).ToArray();
     public bool CanChooseContrast => ((UnderfillDefectSettings)Parameters).CapType == CapType.Colored;
     public CapType SelectedUnderfillCapType
     {
@@ -87,16 +80,6 @@ internal sealed class DetectorEditor : INotifyPropertyChanged
         DefectType.Obloy => draft.Obloy,
         DefectType.Underfill => draft.Underfill,
         _ => throw new ArgumentOutOfRangeException(nameof(Type))
-    };
-
-    public static string DisplayName(DefectType type) => type switch
-    {
-        DefectType.Ovality => "Овальность",
-        DefectType.Inclusion => "Вкрапления",
-        DefectType.Paint => "Непрокрас",
-        DefectType.Obloy => "Облой",
-        DefectType.Underfill => "Недолив",
-        _ => throw new ArgumentOutOfRangeException(nameof(type))
     };
 
     private async Task LoadCameraAsync()

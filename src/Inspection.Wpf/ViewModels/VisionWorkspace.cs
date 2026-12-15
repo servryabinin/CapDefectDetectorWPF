@@ -128,18 +128,10 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
     public IReadOnlyList<int> Windows { get; } = [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31];
     public IReadOnlyList<int> MorphSizes { get; } = Enumerable.Range(1, 15).ToArray();
 
-    public IReadOnlyList<Choice<CapType>> CapTypes { get; } =
-    [
-        new(CapType.Unspecified, "Не указано"), new(CapType.Dark, "Крышка черная/коричневая"),
-        new(CapType.Colorless, "Крышка бесцветная (белая, серая и т.д.)"), new(CapType.Colored, "Крышка цветная")
-    ];
-
-    public IReadOnlyList<Choice<CapContrast>> Contrasts { get; } =
-    [
-        new(CapContrast.Unspecified, "Не указано"),
-        new(CapContrast.Low, "Крышка слабоконтрастная (желтая, оранжевая, и т.д.)"),
-        new(CapContrast.High, "Крышка сильноконтрастная (зеленая, синяя и т.д.)")
-    ];
+    public IReadOnlyList<Choice<CapType>> CapTypes { get; } = EnumHelper.Values<CapType>()
+        .Select(item => new Choice<CapType>(item.Value, item.Label)).ToArray();
+    public IReadOnlyList<Choice<CapContrast>> Contrasts { get; } = EnumHelper.Values<CapContrast>()
+        .Select(item => new Choice<CapContrast>(item.Value, item.Label)).ToArray();
 
     public bool CanChooseContrast => recipe.CapType == CapType.Colored && CanEdit;
     public bool UsesDarkContour => recipe.CapType == CapType.Dark;
@@ -330,7 +322,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         if (revision != editRevision)
             return;
         TestOutput = output;
-        TestStatus = defects.Count == 0 ? "OK" : "NG · " + string.Join(", ", defects.Select(DetectorEditor.DisplayName));
+        TestStatus = defects.Count == 0 ? "OK" : "NG · " + string.Join(", ", defects.Select(EnumHelper.Description));
         NotifyPreviews();
     }
 

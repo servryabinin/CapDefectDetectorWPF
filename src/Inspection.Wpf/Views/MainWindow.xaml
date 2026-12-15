@@ -10,23 +10,8 @@
     </Window.Resources>
     <controls:ProportionalPanel Background="White" controls:ProportionalPanel.DesignSize="1733,1051">
         <controls:ProportionalPanel Canvas.Left="0" Canvas.Top="0" x:Name="tableLayoutPanel14" controls:ProportionalPanel.DesignSize="1733,1051">
-            <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="panel2" controls:ProportionalPanel.DesignSize="1095,151">
-                <Border BorderBrush="#A0A0A0" BorderThickness="2" controls:ProportionalPanel.DesignSize="1095,151">
-
-                    </Border>
-                <Label Canvas.Left="146" Canvas.Top="28" x:Name="videoStreamStatusLabel" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" FontWeight="Bold" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="71,13">
-                    <TextBlock Text="{Binding StreamStatus}" TextWrapping="Wrap" />
-                </Label>
-                <Label Canvas.Left="17" Canvas.Top="28" x:Name="label16" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="74,13">
-                    <TextBlock Text="Видеопоток:" TextWrapping="Wrap" />
-                </Label>
-                <Label Canvas.Left="17" Canvas.Top="61" x:Name="label15" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="87,13">
-                    <TextBlock Text="Статус камеры:" TextWrapping="Wrap" />
-                </Label>
-                <Label Canvas.Left="146" Canvas.Top="61" x:Name="cameraConnectionStatusLabel" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="11.00" FontWeight="Bold" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" ToolTip="{Binding Feedback}" controls:ProportionalPanel.DesignSize="94,13">
-                    <TextBlock Text="{Binding CameraStatus}" TextWrapping="Wrap" />
-                </Label>
-            </controls:ProportionalPanel>
+            <views:EquipmentStatusPanel Canvas.Left="3" Canvas.Top="3"
+                controls:ProportionalPanel.DesignSize="1095,151"/>
             <TabControl Canvas.Left="1104" Canvas.Top="160" x:Name="tabControl1" SelectedIndex="0" controls:ProportionalPanel.DesignSize="626,888">
                 <TabItem x:Name="tabPage4" Header="Создание рецепта" Content="{Binding}" ContentTemplate="{StaticResource RecipeView}" />
                 <TabItem x:Name="tabPage3" Header="Настройка параметров дефектов" Content="{Binding}" ContentTemplate="{StaticResource DefectSettingsView}" />

@@ -5,9 +5,23 @@ namespace Inspection.Wpf.Equipment;
 
 internal enum ModuleRegisterKey
 {
-    Pulse, CameraOffset, RejectOffset, RejectEnabled, SoundEnabled,
-    ConnectTest, QualitySignal, StartRecognition, ApplicationActive,
-    PhotographyGroup, RejectGroup, ServiceGroup, CameraTolerance, RejectTolerance
+    [Description("Время сдува")] Pulse,
+    [Description("Расстояние до камеры")] CameraOffset,
+    [Description("Расстояние до отбраковщика")] RejectOffset,
+    [Description("Разрешить отбраковку")] RejectEnabled,
+    [Description("Разрешить звуковой сигнал")] SoundEnabled,
+    [Description("Проверка соединения")] ConnectTest,
+    [Description("Сигнал качества")] QualitySignal,
+    [Description("Состояние анализа")] StartRecognition,
+    [Description("Состояние ПО")] ApplicationActive,
+    [Description("Настройки фотографирования")] PhotographyGroup,
+    [Description("Настройки отбраковки")] RejectGroup,
+    [Description("Служебные параметры")] ServiceGroup,
+    [Description("Допуск фотографирования")] CameraTolerance,
+    [Description("Допуск отбраковки")] RejectTolerance,
+    [Description("Состояние оборудования на линии")] LineEquipmentGroup,
+    [Description("Проверка исправности датчика")] SensorStatus,
+    [Description("Проверка исправности энкодера")] EncoderStatus
 }
 
 internal sealed class ModuleRegisterRow : INotifyPropertyChanged
@@ -29,7 +43,8 @@ internal sealed class ModuleRegisterRow : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
     public ModuleRegisterKey Key { get; }
     public string Name { get; }
-    public bool IsCategory => Key is ModuleRegisterKey.PhotographyGroup or ModuleRegisterKey.RejectGroup or ModuleRegisterKey.ServiceGroup;
+    public bool IsCategory => Key is ModuleRegisterKey.PhotographyGroup or ModuleRegisterKey.RejectGroup
+        or ModuleRegisterKey.ServiceGroup or ModuleRegisterKey.LineEquipmentGroup;
     public string IndentedName => IsCategory ? Name : "\u00A0\u00A0\u00A0\u00A0" + Name;
     public bool IsSignal { get; }
     public bool IsBoolean => Key is ModuleRegisterKey.RejectEnabled or ModuleRegisterKey.SoundEnabled;

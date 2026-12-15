@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Inspection.Wpf.ViewModels;
 using Inspection.Wpf.Vision;
+using Inspection.Wpf.Settings;
 
 namespace Inspection.Wpf.Reports;
 
@@ -82,7 +83,7 @@ internal sealed class ReportWorkspace : INotifyPropertyChanged, IDisposable
             defects = Enum.GetValues<DefectType>().Select((type, index) =>
             {
                 long count = report.Defects.GetValueOrDefault(type);
-                return new ReportDefectRow(DetectorEditor.DisplayName(type), count,
+                return new ReportDefectRow(EnumHelper.Description(type), count,
                     report.Bad == 0 ? 0 : 100.0 * count / report.Bad, Colors[index % Colors.Length]);
             }).ToArray();
         }
