@@ -4,11 +4,11 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ItemsControl ItemsSource="{Binding Rows, ElementName=Table}">
         <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate>
+            <ItemsPanelTemplate><UniformGrid Columns="1"/></ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
             <DataTemplate>
-                <Grid Margin="0,1">
+                <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="0.8*"/><ColumnDefinition Width="1.2*"/></Grid.ColumnDefinitions>
                     <TextBlock Text="{Binding Element, StringFormat={}{0}:}" VerticalAlignment="Center" Margin="0,0,4,0"/>
                     <TextBlock Grid.Column="1" Text="{Binding Status}" Foreground="{Binding StatusBrush}"
