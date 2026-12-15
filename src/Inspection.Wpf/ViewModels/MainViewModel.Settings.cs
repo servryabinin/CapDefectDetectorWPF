@@ -323,9 +323,9 @@ internal sealed partial class MainViewModel
         Add(ModuleRegisterKey.RejectGroup, "Настройки отбраковки", "", 0);
         Add(ModuleRegisterKey.RejectOffset, "Расстояние от датчика до отбраковщика, шаги", moduleRejectOffset.ToString(CultureInfo.CurrentCulture), registers.BreakerOffsetRegister);
         Add(ModuleRegisterKey.RejectTolerance, "Допуск отбраковки, шаги", moduleRejectTolerance.ToString(CultureInfo.CurrentCulture), registers.BreakerToleranceRegister);
+        Add(ModuleRegisterKey.Pulse, "Время сдува, мс", modulePulse.ToString(CultureInfo.CurrentCulture), registers.BreakingTimeRegister);
         Add(ModuleRegisterKey.RejectEnabled, "Разрешить отбраковку", moduleRejectEnabled ? "1" : "0", registers.BreakerAllowRegister);
         Add(ModuleRegisterKey.QualitySignal, "Сигнал качества", "—", registers.QualitySignalRegister, signal: true);
-        Add(ModuleRegisterKey.Pulse, "Время сдува, мс", modulePulse.ToString(CultureInfo.CurrentCulture), registers.BreakingTimeRegister);
         Add(ModuleRegisterKey.ServiceGroup, "Служебные параметры", "", 0);
         Add(ModuleRegisterKey.SoundEnabled, "Разрешить звуковой сигнал", moduleSoundEnabled ? "1" : "0", registers.SoundSignalAllowRegister);
         Add(ModuleRegisterKey.ConnectTest, "Проверка соединения", "—", registers.ConnectTestRegister, signal: true);

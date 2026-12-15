@@ -36,7 +36,11 @@
                 </Grid>
             </GroupBox>
 
-            <DataGrid Grid.Row="1" Margin="0,12,0,0" ItemsSource="{Binding ModuleRegisterRows}"
+            <Grid Grid.Row="1" Margin="0,12,0,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/><RowDefinition Height="34"/>
+                </Grid.RowDefinitions>
+            <DataGrid ItemsSource="{Binding ModuleRegisterRows}"
                       RowHeight="34" ColumnHeaderHeight="30"
                       AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
                       CanUserReorderColumns="False" CanUserResizeRows="False" HeadersVisibility="Column"
@@ -99,15 +103,18 @@
                     </DataGridTemplateColumn>
                 </DataGrid.Columns>
             </DataGrid>
+                <Border Grid.Row="1" BorderBrush="#7A7A7A" BorderThickness="1,0,1,1" Background="#F1F1F1">
+                    <TextBlock Text="{Binding ModuleStatus}" Foreground="{Binding ModuleStatusBrush}"
+                               FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+            </Grid>
             <Grid Grid.Row="2" Margin="0,8,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
                 <Button Content="Расчет расстояний линии" Command="{Binding CalibrateEncoder}" Margin="0,0,6,0"/>
-                <TextBlock Grid.Column="1" Text="{Binding ModuleStatus}" Foreground="{Binding ModuleStatusBrush}" FontWeight="Bold" Margin="6,0" VerticalAlignment="Center"/>
-                <Button Grid.Column="2" Content="Применить" Command="{Binding RememberModule}" Margin="6,0,0,0"/>
+                <Button Grid.Column="1" Content="Применить" Command="{Binding RememberModule}" Margin="6,0,0,0"/>
             </Grid>
 
             <GroupBox Grid.Row="3" Header="Сохранение настроек модуля" FontWeight="Bold" Padding="18" Margin="0,12,0,0" MinHeight="104">
