@@ -5,7 +5,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="700"
-             Background="White" FontFamily="Segoe UI" FontSize="14">
+             Background="White" FontFamily="Segoe UI" FontSize="12">
     <TabControl Margin="4" Background="White">
         <TabItem Header="Настройки камеры">
             <views:CameraSettingsPanel />

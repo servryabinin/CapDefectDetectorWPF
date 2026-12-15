@@ -17,8 +17,8 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <Border BorderBrush="Transparent" BorderThickness="0" CornerRadius="12"  Padding="1" Grid.Column="0" Margin="4">
-                    <controls:RoundedImage x:Name="obloySettings_obloyOriginalPb" Source="{Binding Stages[Оригинал]}" Stretch="Uniform" MaxHeight="220" />
+                <Border BorderBrush="Transparent" BorderThickness="0" CornerRadius="0"  Padding="1" Grid.Column="0" Margin="4">
+                    <controls:FrameImage x:Name="obloySettings_obloyOriginalPb" Source="{Binding Stages[Оригинал]}" Stretch="Uniform" MaxHeight="220" />
                 </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="0">
                     <TextBlock Text="Оригинал" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
@@ -32,8 +32,8 @@
                         <Grid.RowDefinitions />
                     </Grid>
                 </Border>
-                <Border BorderBrush="Transparent" BorderThickness="0" CornerRadius="12"  Padding="1" Grid.Column="1" Margin="4">
-                    <controls:RoundedImage x:Name="obloySettings_obloyCapMaskPb" Source="{Binding Stages[Маска крышки]}" Stretch="Uniform" MaxHeight="220" />
+                <Border BorderBrush="Transparent" BorderThickness="0" CornerRadius="0"  Padding="1" Grid.Column="1" Margin="4">
+                    <controls:FrameImage x:Name="obloySettings_obloyCapMaskPb" Source="{Binding Stages[Маска крышки]}" Stretch="Uniform" MaxHeight="220" />
                 </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="1">
                     <TextBlock Text="Маска крышки" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
@@ -51,8 +51,8 @@
                         <controls:NumericInput x:Name="obloySettings_capFlashOffsetNumUd" Text="{Binding Parameters.CapFlashOffset, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="1" Maximum="100" Increment="1" Grid.Column="1" MinHeight="24" Grid.Row="0" Margin="0,4" VerticalAlignment="Center" />
                     </Grid>
                 </Border>
-                <Border BorderBrush="Transparent" BorderThickness="0" CornerRadius="12"  Padding="1" Grid.Column="2" Margin="4">
-                    <controls:RoundedImage x:Name="obloySettings_obloyBlurInputPb" Source="{Binding Stages[Предполагаемый облой]}" Stretch="Uniform" MaxHeight="220" />
+                <Border BorderBrush="Transparent" BorderThickness="0" CornerRadius="0"  Padding="1" Grid.Column="2" Margin="4">
+                    <controls:FrameImage x:Name="obloySettings_obloyBlurInputPb" Source="{Binding Stages[Предполагаемый облой]}" Stretch="Uniform" MaxHeight="220" />
                 </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="2">
                     <TextBlock Text="Предполагаемый облой" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
@@ -66,8 +66,8 @@
                         <Grid.RowDefinitions />
                     </Grid>
                 </Border>
-                <Border BorderBrush="Transparent" BorderThickness="0" CornerRadius="12"  Padding="1" Grid.Column="3" Margin="4">
-                    <controls:RoundedImage x:Name="obloySettings_obloyAfterAndPb" Source="{Binding Stages[Определение зоны анализа]}" Stretch="Uniform" MaxHeight="220" />
+                <Border BorderBrush="Transparent" BorderThickness="0" CornerRadius="0"  Padding="1" Grid.Column="3" Margin="4">
+                    <controls:FrameImage x:Name="obloySettings_obloyAfterAndPb" Source="{Binding Stages[Определение зоны анализа]}" Stretch="Uniform" MaxHeight="220" />
                 </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="3">
                     <TextBlock Text="Определение зоны анализа" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
@@ -81,8 +81,8 @@
                         <Grid.RowDefinitions />
                     </Grid>
                 </Border>
-                <Border BorderBrush="Transparent" BorderThickness="0" CornerRadius="12"  Padding="1" Grid.Column="4" Margin="4">
-                    <controls:RoundedImage x:Name="obloySettings_obloyFilteredBlurPb" Source="{Binding Stages[Фильтрация шума в зоне поиска]}" Stretch="Uniform" MaxHeight="220" />
+                <Border BorderBrush="Transparent" BorderThickness="0" CornerRadius="0"  Padding="1" Grid.Column="4" Margin="4">
+                    <controls:FrameImage x:Name="obloySettings_obloyFilteredBlurPb" Source="{Binding Stages[Фильтрация шума в зоне поиска]}" Stretch="Uniform" MaxHeight="220" />
                 </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="4">
                     <TextBlock Text="Фильтрация шума в зоне поиска" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
@@ -100,8 +100,8 @@
                         <controls:NumericInput x:Name="obloySettings_noiseContourAreaNumUd" Text="{Binding Parameters.NoiseContourArea, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="1" Maximum="1000" Increment="1" Grid.Column="1" MinHeight="24" Grid.Row="0" Margin="0,4" VerticalAlignment="Center" />
                     </Grid>
                 </Border>
-                <Border BorderBrush="Transparent" BorderThickness="0" CornerRadius="12"  Padding="1" Grid.Column="5" Margin="4">
-                    <controls:RoundedImage x:Name="obloySettings_obloyMorphPb" Source="{Binding Stages[Морфология]}" Stretch="Uniform" MaxHeight="220" />
+                <Border BorderBrush="Transparent" BorderThickness="0" CornerRadius="0"  Padding="1" Grid.Column="5" Margin="4">
+                    <controls:FrameImage x:Name="obloySettings_obloyMorphPb" Source="{Binding Stages[Морфология]}" Stretch="Uniform" MaxHeight="220" />
                 </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="5">
                     <TextBlock Text="Морфология" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
@@ -128,8 +128,8 @@
                         <controls:NumericInput x:Name="obloySettings_obloyMorphIterNumUd" Text="{Binding Parameters.MorphIterations, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="1" Maximum="50" Increment="1" Grid.Column="1" MinHeight="24" Grid.Row="3" Margin="0,4" VerticalAlignment="Center" />
                     </Grid>
                 </Border>
-                <Border BorderBrush="Transparent" BorderThickness="0" CornerRadius="12"  Padding="1" Grid.Column="6" Margin="4">
-                    <controls:RoundedImage x:Name="obloySettings_obloyContoursPb" Source="{Binding Stages[Ограничения размеров облоя]}" Stretch="Uniform" MaxHeight="220" />
+                <Border BorderBrush="Transparent" BorderThickness="0" CornerRadius="0"  Padding="1" Grid.Column="6" Margin="4">
+                    <controls:FrameImage x:Name="obloySettings_obloyContoursPb" Source="{Binding Stages[Ограничения размеров облоя]}" Stretch="Uniform" MaxHeight="220" />
                 </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="6">
                     <TextBlock Text="Ограничения размеров облоя" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />
@@ -147,8 +147,8 @@
                         <controls:NumericInput x:Name="obloySettings_minAreaObloyNumUd" Text="{Binding Parameters.MinAreaObloy, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="1" Maximum="10000" Increment="1" Grid.Column="1" MinHeight="24" Grid.Row="0" Margin="0,4" VerticalAlignment="Center" />
                     </Grid>
                 </Border>
-                <Border BorderBrush="Transparent" BorderThickness="0" CornerRadius="12"  Padding="1" Grid.Column="7" Margin="4">
-                    <controls:RoundedImage x:Name="obloySettings_obloyResultPb" Source="{Binding Stages[Итог]}" Stretch="Uniform" MaxHeight="220" />
+                <Border BorderBrush="Transparent" BorderThickness="0" CornerRadius="0"  Padding="1" Grid.Column="7" Margin="4">
+                    <controls:FrameImage x:Name="obloySettings_obloyResultPb" Source="{Binding Stages[Итог]}" Stretch="Uniform" MaxHeight="220" />
                 </Border>
                 <Border BorderBrush="#D0D0D0" BorderThickness="0,1,1,1" Padding="6,5" Margin="2,0" Grid.Row="1" Grid.Column="7">
                     <TextBlock Text="Итог" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="34" />

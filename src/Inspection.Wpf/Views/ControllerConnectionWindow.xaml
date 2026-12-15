@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:Inspection.Wpf.Controls"
         Title="Настройка подключения к ПР205" Width="340" SizeToContent="Height" ResizeMode="NoResize"
-        WindowStartupLocation="CenterOwner" Background="White" FontFamily="Segoe UI" FontSize="14">
+        WindowStartupLocation="CenterOwner" Background="White" FontFamily="Segoe UI" FontSize="13">
     <Grid x:Name="Form" Margin="8">
         <Grid.ColumnDefinitions><ColumnDefinition Width="100"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
         <Grid.RowDefinitions>

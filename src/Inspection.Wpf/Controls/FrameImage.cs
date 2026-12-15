@@ -5,7 +5,7 @@ using System.Windows.Media;
 
 namespace Inspection.Wpf.Controls;
 
-public sealed class RoundedImage : Image
+public sealed class FrameImage : Image
 {
     private static readonly Brush Surface = new SolidColorBrush(Color.FromRgb(248, 249, 251));
     private static readonly Pen Outline = new(new SolidColorBrush(Color.FromRgb(214, 220, 229)), 1);
@@ -26,9 +26,8 @@ public sealed class RoundedImage : Image
         if (bounds.Width < 1 || bounds.Height < 1)
             return;
 
-        var radius = Math.Min(12, Math.Min(bounds.Width, bounds.Height) / 2);
-        drawingContext.DrawRoundedRectangle(Surface, null, bounds, radius, radius);
-        drawingContext.PushClip(new RectangleGeometry(bounds, radius, radius));
+        drawingContext.DrawRectangle(Surface, null, bounds);
+        drawingContext.PushClip(new RectangleGeometry(bounds));
         if (Source is { Width: > 0, Height: > 0 } source)
         {
             var scaleX = bounds.Width / source.Width;
@@ -59,7 +58,6 @@ public sealed class RoundedImage : Image
         drawingContext.Pop();
 
         var outlineBounds = new Rect(0.5, 0.5, bounds.Width - 1, bounds.Height - 1);
-        var outlineRadius = Math.Max(0, radius - 0.5);
-        drawingContext.DrawRoundedRectangle(null, Outline, outlineBounds, outlineRadius, outlineRadius);
+        drawingContext.DrawRectangle(null, Outline, outlineBounds);
     }
 }

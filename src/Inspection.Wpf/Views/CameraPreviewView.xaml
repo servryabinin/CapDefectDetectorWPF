@@ -2,15 +2,15 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="clr-namespace:Inspection.Wpf.Controls"
-    Background="White" FontFamily="Segoe UI" FontSize="14"
+    Background="White" FontFamily="Segoe UI" FontSize="12"
     HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-    <Border Background="White" BorderBrush="#D6DCE5" BorderThickness="1" CornerRadius="12" Padding="10">
+    <Border Background="White" BorderBrush="#D6DCE5" BorderThickness="1" CornerRadius="0" Padding="10">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="*"/><RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
             <Grid>
-                <controls:RoundedImage Source="{Binding Preview}" Stretch="Uniform" ToolTip="{Binding FrameDetails}"/>
+                <controls:FrameImage Source="{Binding Preview}" Stretch="Uniform" ToolTip="{Binding FrameDetails}"/>
                 <Ellipse Width="52" Height="52" Fill="#EF6669" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <Ellipse.Style>
                         <Style TargetType="Ellipse">
