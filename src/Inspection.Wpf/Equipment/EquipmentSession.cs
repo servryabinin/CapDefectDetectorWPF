@@ -16,24 +16,15 @@ internal sealed class EquipmentSession : IAsyncDisposable
     {
         Camera = camera;
         Files = new ApplicationFiles(settingsPath ?? ApplicationFiles.DefaultSettingsPath);
-        Files.Initialize(migrate: settingsPath is null);
+        Files.Initialize();
         var loaded = LoadSettings();
-        var oldCamera = loaded.CameraFrame is null ? null : new CameraProfileOptions(loaded.CameraFrame with { Saturation = null },
-            loaded.CameraSerial ?? "", loaded.CameraAddress ?? "169.254.205.254");
-        var oldModule = loaded.Module is { } legacyModule
-            ? legacyModule with { Address = loaded.ControllerAddress ?? legacyModule.Address,
-                Port = loaded.ControllerPort ?? legacyModule.Port }
-            : null;
         var cameraProfiles = Files.Profiles(ApplicationFiles.CameraFolder, JsonSettings.ReadCameraProfile);
         var moduleProfiles = Files.Profiles(ApplicationFiles.ModuleFolder, JsonSettings.Read<ModuleOptions>);
-        string cameraName = cameraProfiles.ResolveInitial(loaded.CameraProfile, _ => oldCamera ?? new(
+        string cameraName = cameraProfiles.ResolveInitial(loaded.CameraProfile, _ => new(
             new CameraOptions("", 496, 532, 450), "", "169.254.205.254"));
-        string moduleName = moduleProfiles.ResolveInitial(loaded.ModuleProfile, _ => oldModule ?? new());
-        CameraSettings = oldCamera ?? (cameraProfiles.Exists(cameraName) ? cameraProfiles.Read(cameraName) : new(
-            new CameraOptions("", 496, 532, 450), "", "169.254.205.254"));
-        ModuleSettings = oldModule ?? (moduleProfiles.Exists(moduleName) ? moduleProfiles.Read(moduleName) : new());
-        cameraProfiles.Write(cameraName, CameraSettings, overwrite: true);
-        moduleProfiles.Write(moduleName, ModuleSettings, overwrite: true);
+        string moduleName = moduleProfiles.ResolveInitial(loaded.ModuleProfile, _ => new());
+        CameraSettings = cameraProfiles.Read(cameraName);
+        ModuleSettings = moduleProfiles.Read(moduleName);
         var startupTime = DateTimeOffset.Now;
         var cycleStart = loaded.CycleStartedAt ?? new DateTimeOffset(startupTime.Year, startupTime.Month, startupTime.Day,
             startupTime.Hour, startupTime.Minute, 0, startupTime.Offset);
