@@ -46,12 +46,8 @@
                 </Border>
             </controls:ProportionalPanel>
             <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="160" x:Name="tableLayoutPanel16" controls:ProportionalPanel.DesignSize="1095,888">
-                <GroupBox Canvas.Left="3" Canvas.Top="3" x:Name="imagesGroup" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="13.00" FontWeight="Bold" Header="Камера" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="601,882">
-                    <controls:ProportionalPanel controls:ProportionalPanel.DesignSize="601,882">
-                        <views:CameraPreviewView Canvas.Left="3" Canvas.Top="21"
-                            controls:ProportionalPanel.DesignSize="595,858"/>
-                    </controls:ProportionalPanel>
-                </GroupBox>
+                <views:CameraPreviewView Canvas.Left="3" Canvas.Top="3"
+                    controls:ProportionalPanel.DesignSize="601,882"/>
                 <controls:ProportionalPanel Canvas.Left="610" Canvas.Top="3" x:Name="panel3" controls:ProportionalPanel.DesignSize="482,882">
                     <Border BorderBrush="#A0A0A0" BorderThickness="2" controls:ProportionalPanel.DesignSize="482,882">
 
