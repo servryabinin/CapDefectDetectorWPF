@@ -67,7 +67,7 @@ internal static class InspectionProcessor
         if (preview is not null)
         {
             using var stage = ImageDrawingService.Draw(image, marks);
-            preview("Коэффициент овальности", stage);
+            preview(DetectorParameterLabels.OvalityThreshold, stage);
         }
         return defect;
     }

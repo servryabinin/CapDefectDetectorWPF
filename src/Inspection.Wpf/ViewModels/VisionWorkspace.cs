@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
@@ -11,6 +12,7 @@ using Inspection.Wpf.Archive;
 using Inspection.Wpf.Settings;
 using Inspection.Wpf.Vision;
 using Microsoft.Win32;
+using OpenCvSharp;
 
 namespace Inspection.Wpf.ViewModels;
 
@@ -96,12 +98,14 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
                 equipment.Save(equipment.Settings with { Detectors = name });
             RefreshProfiles();
         });
+        BuildDetectorParameterRows();
         PublishAnalysisSettings();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public CapRecipe Recipe => recipe;
     public DefectSettings Settings => settings;
+    public ObservableCollection<DetectorParameterRow> DetectorParameterRows { get; } = [];
     public bool CanEdit => !busy;
     public bool CanOpenDetectorSettings => !busy && !isAnalyzing;
     public IReadOnlyList<string> RecipeNames { get; private set; } = [];
@@ -424,6 +428,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         if (showEditor(editor))
         {
             settings = draft;
+            RefreshDetectorParameterRows();
             equipment.Save(equipment.Settings with { DetectorDraft = JsonSettings.Clone(draft) });
             TestOutput = null;
             TestStatus = "";
@@ -451,6 +456,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         InspectionProcessor.Validate(loaded);
         selectedDetectors = DetectorName = name;
         settings = loaded;
+        RefreshDetectorParameterRows();
         TestOutput = null;
         TestStatus = "";
         if (remember)
@@ -483,6 +489,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         if (!ProfileDialogs.Save(detectors, copy.Name, copy, "детекторов"))
             return;
         settings = copy;
+        RefreshDetectorParameterRows();
         PublishAnalysisSettings();
         selectedDetectors = DetectorName = copy.Name;
         RefreshProfiles();
@@ -494,6 +501,109 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
     {
         RecipeNames = recipes.Names();
         DetectorNames = detectors.Names();
+    }
+
+    private void BuildDetectorParameterRows()
+    {
+        void Add(DetectorParameterRow row) => DetectorParameterRows.Add(row);
+        Add(DetectorParameterRow.Category("Овальность", EditOvality));
+        Add(DetectorParameterRow.Number(DetectorParameterLabels.OvalityThreshold, () => settings.Ovality.OvalityThreshold,
+            v => settings.Ovality.OvalityThreshold = v, 0.1m, 1m, 0.001m, DetectorParameterChanged));
+
+        Add(DetectorParameterRow.Category("Вкрапления", EditInclusion));
+        Add(DetectorParameterRow.Number(DetectorParameterLabels.InclusionRadiusCoefficient, () => settings.Inclusion.CoefCapRadiusInclusion,
+            v => settings.Inclusion.CoefCapRadiusInclusion = v, 0.1m, 0.99m, 0.01m, DetectorParameterChanged));
+        Add(EnumChoice(DetectorParameterLabels.InclusionAdaptiveType, () => settings.Inclusion.AdaptiveType,
+            v => settings.Inclusion.AdaptiveType = v, Enum.GetValues<AdaptiveThresholdTypes>()));
+        Add(EnumChoice(DetectorParameterLabels.InclusionThresholdType, () => settings.Inclusion.ThresholdType,
+            v => settings.Inclusion.ThresholdType = v, new[] { ThresholdTypes.Binary, ThresholdTypes.BinaryInv }));
+        Add(DetectorParameterRow.Number(DetectorParameterLabels.InclusionBlockSize, () => settings.Inclusion.BlockSize,
+            v => settings.Inclusion.BlockSize = v, 3, 51, 2, DetectorParameterChanged));
+        Add(DetectorParameterRow.Number(DetectorParameterLabels.InclusionOffsetC, () => settings.Inclusion.C,
+            v => settings.Inclusion.C = v, -20, 20, 1, DetectorParameterChanged));
+        Add(EnumChoice(DetectorParameterLabels.InclusionMorphType, () => settings.Inclusion.MorphType,
+            v => settings.Inclusion.MorphType = v, Enum.GetValues<MorphTypes>()));
+        Add(DetectorParameterRow.Number(DetectorParameterLabels.InclusionKernelSize, () => settings.Inclusion.KernelSize,
+            v => settings.Inclusion.KernelSize = v, 1, 15, 2, DetectorParameterChanged));
+        Add(EnumChoice(DetectorParameterLabels.InclusionMorphShape, () => settings.Inclusion.MorphShape,
+            v => settings.Inclusion.MorphShape = v, Enum.GetValues<MorphShapes>()));
+        Add(DetectorParameterRow.Number(DetectorParameterLabels.InclusionMorphIterations, () => settings.Inclusion.MorphIterations,
+            v => settings.Inclusion.MorphIterations = v, 1, 10, 1, DetectorParameterChanged));
+        Add(DetectorParameterRow.Number(DetectorParameterLabels.InclusionMinimumArea, () => settings.Inclusion.MinAreaInclusion,
+            v => settings.Inclusion.MinAreaInclusion = v, 1, 10000, 1, DetectorParameterChanged));
+        Add(DetectorParameterRow.Number(DetectorParameterLabels.InclusionMaximumArea, () => settings.Inclusion.MaxAreaInclusion,
+            v => settings.Inclusion.MaxAreaInclusion = v, 1, 10000, 1, DetectorParameterChanged));
+        Add(DetectorParameterRow.Number(DetectorParameterLabels.InclusionRoundness, () => settings.Inclusion.InclusionThreshold,
+            v => settings.Inclusion.InclusionThreshold = v, 0.01m, 1m, 0.01m, DetectorParameterChanged));
+
+        Add(DetectorParameterRow.Category("Непрокрас", EditPaint));
+        Add(DetectorParameterRow.Number(DetectorParameterLabels.PaintMinimumSaturation, () => settings.Paint.SMin,
+            v => settings.Paint.SMin = v, 0.01m, 1, 0.01m, DetectorParameterChanged));
+        Add(DetectorParameterRow.Number(DetectorParameterLabels.PaintMaximumSaturation, () => settings.Paint.SMax,
+            v => settings.Paint.SMax = v, 0.01m, 1, 0.01m, DetectorParameterChanged));
+        Add(DetectorParameterRow.Number(DetectorParameterLabels.PaintMinimumBrightness, () => settings.Paint.VMin,
+            v => settings.Paint.VMin = v, 0.01m, 1, 0.01m, DetectorParameterChanged));
+        Add(DetectorParameterRow.Number(DetectorParameterLabels.PaintMaximumBrightness, () => settings.Paint.VMax,
+            v => settings.Paint.VMax = v, 0.01m, 1, 0.01m, DetectorParameterChanged));
+        Add(DetectorParameterRow.Number(DetectorParameterLabels.PaintMinimumArea, () => settings.Paint.MinAreaInpaintDefect,
+            v => settings.Paint.MinAreaInpaintDefect = v, 1, 10000, 1, DetectorParameterChanged));
+        Add(DetectorParameterRow.Number(DetectorParameterLabels.PaintWhiteThreshold, () => settings.Paint.MinInpaintWhiteThreshold,
+            v => settings.Paint.MinInpaintWhiteThreshold = v, 1, 255, 1, DetectorParameterChanged));
+
+        Add(DetectorParameterRow.Category("Облой", EditObloy));
+        Add(DetectorParameterRow.Number(DetectorParameterLabels.ObloyContourOffset, () => settings.Obloy.CapFlashOffset,
+            v => settings.Obloy.CapFlashOffset = v, 1, 100, 1, DetectorParameterChanged));
+        Add(DetectorParameterRow.Number(DetectorParameterLabels.ObloyNoiseThreshold, () => settings.Obloy.NoiseContourArea,
+            v => settings.Obloy.NoiseContourArea = v, 1, 1000, 1, DetectorParameterChanged));
+        Add(EnumChoice(DetectorParameterLabels.ObloyMorphType, () => settings.Obloy.MorphType,
+            v => settings.Obloy.MorphType = v, Enum.GetValues<MorphTypes>()));
+        Add(DetectorParameterRow.Number(DetectorParameterLabels.ObloyKernelSize, () => settings.Obloy.KernelSize,
+            v => settings.Obloy.KernelSize = v, 1, 11, 2, DetectorParameterChanged));
+        Add(EnumChoice(DetectorParameterLabels.ObloyMorphShape, () => settings.Obloy.MorphShape,
+            v => settings.Obloy.MorphShape = v, Enum.GetValues<MorphShapes>()));
+        Add(DetectorParameterRow.Number(DetectorParameterLabels.ObloyMorphIterations, () => settings.Obloy.MorphIterations,
+            v => settings.Obloy.MorphIterations = v, 1, 50, 1, DetectorParameterChanged));
+        Add(DetectorParameterRow.Number(DetectorParameterLabels.ObloyMinimumArea, () => settings.Obloy.MinAreaObloy,
+            v => settings.Obloy.MinAreaObloy = v, 1, 10000, 1, DetectorParameterChanged));
+
+        Add(DetectorParameterRow.Category("Недолив", EditUnderfill));
+        Add(DetectorParameterRow.Number(DetectorParameterLabels.UnderfillCorrectionIntensity, () => settings.Underfill.CapsColor,
+            v => settings.Underfill.CapsColor = v, 1, 255, 1, DetectorParameterChanged));
+        Add(DetectorParameterRow.Choice(DetectorParameterLabels.UnderfillCapType, () => settings.Underfill.CapType,
+            v => settings.Underfill.CapType = v, EnumHelper.Values<CapType>()
+                .Select(x => new DetectorParameterChoice(x.Value, x.Label)), DetectorParameterChanged));
+        Add(DetectorParameterRow.Choice(DetectorParameterLabels.UnderfillContrast, () => settings.Underfill.Contrast,
+            v => settings.Underfill.Contrast = v, EnumHelper.Values<CapContrast>()
+                .Select(x => new DetectorParameterChoice(x.Value, x.Label)), DetectorParameterChanged));
+        Add(DetectorParameterRow.Number(DetectorParameterLabels.UnderfillCrownRadiusPart, () => settings.Underfill.CoefCapRadiusUnderFill,
+            v => settings.Underfill.CoefCapRadiusUnderFill = v, 0.001m, 1m, 0.01m, DetectorParameterChanged));
+        Add(DetectorParameterRow.Number(DetectorParameterLabels.UnderfillCrownHeightCoefficient, () => settings.Underfill.RectHeightCoef,
+            v => settings.Underfill.RectHeightCoef = v, 0, 1m, 0.01m, DetectorParameterChanged));
+        Add(DetectorParameterRow.Number(DetectorParameterLabels.UnderfillInnerOffset, () => settings.Underfill.InnerOffset,
+            v => settings.Underfill.InnerOffset = v, 0, 30, 1, DetectorParameterChanged));
+        Add(DetectorParameterRow.Number(DetectorParameterLabels.UnderfillCrownWidth, () => settings.Underfill.UnderfillRectWidth,
+            v => settings.Underfill.UnderfillRectWidth = v, 64, 1024, 32, DetectorParameterChanged));
+        Add(DetectorParameterRow.Number(DetectorParameterLabels.UnderfillCorrugationsCount, () => settings.Underfill.CorrugationsCountForUnderFill,
+            v => settings.Underfill.CorrugationsCountForUnderFill = v, 1, 20, 1, DetectorParameterChanged));
+    }
+
+    private DetectorParameterRow EnumChoice<T>(string name, Func<T> get, Action<T> set, IEnumerable<T> values)
+        where T : struct, Enum => DetectorParameterRow.Choice(name, get, set,
+            values.Select(value => new DetectorParameterChoice(value, EnumHelper.Description(value))), DetectorParameterChanged);
+
+    private void RefreshDetectorParameterRows()
+    {
+        foreach (var row in DetectorParameterRows)
+            row.RefreshValue();
+    }
+
+    private void DetectorParameterChanged()
+    {
+        var draft = JsonSettings.Clone(settings);
+        equipment.Save(equipment.Settings with { DetectorDraft = draft });
+        TestOutput = null;
+        TestStatus = "";
+        QueueDetectorPreview();
     }
 
     private void ShowRecipeFolder()

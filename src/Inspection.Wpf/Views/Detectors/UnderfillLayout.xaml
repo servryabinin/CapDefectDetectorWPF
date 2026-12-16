@@ -1,4 +1,4 @@
-<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:controls="clr-namespace:Inspection.Wpf.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:controls="clr-namespace:Inspection.Wpf.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:parameterNames="clr-namespace:Inspection.Wpf.Vision">
     <DataTemplate x:Key="UnderfillLayout">
         <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
             <Grid Width="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" Margin="0,6" MinWidth="1190">
@@ -47,13 +47,12 @@
                             <RowDefinition Height="Auto" MinHeight="31" />
                             <RowDefinition Height="Auto" MinHeight="31" />
                             <RowDefinition Height="Auto" MinHeight="31" />
-                            <RowDefinition Height="Auto" MinHeight="31" />
                         </Grid.RowDefinitions>
-                        <TextBlock Text="Интенсивность коррекции:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="0" />
+                        <TextBlock Text="{x:Static parameterNames:DetectorParameterLabels.UnderfillCorrectionIntensity}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="0" />
                         <controls:NumericInput FontWeight="Normal" x:Name="underfillSettings_UnderFillcapsColorNumUd" Text="{Binding Parameters.CapsColor, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0" Maximum="255" Increment="1" Grid.Column="1" MinHeight="24" Grid.Row="0" Margin="0,4" VerticalAlignment="Center" />
-                        <TextBlock Text="Тип крышки:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="1" />
+                        <TextBlock Text="{x:Static parameterNames:DetectorParameterLabels.UnderfillCapType}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="1" />
                         <ComboBox FontWeight="Normal" ItemsSource="{Binding CapTypes}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding SelectedUnderfillCapType, UpdateSourceTrigger=PropertyChanged}" Grid.Column="1" Grid.Row="1" Margin="0,4" MinHeight="24" />
-                        <TextBlock Text="Контрастность:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="2" />
+                        <TextBlock Text="{x:Static parameterNames:DetectorParameterLabels.UnderfillContrast}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="2" />
                         <ComboBox FontWeight="Normal" ItemsSource="{Binding Contrasts}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding SelectedUnderfillContrast, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanChooseContrast}" Grid.Column="1" Grid.Row="2" Margin="0,4" MinHeight="24" />
                     </Grid>
                 </Border>
@@ -72,7 +71,7 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" MinHeight="31" />
                         </Grid.RowDefinitions>
-                        <TextBlock Text="Часть радиуса для обрезки коронки:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="0" />
+                        <TextBlock Text="{x:Static parameterNames:DetectorParameterLabels.UnderfillCrownRadiusPart}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="0" />
                         <controls:NumericInput FontWeight="Normal" x:Name="underfillSettings_coefCapRadiusUnderFillNumUd" Text="{Binding Parameters.CoefCapRadiusUnderFill, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0.01" Maximum="1" Increment="0.01" Grid.Column="1" MinHeight="24" Grid.Row="0" Margin="0,4" VerticalAlignment="Center" />
                     </Grid>
                 </Border>
@@ -92,9 +91,9 @@
                             <RowDefinition Height="Auto" MinHeight="31" />
                             <RowDefinition Height="Auto" MinHeight="31" />
                         </Grid.RowDefinitions>
-                        <TextBlock Text="Внутренний отступ:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="0" />
+                        <TextBlock Text="{x:Static parameterNames:DetectorParameterLabels.UnderfillInnerOffset}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="0" />
                         <controls:NumericInput FontWeight="Normal" x:Name="underfillSettings_innerOffsetNumUd" Text="{Binding Parameters.InnerOffset, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0" Maximum="30" Increment="1" Grid.Column="1" MinHeight="24" Grid.Row="0" Margin="0,4" VerticalAlignment="Center" />
-                        <TextBlock Text="Коэффициент высоты коронки:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="1" />
+                        <TextBlock Text="{x:Static parameterNames:DetectorParameterLabels.UnderfillCrownHeightCoefficient}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="1" />
                         <controls:NumericInput FontWeight="Normal" x:Name="underfillSettings_rectHeightCoefNumUd" Text="{Binding Parameters.RectHeightCoef, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="0" Maximum="1" Increment="0.01" Grid.Column="1" MinHeight="24" Grid.Row="1" Margin="0,4" VerticalAlignment="Center" />
                     </Grid>
                 </Border>
@@ -113,7 +112,7 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" MinHeight="31" />
                         </Grid.RowDefinitions>
-                        <TextBlock Text="Ширина вырезанной коронки:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="0" />
+                        <TextBlock Text="{x:Static parameterNames:DetectorParameterLabels.UnderfillCrownWidth}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="0" />
                         <controls:NumericInput FontWeight="Normal" x:Name="underfillSettings_underFillRectWidthNumUd" Text="{Binding Parameters.UnderfillRectWidth, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="64" Maximum="1024" Increment="32" Grid.Column="1" MinHeight="24" Grid.Row="0" Margin="0,4" VerticalAlignment="Center" />
                     </Grid>
                 </Border>
@@ -132,7 +131,7 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" MinHeight="31" />
                         </Grid.RowDefinitions>
-                        <TextBlock Text="Количество зубцов на коронке:" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="0" />
+                        <TextBlock Text="{x:Static parameterNames:DetectorParameterLabels.UnderfillCorrugationsCount}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,4,4" Grid.Row="0" />
                         <controls:NumericInput FontWeight="Normal" x:Name="underfillSettings_corrugationsCountForUnderFillNumUd" Text="{Binding Parameters.CorrugationsCountForUnderFill, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Minimum="1" Maximum="20" Increment="1" Grid.Column="1" MinHeight="24" Grid.Row="0" Margin="0,4" VerticalAlignment="Center" />
                     </Grid>
                 </Border>
