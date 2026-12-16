@@ -7,10 +7,10 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="618" d:DesignHeight="863">
         <controls:ProportionalPanel Background="White" ClipToBounds="True" controls:ProportionalPanel.DesignSize="618,863" IsEnabled="{Binding Vision.CanEdit}">
-            <GroupBox Canvas.Left="0" Canvas.Top="0" x:Name="groupBox10" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" FontWeight="Bold" Header="Подбор параметров рецепта" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="618,863">
-                <controls:ProportionalPanel controls:ProportionalPanel.DesignSize="618,863">
-                    <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="17" x:Name="tableLayoutPanel21" controls:ProportionalPanel.DesignSize="612,843">
-                        <TabControl Canvas.Left="3" Canvas.Top="407" x:Name="receptVisualisationTabControl" SelectedIndex="{Binding Vision.RecipeTab, Mode=OneWay}" controls:ProportionalPanel.DesignSize="606,308">
+            <GroupBox Canvas.Left="3" Canvas.Top="3" x:Name="groupBox10" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" FontWeight="Bold" Header="Подбор параметров рецепта" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="612,857">
+                <controls:ProportionalPanel controls:ProportionalPanel.DesignSize="612,857">
+                    <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="17" x:Name="tableLayoutPanel21" controls:ProportionalPanel.DesignSize="606,837">
+                        <TabControl Canvas.Left="3" Canvas.Top="407" x:Name="receptVisualisationTabControl" SelectedIndex="{Binding Vision.RecipeTab, Mode=OneWay}" controls:ProportionalPanel.DesignSize="600,308">
                             <TabItem FontSize="13" x:Name="colorCapTabPage" IsEnabled="{Binding Vision.UsesColorContour}" Header="Крышка бесветная/цветная">
                                 <controls:ProportionalPanel Background="White" ClipToBounds="True" controls:ProportionalPanel.DesignSize="598,282">
                                     <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel9" controls:ProportionalPanel.DesignSize="592,276">
@@ -154,8 +154,8 @@
                                 </controls:ProportionalPanel>
                             </TabItem>
                         </TabControl>
-                        <GroupBox Canvas.Left="3" Canvas.Top="721" x:Name="groupBox11" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" FontWeight="Bold" Header="Сохранение рецепта" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="606,119">
-                            <controls:ProportionalPanel controls:ProportionalPanel.DesignSize="606,119">
+                        <GroupBox Canvas.Left="3" Canvas.Top="718" x:Name="groupBox11" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" FontWeight="Bold" Header="Сохранение рецепта" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="606,116">
+                            <controls:ProportionalPanel controls:ProportionalPanel.DesignSize="606,116">
                                 <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="17" x:Name="tableLayoutPanel10" controls:ProportionalPanel.DesignSize="416,99">
                                     <Button Canvas.Left="296" Canvas.Top="54" x:Name="openCurReceptFolderBt" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="📂" controls:ProportionalPanel.DesignSize="117,40" Command="{Binding Vision.OpenRecipeFolder}" Margin="0,9,35,10" />
                                     <Label FontWeight="Normal" Canvas.Left="3" Canvas.Top="0" x:Name="label12" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Foreground="Black" HorizontalContentAlignment="Right" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="120,49">
@@ -170,11 +170,11 @@
                                 </controls:ProportionalPanel>
                             </controls:ProportionalPanel>
                         </GroupBox>
-                        <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel23" controls:ProportionalPanel.DesignSize="606,398">
-                            <Border Canvas.Left="306" Canvas.Top="3" BorderBrush="Transparent" BorderThickness="0" CornerRadius="0"  controls:ProportionalPanel.DesignSize="297,392">
+                        <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel23" controls:ProportionalPanel.DesignSize="600,398">
+                            <Border Canvas.Left="303" Canvas.Top="3" BorderBrush="Transparent" BorderThickness="0" CornerRadius="0"  controls:ProportionalPanel.DesignSize="294,392">
                                 <controls:FrameImage x:Name="generalReceptParamPb" Source="{Binding Vision.RecipePreview}" Stretch="Uniform" ToolTip="{Binding Vision.Status}" />
                             </Border>
-                            <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel24" controls:ProportionalPanel.DesignSize="297,392">
+                            <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel24" controls:ProportionalPanel.DesignSize="294,392">
                                 <GroupBox Canvas.Left="3" Canvas.Top="156" x:Name="groupBox12" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" FontWeight="Normal" Header="Выбор типа крышки" Foreground="Black" controls:ProportionalPanel.DesignSize="291,233">
                                     <controls:ProportionalPanel controls:ProportionalPanel.DesignSize="291,233">
                                         <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="17" x:Name="tableLayoutPanel12" controls:ProportionalPanel.DesignSize="285,213" Margin="0,0,0,-3">
