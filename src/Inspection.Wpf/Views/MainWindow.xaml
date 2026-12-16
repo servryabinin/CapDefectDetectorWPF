@@ -1,6 +1,11 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:controls="clr-namespace:Inspection.Wpf.Controls" xmlns:views="clr-namespace:Inspection.Wpf" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Inspection.Wpf.MainWindow" Title="CapDefect Detector" Icon="/Inspection.Wpf;component/Assets/cap.ico" MinWidth="900" MinHeight="600" Background="White" FontFamily="Segoe UI" FontSize="10.4" UseLayoutRounding="True" Width="1733" Height="1051" WindowState="Maximized">
     <Window.Resources>
         <ResourceDictionary>
+            <!-- Same native GroupBox frame used by the equipment status cards. -->
+            <Style x:Key="EquipmentCardGroupBox" TargetType="GroupBox">
+                <Setter Property="Foreground" Value="#0455BF"/>
+                <Setter Property="FontWeight" Value="Bold"/>
+            </Style>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="RecipeView.xaml" />
                 <ResourceDictionary Source="DefectSettingsView.xaml" />
@@ -21,41 +26,44 @@
             </TabControl>
             <controls:ProportionalPanel Canvas.Left="1104" Canvas.Top="3" x:Name="tableLayoutPanel15" controls:ProportionalPanel.DesignSize="626,151">
                 <GroupBox Canvas.Left="3" Canvas.Top="3" Header="Авторизация"
+                          Style="{StaticResource EquipmentCardGroupBox}"
                           controls:ProportionalPanel.DesignSize="372,145">
-                    <Grid Margin="3,2,3,2">
+                    <Grid Margin="6,4,6,4">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="62"/>
+                            <ColumnDefinition Width="72"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="30"/>
-                            <RowDefinition Height="30"/>
-                            <RowDefinition Height="34"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="1.15*"/>
                         </Grid.RowDefinitions>
                         <Image Grid.RowSpan="3" x:Name="pictureBox2"
                                Source="/Inspection.Wpf;component/Assets/profile.png" Stretch="Uniform"
-                               Margin="2,3,8,3"/>
-                        <Grid Grid.Column="1" Grid.RowSpan="2" Margin="0,0,0,3">
+                               Margin="2,4,7,4"/>
+                        <Grid Grid.Column="1" Grid.RowSpan="2" Margin="0,0,0,2">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="115"/>
+                                <ColumnDefinition Width="112"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-                            <TextBlock Text="Профиль" VerticalAlignment="Center"/>
+                            <TextBlock Text="Профиль:" VerticalAlignment="Center" Margin="0,0,5,0"/>
                             <TextBox Grid.Column="1" x:Name="profileStatusTb" Text="{Binding ProfileName, Mode=OneWay}"
-                                     IsReadOnly="True" Margin="3,2,0,2"/>
-                            <TextBlock Grid.Row="1" Text="Время до выхода, с" VerticalAlignment="Center"/>
+                                     IsReadOnly="True" Margin="3,4,0,4"/>
+                            <TextBlock Grid.Row="1" Text="Время до выхода, с:" VerticalAlignment="Center" Margin="0,0,5,0"/>
                             <TextBox Grid.Row="1" Grid.Column="1" x:Name="timeLeftTb"
                                      Text="{Binding RoleSecondsRemaining, Mode=OneWay}" IsReadOnly="True"
-                                     Margin="3,2,0,2"/>
+                                     Margin="3,4,0,4"/>
                         </Grid>
                         <Button Grid.Row="2" Grid.Column="1" x:Name="changeProfileBt"
-                                Content="Сменить профиль" Click="ChangeProfile" Margin="0,3,0,0"/>
+                                Content="Сменить профиль" Click="ChangeProfile" Margin="0,3,0,1"/>
                     </Grid>
                 </GroupBox>
-                <GroupBox Canvas.Left="381" Canvas.Top="3" controls:ProportionalPanel.DesignSize="242,145">
+                <GroupBox Canvas.Left="381" Canvas.Top="3" Style="{StaticResource EquipmentCardGroupBox}"
+                          controls:ProportionalPanel.DesignSize="242,145">
                     <Image x:Name="pictureBox1" Source="/Inspection.Wpf;component/Assets/logo.png"
-                           Stretch="Uniform" Margin="4"/>
+                           Stretch="Uniform" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                           Margin="3"/>
                 </GroupBox>
             </controls:ProportionalPanel>
             <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="160" x:Name="tableLayoutPanel16" controls:ProportionalPanel.DesignSize="1095,888">
