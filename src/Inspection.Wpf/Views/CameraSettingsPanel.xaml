@@ -8,17 +8,17 @@
         Loaded="CameraSettingsLoaded" Background="White" FontFamily="Segoe UI" FontSize="12">
     <Grid Margin="16">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="44"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <GroupBox Header="Подключение камеры" FontWeight="Bold" Padding="18">
+        <GroupBox Header="Подключение камеры" Padding="18" Foreground="#FF0455BF">
             <Grid Margin="12,20,12,10">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="165"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                 <Grid.RowDefinitions><RowDefinition Height="28"/><RowDefinition Height="28"/><RowDefinition Height="28"/><RowDefinition Height="32"/></Grid.RowDefinitions>
-                <TextBlock Text="Состояние:" VerticalAlignment="Center"/>
+                <TextBlock Text="Состояние:" VerticalAlignment="Center" FontWeight="Normal" Foreground="Black"/>
                 <TextBlock Grid.Column="1" Text="{Binding CameraStatus}" Foreground="{Binding CameraStatusBrush}" VerticalAlignment="Center" FontWeight="Normal"/>
-                <TextBlock Grid.Row="1" Text="IP-адрес:" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="1" Text="IP-адрес:" VerticalAlignment="Center" FontWeight="Normal" Foreground="Black"/>
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CameraAddress}" VerticalAlignment="Center"/>
-                <TextBlock Grid.Row="2" Text="Серийный номер камеры:" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="2" Text="Серийный номер камеры:" VerticalAlignment="Center" FontWeight="Normal" Foreground="Black"/>
                 <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding CameraSerial}" VerticalAlignment="Center"/>
-                <TextBlock Grid.Row="3" Text="Проверять соединение" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="3" Text="Проверять соединение" VerticalAlignment="Center" FontWeight="Normal" Foreground="Black"/>
                 <CheckBox Grid.Row="3" Grid.Column="1"
                           IsChecked="{Binding MonitorCamera, UpdateSourceTrigger=PropertyChanged}"
                           HorizontalAlignment="Left" VerticalAlignment="Center"/>
@@ -81,13 +81,13 @@
         </DataGrid>
 
         <Button Grid.Row="2" Content="Применить параметры камеры" Command="{Binding ApplyCameraSettings}" Margin="0,8,0,0"/>
-        <GroupBox Grid.Row="3" Header="Сохранение настроек камеры" FontWeight="Bold" Padding="18" Margin="0,12,0,0" MinHeight="104">
+        <GroupBox Grid.Row="3" Header="Сохранение настроек камеры" Padding="18" Margin="0,12,0,0" MinHeight="104" Foreground="#FF0455BF">
             <Grid Margin="12,18,12,10">
                 <Grid.RowDefinitions><RowDefinition Height="32"/><RowDefinition Height="32"/></Grid.RowDefinitions>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition Width="*"/><ColumnDefinition Width="120"/></Grid.ColumnDefinitions>
-                <TextBlock Text="Последние настройки:" VerticalAlignment="Center"/>
+                <TextBlock Text="Последние настройки:" VerticalAlignment="Center" Foreground="Black"/>
                 <ComboBox FontWeight="Normal" Grid.Column="1" ItemsSource="{Binding CameraProfileNames}" SelectedItem="{Binding SelectedCameraProfile}" Height="28" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <TextBlock Grid.Row="1" Text="Имя файла для сохранения:" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="1" Text="Имя файла для сохранения:" VerticalAlignment="Center" Foreground="Black"/>
                 <TextBox FontWeight="Normal" Grid.Row="1" Grid.Column="1" Text="{Binding CameraProfileName, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,8,2" Height="28" VerticalContentAlignment="Center"/>
                 <Button Grid.Row="1" Grid.Column="2" Content="Сохранить" Command="{Binding SaveCameraProfile}" Height="28"/>
             </Grid>

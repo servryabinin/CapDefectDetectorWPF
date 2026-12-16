@@ -35,18 +35,22 @@
     <controls:ProportionalPanel Background="White" controls:ProportionalPanel.DesignSize="1733,1051">
         <controls:ProportionalPanel Canvas.Left="0" Canvas.Top="0" x:Name="tableLayoutPanel14" controls:ProportionalPanel.DesignSize="1733,1051">
             <views:EquipmentStatusPanel Canvas.Left="3" Canvas.Top="3"
-                controls:ProportionalPanel.DesignSize="1095,151"/>
+                controls:ProportionalPanel.DesignSize="1095,151" Foreground="#FF0455BF"/>
             <TabControl Canvas.Left="1104" Canvas.Top="160" x:Name="tabControl1" SelectedIndex="0" controls:ProportionalPanel.DesignSize="626,888">
                 <TabItem FontSize="13" x:Name="tabPage4" Header="Создание рецепта" Content="{Binding}" ContentTemplate="{StaticResource RecipeView}" />
                 <TabItem FontSize="13" x:Name="tabPage3" Header="Настройка параметров дефектов" Content="{Binding}" ContentTemplate="{StaticResource DefectSettingsView}" />
-                <TabItem FontSize="13" x:Name="tabPage1" Header="Настройки аппаратуры"><views:HardwareSettingsView /></TabItem>
+                <TabItem FontSize="13" x:Name="tabPage1" Header="Настройки аппаратуры">
+                    <views:HardwareSettingsView />
+                </TabItem>
                 <TabItem FontSize="13" x:Name="tabPage2" Header="Настройки сохранения" Content="{Binding}" ContentTemplate="{StaticResource SavingSettingsView}" />
-                <TabItem FontSize="13" Header="Отчёты"><views:ReportsView /></TabItem>
+                <TabItem FontSize="13" Header="Отчёты">
+                    <views:ReportsView />
+                </TabItem>
             </TabControl>
             <controls:ProportionalPanel Canvas.Left="1104" Canvas.Top="3" x:Name="tableLayoutPanel15" controls:ProportionalPanel.DesignSize="626,151">
                 <GroupBox Canvas.Left="3" Canvas.Top="3" Header="Авторизация"
                           Style="{StaticResource EquipmentCardGroupBox}"
-                          controls:ProportionalPanel.DesignSize="372,145">
+                          controls:ProportionalPanel.DesignSize="372,145" Margin="0,0,-28,0" FontSize="12" FontWeight="Normal">
                     <Grid Margin="6,4,6,4">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="112"/>
@@ -62,24 +66,27 @@
                                Margin="2,4,7,4"/>
                         <Grid Grid.Column="1" Grid.RowSpan="2" Margin="0,0,0,2">
                             <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="104"/>
-                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="126"/>
+                                <ColumnDefinition/>
                             </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-                            <TextBlock Text="Профиль:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                            <Grid.RowDefinitions>
+                                <RowDefinition/>
+                                <RowDefinition/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Профиль:" VerticalAlignment="Center" Margin="0,0,5,0" FontSize="12.782" FontWeight="Normal" Height="17" Foreground="Black"/>
                             <TextBox Grid.Column="1" x:Name="profileStatusTb" Text="{Binding ProfileName, Mode=OneWay}"
-                                     IsReadOnly="True" Margin="3,4,0,4"/>
-                            <TextBlock Grid.Row="1" Text="Время до выхода, с:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                     IsReadOnly="True" Margin="4,4,0,4"/>
+                            <TextBlock Grid.Row="1" Text="Время до выхода, с:" VerticalAlignment="Center" Margin="0,0,5,0" FontSize="12.782" FontWeight="Normal" Height="17" Foreground="Black"/>
                             <TextBox Grid.Row="1" Grid.Column="1" x:Name="timeLeftTb"
                                      Text="{Binding RoleSecondsRemaining, Mode=OneWay}" IsReadOnly="True"
-                                     Margin="3,4,0,4"/>
+                                     Margin="4,4,0,4"/>
                         </Grid>
                         <Button Grid.Row="2" Grid.Column="1" x:Name="changeProfileBt"
                                 Content="Сменить профиль" Click="ChangeProfile" Margin="0,3,0,1"/>
                     </Grid>
                 </GroupBox>
                 <GroupBox Canvas.Left="381" Canvas.Top="3" Style="{StaticResource EquipmentCardGroupBox}"
-                          controls:ProportionalPanel.DesignSize="242,145">
+                          controls:ProportionalPanel.DesignSize="242,145" Margin="27,0,0,0">
                     <Image x:Name="pictureBox1" Source="/Inspection.Wpf;component/Assets/logo.png"
                            Stretch="Uniform" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                            Margin="3"/>
@@ -91,7 +98,7 @@
                 <controls:ProportionalPanel Canvas.Left="610" Canvas.Top="3" x:Name="panel3" controls:ProportionalPanel.DesignSize="482,882">
                     <Border BorderBrush="#A0A0A0" BorderThickness="2" controls:ProportionalPanel.DesignSize="482,882">
 
-                        </Border>
+                    </Border>
                     <controls:ProportionalPanel Canvas.Left="2" Canvas.Top="2" x:Name="tableLayoutPanel19" controls:ProportionalPanel.DesignSize="478,878">
                         <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="511" x:Name="tableLayoutPanel2" controls:ProportionalPanel.DesignSize="472,364">
                             <Border BorderBrush="#B0B0B0" BorderThickness="1" IsHitTestVisible="False" controls:ProportionalPanel.DesignSize="472,364" />
