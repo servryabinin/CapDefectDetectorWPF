@@ -8,7 +8,7 @@
              Background="White" FontFamily="Segoe UI" FontSize="12">
     <TabControl x:Name="SettingsTabs" Margin="4" Background="White">
         <TabItem Header="Настройки камеры" IsEnabled="{Binding IsAdministrator}">
-            <views:CameraSettingsPanel Loaded="CameraSettingsPanel_Loaded" />
+            <views:CameraSettingsPanel />
         </TabItem>
         <TabItem Header="Настройка модуля">
             <views:ModuleSettingsPanel />
