@@ -94,17 +94,15 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     public bool Idle => !closing && operation == null;
     public bool CanEdit => Idle && !running;
     public string StreamLabel => running ? "Остановить" : "Получить изображение";
-    public string CameraStatus => Connected ? "Подключена" : "Не подключена";
-    public Brush CameraStatusBrush => Connected ? Brushes.ForestGreen : Brushes.Firebrick;
+    public string CameraStatus => EnumHelper.Description(ConnectionStateFor(Connected));
+    public Brush CameraStatusBrush => ConnectionBrush(Connected);
     public string StreamStatus => running ? "Запущен" : "Не запущен";
     public ProcessingState Processing => inspection is not null ? ProcessingState.Analysis
         : running ? ProcessingState.Capture : ProcessingState.Off;
     public IReadOnlyList<EquipmentStatusRow> EquipmentStatuses =>
     [
-        new("Камера", EnumHelper.Description(Connected ? ConnectionState.Connected : ConnectionState.Disconnected),
-            Connected ? Brushes.ForestGreen : Brushes.Firebrick),
-        new("Модуль", EnumHelper.Description(equipment.Controller.IsConnected ? ConnectionState.Connected : ConnectionState.Disconnected),
-            equipment.Controller.IsConnected ? Brushes.ForestGreen : Brushes.Firebrick),
+        new("Камера", CameraStatus, CameraStatusBrush),
+        new("Модуль", ControllerStatus, ControllerStatusBrush),
         new("Обработка", EnumHelper.Description(Processing), Processing switch
         {
             ProcessingState.Capture => Brushes.RoyalBlue,
@@ -139,8 +137,12 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     public string CameraAddress => session.ConnectedCamera?.Address ?? equipment.CameraSettings.Address;
     public string ControllerAddress => equipment.ModuleSettings.Address;
     public int ControllerPort => equipment.ModuleSettings.Port;
-    public string ControllerStatus => equipment.Controller.IsConnected ? "Подключён" : "Не подключён";
-    public Brush ControllerStatusBrush => equipment.Controller.IsConnected ? Brushes.ForestGreen : Brushes.Firebrick;
+    public string ControllerStatus => EnumHelper.Description(ConnectionStateFor(equipment.Controller.IsConnected));
+    public Brush ControllerStatusBrush => ConnectionBrush(equipment.Controller.IsConnected);
+    private static ConnectionState ConnectionStateFor(bool connected) =>
+        connected ? ConnectionState.Connected : ConnectionState.Disconnected;
+    private static Brush ConnectionBrush(bool connected) =>
+        connected ? Brushes.ForestGreen : Brushes.Firebrick;
     public string? ControllerError => equipment.Controller.Error;
     public string Width { get; set; } = "496";
     public string Height { get; set; } = "532";

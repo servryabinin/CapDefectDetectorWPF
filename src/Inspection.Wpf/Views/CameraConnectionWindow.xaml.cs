@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Inspection.Camera;
 using Inspection.Wpf.Equipment;
+using Inspection.Wpf.Settings;
 
 namespace Inspection.Wpf;
 
@@ -121,6 +122,7 @@ public partial class CameraConnectionWindow : Window
 
     public sealed record CameraRow(CameraInfo Info, bool Connected)
     {
-        public string Availability => Connected ? "Подключена" : Info.Available == true ? "Доступна" : "Недоступна";
+        public string Availability => Connected ? EnumHelper.Description(ConnectionState.Connected)
+            : Info.Available == true ? "Доступна" : "Недоступна";
     }
 }

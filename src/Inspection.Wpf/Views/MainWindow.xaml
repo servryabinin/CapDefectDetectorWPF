@@ -20,30 +20,43 @@
                 <TabItem FontSize="13" Header="Отчёты"><views:ReportsView /></TabItem>
             </TabControl>
             <controls:ProportionalPanel Canvas.Left="1104" Canvas.Top="3" x:Name="tableLayoutPanel15" controls:ProportionalPanel.DesignSize="626,151">
-                <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="panel1" controls:ProportionalPanel.DesignSize="372,145">
-                    <Border BorderBrush="#A0A0A0" BorderThickness="2" controls:ProportionalPanel.DesignSize="372,145">
-
-                        </Border>
-                    <controls:ProportionalPanel Canvas.Left="0" Canvas.Top="0" x:Name="tableLayoutPanel17" controls:ProportionalPanel.DesignSize="368,141">
-                        <Image Canvas.Left="3" Canvas.Top="3" x:Name="pictureBox2" Source="/Inspection.Wpf;component/Assets/profile.png" Stretch="Uniform" controls:ProportionalPanel.DesignSize="121,135" />
-                        <controls:ProportionalPanel Canvas.Left="130" Canvas.Top="3" x:Name="tableLayoutPanel18" controls:ProportionalPanel.DesignSize="235,135">
-                            <Button Canvas.Left="3" Canvas.Top="93" x:Name="changeProfileBt" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Сменить профиль" Click="ChangeProfile" controls:ProportionalPanel.DesignSize="229,39" />
-                            <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel11" controls:ProportionalPanel.DesignSize="229,84">
-                                <Label FontWeight="Normal" Canvas.Left="3" Canvas.Top="14" x:Name="label9" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="77,13">
-                                    <TextBlock Text="Профиль:" TextWrapping="Wrap" />
-                                </Label>
-                                <Label FontWeight="Normal" Canvas.Left="3" Canvas.Top="50" x:Name="label10" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="77,26">
-                                    <TextBlock Text="Время до выхода, с:" TextWrapping="Wrap" />
-                                </Label>
-                                <TextBox FontWeight="Normal" Canvas.Left="86" Canvas.Top="10" x:Name="profileStatusTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Text="{Binding ProfileName, Mode=OneWay}" IsReadOnly="True" controls:ProportionalPanel.DesignSize="140,21" />
-                                <TextBox FontWeight="Normal" Canvas.Left="86" Canvas.Top="52" x:Name="timeLeftTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Text="{Binding RoleSecondsRemaining, Mode=OneWay}" IsReadOnly="True" controls:ProportionalPanel.DesignSize="140,21" />
-                            </controls:ProportionalPanel>
-                        </controls:ProportionalPanel>
-                    </controls:ProportionalPanel>
-                </controls:ProportionalPanel>
-                <Border Canvas.Left="381" Canvas.Top="3" BorderBrush="#A0A0A0" BorderThickness="2" controls:ProportionalPanel.DesignSize="242,145">
-                    <Image x:Name="pictureBox1" Source="/Inspection.Wpf;component/Assets/logo.png" Stretch="Uniform" />
-                </Border>
+                <GroupBox Canvas.Left="3" Canvas.Top="3" Header="Авторизация"
+                          controls:ProportionalPanel.DesignSize="372,145">
+                    <Grid Margin="3,2,3,2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="62"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="30"/>
+                            <RowDefinition Height="30"/>
+                            <RowDefinition Height="34"/>
+                        </Grid.RowDefinitions>
+                        <Image Grid.RowSpan="3" x:Name="pictureBox2"
+                               Source="/Inspection.Wpf;component/Assets/profile.png" Stretch="Uniform"
+                               Margin="2,3,8,3"/>
+                        <Grid Grid.Column="1" Grid.RowSpan="2" Margin="0,0,0,3">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="115"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                            <TextBlock Text="Профиль" VerticalAlignment="Center"/>
+                            <TextBox Grid.Column="1" x:Name="profileStatusTb" Text="{Binding ProfileName, Mode=OneWay}"
+                                     IsReadOnly="True" Margin="3,2,0,2"/>
+                            <TextBlock Grid.Row="1" Text="Время до выхода, с" VerticalAlignment="Center"/>
+                            <TextBox Grid.Row="1" Grid.Column="1" x:Name="timeLeftTb"
+                                     Text="{Binding RoleSecondsRemaining, Mode=OneWay}" IsReadOnly="True"
+                                     Margin="3,2,0,2"/>
+                        </Grid>
+                        <Button Grid.Row="2" Grid.Column="1" x:Name="changeProfileBt"
+                                Content="Сменить профиль" Click="ChangeProfile" Margin="0,3,0,0"/>
+                    </Grid>
+                </GroupBox>
+                <GroupBox Canvas.Left="381" Canvas.Top="3" controls:ProportionalPanel.DesignSize="242,145">
+                    <Image x:Name="pictureBox1" Source="/Inspection.Wpf;component/Assets/logo.png"
+                           Stretch="Uniform" Margin="4"/>
+                </GroupBox>
             </controls:ProportionalPanel>
             <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="160" x:Name="tableLayoutPanel16" controls:ProportionalPanel.DesignSize="1095,888">
                 <views:CameraPreviewView Canvas.Left="3" Canvas.Top="3"

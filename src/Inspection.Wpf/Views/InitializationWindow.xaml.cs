@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Inspection.Wpf.Equipment;
+using Inspection.Wpf.Settings;
 
 namespace Inspection.Wpf;
 
@@ -53,7 +54,7 @@ public partial class InitializationWindow : Window
         try
         {
             await connect();
-            ShowStatus(status, indicator, connected(), "Устройство не подключено");
+            ShowStatus(status, indicator, connected(), EnumHelper.Description(ConnectionState.Disconnected));
         }
         catch (Exception ex)
         {
@@ -63,10 +64,10 @@ public partial class InitializationWindow : Window
     }
 
     private string? DescribeCamera() => equipment.Camera.ConnectedCamera is { } camera
-        ? $"Камера подключена ({camera.Address})" : null;
+        ? $"{EnumHelper.Description(ConnectionState.Connected)}: камера ({camera.Address})" : null;
 
     private string? DescribeController() => equipment.Controller.IsConnected
-        ? $"ПР205 подключён ({equipment.ModuleSettings.Address}:{equipment.ModuleSettings.Port})" : null;
+        ? $"{EnumHelper.Description(ConnectionState.Connected)}: ПР205 ({equipment.ModuleSettings.Address}:{equipment.ModuleSettings.Port})" : null;
 
     private static void ShowStatus(TextBlock status, Button indicator, string? connected, string disconnected)
     {
@@ -85,13 +86,13 @@ public partial class InitializationWindow : Window
     private void OpenCameraSettings(object sender, RoutedEventArgs e)
     {
         new CameraConnectionWindow(equipment) { Owner = this }.ShowDialog();
-        ShowStatus(CameraStatus, CameraSettings, DescribeCamera(), "Камера не подключена");
+        ShowStatus(CameraStatus, CameraSettings, DescribeCamera(), EnumHelper.Description(ConnectionState.Disconnected));
     }
 
     private void OpenControllerSettings(object sender, RoutedEventArgs e)
     {
         new ControllerConnectionWindow(equipment) { Owner = this }.ShowDialog();
-        ShowStatus(ControllerStatus, ControllerSettings, DescribeController(), "ПР205 не подключён");
+        ShowStatus(ControllerStatus, ControllerSettings, DescribeController(), EnumHelper.Description(ConnectionState.Disconnected));
     }
 
     private void Continue(object sender, RoutedEventArgs e) => DialogResult = true;
