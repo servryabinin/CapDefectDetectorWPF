@@ -60,6 +60,30 @@ public partial class MainWindow : Window
         if (shutdownStarted)
             return;
 
+        var changed = model.UnsavedSettingsDescriptions;
+        if (changed.Count > 0)
+        {
+            string message = "Следующие настройки были изменены:\n"
+                + string.Join("\n", changed.Select(item => "   " + item))
+                + "\n\nСохранить изменения?";
+            var choice = MessageBox.Show(message, "Несохранённые настройки", MessageBoxButton.YesNoCancel,
+                MessageBoxImage.Warning);
+            if (choice == MessageBoxResult.Cancel)
+                return;
+            if (choice == MessageBoxResult.Yes)
+            {
+                try { model.SavePendingSettings(); }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Не удалось сохранить настройки:\n" + ex.Message, "Ошибка сохранения",
+                        MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+            }
+            else
+                model.DiscardPendingSettings();
+        }
+
         shutdownStarted = true;
         await model.ShutdownAsync();
         shutdownComplete = true;

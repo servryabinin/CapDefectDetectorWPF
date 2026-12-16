@@ -91,6 +91,35 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     public string InspectionLabel => inspection is null ? "Начать анализ" : "Остановить анализ";
     public InspectionCounts Counts { get; private set; } = new();
 
+    public IReadOnlyList<string> UnsavedSettingsDescriptions
+    {
+        get
+        {
+            var items = new List<string>();
+            if (Vision.RecipeIsDirty) items.Add($"Настройки рецепта: {Vision.CurrentRecipeName}");
+            if (Vision.DetectorsAreDirty) items.Add($"Настройки дефектов: {Vision.CurrentDetectorName}");
+            if (CameraProfileIsDirty) items.Add($"Настройки камеры: {selectedCameraProfile}");
+            if (ModuleProfileIsDirty) items.Add($"Настройки модуля: {selectedModuleProfile}");
+            return items;
+        }
+    }
+
+    public void SavePendingSettings()
+    {
+        Vision.ValidatePendingSettings();
+        ValidatePendingEquipmentProfiles();
+        Vision.SavePendingSettings();
+        SavePendingEquipmentProfiles();
+        Notify();
+    }
+
+    public void DiscardPendingSettings()
+    {
+        Vision.DiscardPendingSettings();
+        DiscardPendingEquipmentProfiles();
+        Notify();
+    }
+
     public bool Idle => !closing && operation == null;
     public bool CanEdit => Idle && !running;
     public string StreamLabel => running ? "Остановить" : "Получить изображение";
@@ -214,6 +243,10 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         await RefreshCameraParametersAsync();
         equipment.SelectCameraProfile(equipment.Settings.CameraProfile ?? "По умолчанию",
             equipment.CameraSettings with { Frame = cameraFrame, Parameters = GetCameraParameterValues() });
+        cameraProfileDirty = false;
+        RefreshProfileChoices();
+        cameraApplied = failures.Count == 0;
+        NotifyDirtyState();
         if (failures.Count > 0)
             throw new InvalidOperationException("Некоторые параметры камера не приняла. Остальные настройки применены; отклонённые параметры возвращены к текущим значениям:\n"
                 + string.Join("\n", failures.Select(failure => $"• {failure.DisplayName}: {failure.Error}")));

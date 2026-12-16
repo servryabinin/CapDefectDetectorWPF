@@ -9,21 +9,21 @@
         <controls:ProportionalPanel Canvas.Left="0" Canvas.Top="0" x:Name="tableLayoutPanel22" controls:ProportionalPanel.DesignSize="618,863">
             <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="groupBox7" controls:ProportionalPanel.DesignSize="303,857">
                 <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="0" x:Name="tableLayoutPanel26" controls:ProportionalPanel.DesignSize="297,857">
-                    <GroupBox Canvas.Left="3" Canvas.Top="747" x:Name="groupBox14" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" FontWeight="Bold" Header="Сохранение настроек дефектов" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="291,108">
-                        <Grid Margin="4,17,4,2">
+                    <GroupBox Canvas.Left="3" Canvas.Top="747" x:Name="groupBox14" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" FontWeight="Bold" Header="{Binding Vision.DetectorSaveHeader}" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="291,108">
+                        <Grid Margin="4,22,4,1">
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="34"/>
-                                <RowDefinition Height="34"/>
+                                <RowDefinition Height="28"/>
+                                <RowDefinition Height="28"/>
                             </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="76"/>
+                                <ColumnDefinition Width="100"/>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="82"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Тек. настр:" Foreground="Black" FontWeight="Normal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="11,10,0,0"/>
+                            <TextBlock Text="Тек. настройки:" Foreground="Black" FontWeight="Normal" HorizontalAlignment="Right" Margin="0,0,8,0" VerticalAlignment="Center"/>
                             <ComboBox Height="26" Grid.Column="1" ItemsSource="{Binding Vision.DetectorNames}" SelectedItem="{Binding Vision.SelectedDetectors}" FontWeight="Normal" Margin="0,1,6,1" VerticalAlignment="Center"/>
                             <Button Grid.Column="2" Grid.RowSpan="2" Content="Сохранить" Command="{Binding Vision.SaveDetectors}" Background="#4285F4" Foreground="White" FontWeight="Bold" Margin="2,1,2,1"/>
-                            <TextBlock Grid.Row="1" Text="Название:" Foreground="Black" FontWeight="Normal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="13,0,0,0"/>
+                            <TextBlock Grid.Row="1" Text="Название:" Foreground="Black" FontWeight="Normal" HorizontalAlignment="Right" Margin="0,0,8,0" VerticalAlignment="Center"/>
                             <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Vision.DetectorName, UpdateSourceTrigger=PropertyChanged}" FontWeight="Normal" VerticalContentAlignment="Center" Margin="0,1,6,1"/>
                         </Grid>
                     </GroupBox>

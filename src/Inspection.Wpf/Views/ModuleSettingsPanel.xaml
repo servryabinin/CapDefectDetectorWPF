@@ -120,8 +120,8 @@
             <Button Grid.Column="1" Content="Применить" Command="{Binding RememberModule}" Margin="6,0,0,0"/>
         </Grid>
 
-        <GroupBox Grid.Row="3" Header="Сохранение настроек модуля" FontWeight="Bold" Padding="18" Margin="0,12,0,0" MinHeight="104" Foreground="#FF0455BF">
-            <Grid Margin="12,18,12,10">
+        <GroupBox Grid.Row="3" Header="{Binding ModuleSaveHeader}" FontWeight="Bold" Padding="18" Margin="0,12,0,0" MinHeight="104" Foreground="#FF0455BF">
+            <Grid Margin="12,22,12,6">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="32"/>
                     <RowDefinition Height="32"/>
@@ -131,11 +131,11 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="120"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="Последние настройки:" VerticalAlignment="Center" Foreground="Black" FontWeight="Normal"/>
+                <TextBlock Text="Тек. настройки:" VerticalAlignment="Center" Foreground="Black" FontWeight="Normal" Margin="80,0,5,0"/>
                 <ComboBox FontWeight="Normal" Grid.Column="1" ItemsSource="{Binding ModuleProfileNames}" SelectedItem="{Binding SelectedModuleProfile}" Height="28" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <TextBlock Grid.Row="1" Text="Имя файла для сохранения:" VerticalAlignment="Center" Foreground="Black" FontWeight="Normal"/>
+                <TextBlock Grid.Row="1" Text="Название:" VerticalAlignment="Center" Foreground="Black" FontWeight="Normal" Margin="110,0,5,0"/>
                 <TextBox FontWeight="Normal" Grid.Row="1" Grid.Column="1" Text="{Binding ModuleProfileName, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,8,2" Height="28" VerticalContentAlignment="Center"/>
-                <Button Grid.Row="1" Grid.Column="2" Content="Сохранить" Command="{Binding SaveModuleProfile}" Height="28"/>
+                <Button Grid.Column="2" Content="Сохранить" Command="{Binding SaveModuleProfile}" Margin="0,2,0,2" Grid.RowSpan="2"/>
             </Grid>
         </GroupBox>
     </Grid>

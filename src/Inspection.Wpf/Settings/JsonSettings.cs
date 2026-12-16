@@ -65,6 +65,10 @@ internal static class JsonSettings
     public static T Clone<T>(T value) => JsonSerializer.Deserialize<T>(
         JsonSerializer.SerializeToUtf8Bytes(value, Options), Options)!;
 
+    public static bool AreEqual<T>(T left, T right) =>
+        JsonSerializer.SerializeToUtf8Bytes(left, Options).AsSpan()
+            .SequenceEqual(JsonSerializer.SerializeToUtf8Bytes(right, Options));
+
     public static void Write<T>(string path, T value, bool overwrite = true)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

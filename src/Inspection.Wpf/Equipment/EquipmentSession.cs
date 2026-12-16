@@ -166,8 +166,6 @@ internal sealed class EquipmentSession : IAsyncDisposable
         await Controller.WriteRegisterAsync((ushort)registers.IsApplicationActiveRegister, 1);
         ApplicationActive = true;
         ModuleSettings = module with { Registers = registers };
-        Files.Profiles(ApplicationFiles.ModuleFolder, JsonSettings.Read<ModuleOptions>)
-            .Write(Settings.ModuleProfile ?? "По умолчанию", ModuleSettings, overwrite: true);
     }
 
     public void SelectCameraProfile(string name, CameraProfileOptions profile)

@@ -18,6 +18,11 @@ internal sealed partial class MainViewModel
     private readonly List<AsyncCommand> settingsCommands = [];
     private string? selectedCameraProfile;
     private string? selectedModuleProfile;
+    private bool cameraProfileDirty;
+    private bool cameraApplied;
+    private bool moduleProfileDirty;
+    private IReadOnlyList<string> cameraProfileFileNames = [];
+    private IReadOnlyList<string> moduleProfileFileNames = [];
     private EncoderCalibration calibration = new();
     private bool moduleApplied;
     private bool loadingModule;
@@ -31,6 +36,12 @@ internal sealed partial class MainViewModel
 
     public IReadOnlyList<string> CameraProfileNames { get; private set; } = [];
     public IReadOnlyList<string> ModuleProfileNames { get; private set; } = [];
+    public bool CameraProfileIsDirty => cameraProfileDirty;
+    public bool ModuleProfileIsDirty => moduleProfileDirty;
+    public string CameraSaveHeader => cameraProfileDirty ? "Сохранение настроек камеры (не сохранено)" : "Сохранение настроек камеры";
+    public string ModuleSaveHeader => moduleProfileDirty ? "Сохранение настроек модуля (не сохранено)" : "Сохранение настроек модуля";
+    public string CameraSettingsStatus => cameraApplied ? "Настройки применены" : "Настройки не применены";
+    public Brush CameraSettingsStatusBrush => cameraApplied ? Brushes.Green : Brushes.Red;
     public string CameraProfileName { get; set; } = "";
     public string ModuleProfileName { get; set; } = "";
     public bool MonitorCamera
@@ -68,6 +79,66 @@ internal sealed partial class MainViewModel
     public string CaptureFolder => equipment.Files.ImagesFolder;
     public string CameraSerial => equipment.CameraSettings.Serial;
 
+    public void MarkCameraPending()
+    {
+        if (cameraProfileDirty)
+            return;
+        cameraProfileDirty = true;
+        cameraApplied = false;
+        RefreshProfileChoices();
+        NotifyDirtyState();
+    }
+
+    public void SavePendingEquipmentProfiles()
+    {
+        if (cameraProfileDirty)
+        {
+            string name = selectedCameraProfile ?? throw new InvalidOperationException("Не выбраны настройки камеры для сохранения.");
+            var profile = equipment.CameraSettings with { Parameters = GetCameraParameterValues() };
+            equipment.SelectCameraProfile(name, profile);
+            cameraProfileDirty = false;
+        }
+        if (moduleProfileDirty)
+        {
+            string name = selectedModuleProfile ?? throw new InvalidOperationException("Не выбраны настройки модуля для сохранения.");
+            var profile = ReadModule();
+            moduleProfiles.Write(name, profile, overwrite: true);
+            equipment.SelectModuleProfile(name, profile);
+            moduleProfileDirty = false;
+        }
+        RefreshProfileChoices();
+        NotifyDirtyState();
+    }
+
+    public void ValidatePendingEquipmentProfiles()
+    {
+        if (moduleProfileDirty)
+            _ = ReadModule();
+    }
+
+    public void DiscardPendingEquipmentProfiles()
+    {
+        cameraProfileDirty = false;
+        moduleProfileDirty = false;
+        RefreshProfileChoices();
+        NotifyDirtyState();
+    }
+
+    private void RefreshProfileChoices()
+    {
+        CameraProfileNames = cameraProfileFileNames;
+        ModuleProfileNames = moduleProfileFileNames;
+    }
+
+    private void NotifyDirtyState()
+    {
+        foreach (var name in new[] { nameof(CameraProfileNames), nameof(ModuleProfileNames), nameof(SelectedCameraProfile),
+                     nameof(SelectedModuleProfile), nameof(CameraProfileIsDirty), nameof(ModuleProfileIsDirty),
+                     nameof(CameraSaveHeader), nameof(ModuleSaveHeader), nameof(CameraSettingsStatus),
+                     nameof(CameraSettingsStatusBrush) })
+            PropertyChanged?.Invoke(this, new(name));
+    }
+
     public async Task LoadCameraParametersAsync()
     {
         if (!IsAdministrator)
@@ -77,7 +148,7 @@ internal sealed partial class MainViewModel
             var parameters = await equipment.Camera.ReadParametersAsync();
             CameraParameterRows.Clear();
             foreach (var parameter in parameters)
-                CameraParameterRows.Add(new CameraParameterRow(parameter));
+                CameraParameterRows.Add(CreateCameraParameterRow(parameter));
         });
     }
 
@@ -136,6 +207,7 @@ internal sealed partial class MainViewModel
                 // Remember the selected profile immediately, including when the camera is offline.
                 // Startup reads this name and reapplies that profile after reconnecting.
                 equipment.SelectCameraProfile(value, profile);
+                cameraProfileDirty = false;
                 IReadOnlyList<CameraParameterApplyFailure> failures = [];
                 if (equipment.Camera.ConnectedCamera is not null)
                 {
@@ -146,6 +218,9 @@ internal sealed partial class MainViewModel
                     profile = profile with { Parameters = GetCameraParameterValues() };
                     equipment.SelectCameraProfile(value, profile);
                 }
+                cameraApplied = equipment.Camera.IsConnected && failures.Count == 0;
+                RefreshProfileChoices();
+                NotifyDirtyState();
                 if (failures.Count > 0)
                     throw new InvalidOperationException("Некоторые параметры камера не приняла. Остальные настройки применены; отклонённые параметры возвращены к текущим значениям:\n"
                         + string.Join("\n", failures.Select(failure => $"• {failure.DisplayName}: {failure.Error}")));
@@ -165,10 +240,13 @@ internal sealed partial class MainViewModel
                 var profile = moduleProfiles.Read(value);
                 LoadModule(profile);
                 selectedModuleProfile = ModuleProfileName = value;
+                moduleProfileDirty = false;
                 var selected = ReadModule() with { Address = profile.Address, Port = profile.Port };
                 equipment.SelectModuleProfile(value, selected);
                 await equipment.OpenControllerAsync(EquipmentSession.ParseAddress(selected.Address), selected.Port);
                 moduleApplied = true;
+                RefreshProfileChoices();
+                NotifyDirtyState();
                 Notify();
             });
         }
@@ -178,10 +256,12 @@ internal sealed partial class MainViewModel
     {
         cameraProfiles = equipment.Files.Profiles(ApplicationFiles.CameraFolder, JsonSettings.ReadCameraProfile);
         moduleProfiles = equipment.Files.Profiles(ApplicationFiles.ModuleFolder, JsonSettings.Read<ModuleOptions>);
-        CameraProfileNames = cameraProfiles.Names();
-        ModuleProfileNames = moduleProfiles.Names();
+        cameraProfileFileNames = cameraProfiles.Names();
+        moduleProfileFileNames = moduleProfiles.Names();
         selectedCameraProfile = equipment.Settings.CameraProfile;
         selectedModuleProfile = equipment.Settings.ModuleProfile;
+        cameraApplied = equipment.Camera.IsConnected;
+        RefreshProfileChoices();
         CameraProfileName = selectedCameraProfile ?? "";
         ModuleProfileName = selectedModuleProfile ?? "";
         LoadCameraFrame(equipment.CameraSettings.Frame);
@@ -195,8 +275,11 @@ internal sealed partial class MainViewModel
             if (!ProfileDialogs.Save(cameraProfiles, name, profile, "камеры"))
                 return Task.CompletedTask;
             selectedCameraProfile = CameraProfileName = name;
-            CameraProfileNames = cameraProfiles.Names();
+            cameraProfileDirty = false;
+            cameraProfileFileNames = cameraProfiles.Names();
+            RefreshProfileChoices();
             equipment.SelectCameraProfile(name, profile);
+            NotifyDirtyState();
             ProfileDialogs.Saved("камеры", equipment.SettingsWarning);
             return Task.CompletedTask;
         }), () => CanEdit && IsAdministrator));
@@ -207,8 +290,11 @@ internal sealed partial class MainViewModel
             if (!ProfileDialogs.Save(moduleProfiles, name, profile, "модуля"))
                 return Task.CompletedTask;
             selectedModuleProfile = ModuleProfileName = name;
-            ModuleProfileNames = moduleProfiles.Names();
+            moduleProfileDirty = false;
+            moduleProfileFileNames = moduleProfiles.Names();
+            RefreshProfileChoices();
             SaveModule(profile);
+            NotifyDirtyState();
             ProfileDialogs.Saved("модуля", equipment.SettingsWarning);
             return Task.CompletedTask;
         }), () => Idle));
@@ -260,7 +346,18 @@ internal sealed partial class MainViewModel
         var parameters = await equipment.Camera.ReadParametersAsync();
         CameraParameterRows.Clear();
         foreach (var parameter in parameters)
-            CameraParameterRows.Add(new CameraParameterRow(parameter));
+            CameraParameterRows.Add(CreateCameraParameterRow(parameter));
+    }
+
+    private CameraParameterRow CreateCameraParameterRow(CameraParameterInfo parameter)
+    {
+        var row = new CameraParameterRow(parameter);
+        row.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(CameraParameterRow.Value))
+                MarkCameraPending();
+        };
+        return row;
     }
 
     private void LoadModule(ModuleOptions module)
@@ -396,6 +493,9 @@ internal sealed partial class MainViewModel
         if (selectedModuleProfile is { } name)
             moduleProfiles.Write(name, profile, overwrite: true);
         equipment.SelectModuleProfile(selectedModuleProfile ?? "По умолчанию", profile);
+        moduleProfileDirty = false;
+        RefreshProfileChoices();
+        NotifyDirtyState();
     }
 
     private void MarkModulePending()
@@ -403,6 +503,9 @@ internal sealed partial class MainViewModel
         if (loadingModule)
             return;
         moduleApplied = false;
+        moduleProfileDirty = true;
+        RefreshProfileChoices();
+        NotifyDirtyState();
         PropertyChanged?.Invoke(this, new(nameof(ModuleStatus)));
         PropertyChanged?.Invoke(this, new(nameof(ModuleStatusBrush)));
     }

@@ -35,7 +35,12 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
     private CapRecipe? savedRecipe;
     private readonly DispatcherTimer recipeDraftTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private bool recipeDraftPending;
+    private bool recipeDirty;
+    private bool detectorsDirty;
+    private IReadOnlyList<string> recipeFileNames = [];
+    private IReadOnlyList<string> detectorFileNames = [];
     private DefectSettings settings = new();
+    private DefectSettings savedDetectorSettings = new();
     private DefectSettings analysisSettingsSnapshot = new();
     private readonly HashSet<DefectType> enabledDetectors;
     private DefectType[] enabledSnapshot = [];
@@ -80,6 +85,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
             {
                 InspectionProcessor.Validate(draft);
                 recipe = draft with { };
+                recipeDirty = savedRecipe is null || !JsonSettings.AreEqual(recipe, savedRecipe);
             }
             if (equipment.Settings.Recipe != name)
                 equipment.Save(equipment.Settings with { Recipe = name });
@@ -93,6 +99,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
             {
                 InspectionProcessor.Validate(draft);
                 settings = JsonSettings.Clone(draft);
+                detectorsDirty = !JsonSettings.AreEqual(settings, savedDetectorSettings);
             }
             if (equipment.Settings.Detectors != name)
                 equipment.Save(equipment.Settings with { Detectors = name });
@@ -110,6 +117,12 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
     public bool CanOpenDetectorSettings => !busy && !isAnalyzing;
     public IReadOnlyList<string> RecipeNames { get; private set; } = [];
     public IReadOnlyList<string> DetectorNames { get; private set; } = [];
+    public bool RecipeIsDirty => recipeDirty;
+    public bool DetectorsAreDirty => detectorsDirty;
+    public string? CurrentRecipeName => selectedRecipe;
+    public string? CurrentDetectorName => selectedDetectors;
+    public string RecipeSaveHeader => recipeDirty ? "Сохранение настроек рецепта (не сохранено)" : "Сохранение настроек рецепта";
+    public string DetectorSaveHeader => detectorsDirty ? "Сохранение настроек дефектов (не сохранено)" : "Сохранение настроек дефектов";
     public string RecipeFolder => recipes.DirectoryPath;
     public void EnsureImageCycleFolder(DateTimeOffset now) => archive.EnsureCurrentCycle(equipment.Settings, now);
     public string RecipeName { get; set; } = "";
@@ -277,6 +290,8 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
 
     public void RecipeEdited()
     {
+        recipeDirty = savedRecipe is null || !JsonSettings.AreEqual(recipe, savedRecipe);
+        NotifySaveState();
         recipeDraftPending = true;
         recipeDraftTimer.Stop();
         recipeDraftTimer.Start();
@@ -448,6 +463,8 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         if (showEditor(editor))
         {
             settings = draft;
+            detectorsDirty = !JsonSettings.AreEqual(settings, savedDetectorSettings);
+            NotifySaveState();
             RefreshDetectorParameterRows();
             equipment.Save(equipment.Settings with { DetectorDraft = JsonSettings.Clone(draft) });
             TestOutput = null;
@@ -462,11 +479,14 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         InspectionProcessor.Validate(loaded);
         recipe = loaded;
         savedRecipe = loaded with { };
+        recipeDirty = false;
         recipeDraftTimer.Stop();
         recipeDraftPending = false;
         selectedRecipe = RecipeName = name;
         if (remember)
             equipment.Save(equipment.Settings with { Recipe = name, RecipeDraft = null });
+        RefreshProfileChoices();
+        NotifySaveState();
         InvalidateContour();
     }
 
@@ -476,11 +496,15 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         InspectionProcessor.Validate(loaded);
         selectedDetectors = DetectorName = name;
         settings = loaded;
+        savedDetectorSettings = JsonSettings.Clone(loaded);
+        detectorsDirty = false;
         RefreshDetectorParameterRows();
         TestOutput = null;
         TestStatus = "";
         if (remember)
             equipment.Save(equipment.Settings with { Detectors = name, DetectorDraft = null });
+        RefreshProfileChoices();
+        NotifySaveState();
         Notify();
         QueueDetectorPreview();
     }
@@ -493,11 +517,13 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
             return;
         recipe = named;
         savedRecipe = named with { };
+        recipeDirty = false;
         recipeDraftTimer.Stop();
         recipeDraftPending = false;
         selectedRecipe = RecipeName = named.Name;
         RefreshProfiles();
         equipment.Save(equipment.Settings with { Recipe = named.Name, RecipeDraft = null });
+        NotifySaveState();
         ProfileDialogs.Saved("рецепта", equipment.SettingsWarning);
     }
 
@@ -509,18 +535,84 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         if (!ProfileDialogs.Save(detectors, copy.Name, copy, "детекторов"))
             return;
         settings = copy;
+        savedDetectorSettings = JsonSettings.Clone(copy);
+        detectorsDirty = false;
         RefreshDetectorParameterRows();
         PublishAnalysisSettings();
         selectedDetectors = DetectorName = copy.Name;
         RefreshProfiles();
         equipment.Save(equipment.Settings with { Detectors = copy.Name, DetectorDraft = null });
+        NotifySaveState();
         ProfileDialogs.Saved("детекторов", equipment.SettingsWarning);
     }
 
     private void RefreshProfiles()
     {
-        RecipeNames = recipes.Names();
-        DetectorNames = detectors.Names();
+        recipeFileNames = recipes.Names();
+        detectorFileNames = detectors.Names();
+        RefreshProfileChoices();
+    }
+
+    private void RefreshProfileChoices()
+    {
+        RecipeNames = recipeFileNames;
+        DetectorNames = detectorFileNames;
+    }
+
+    private void NotifySaveState()
+    {
+        RefreshProfileChoices();
+        foreach (var name in new[] { nameof(RecipeIsDirty), nameof(DetectorsAreDirty), nameof(RecipeSaveHeader),
+                     nameof(DetectorSaveHeader), nameof(RecipeNames), nameof(DetectorNames), nameof(SelectedRecipe),
+                     nameof(SelectedDetectors) })
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    }
+
+    public void SavePendingSettings()
+    {
+        if (recipeDirty)
+        {
+            InspectionProcessor.Validate(recipe);
+            string name = selectedRecipe ?? throw new InvalidOperationException("Не выбраны настройки рецепта для сохранения.");
+            recipes.Write(name, recipe with { Name = name }, overwrite: true);
+            recipe = recipe with { Name = name };
+            savedRecipe = recipe with { };
+            recipeDirty = false;
+            recipeDraftPending = false;
+            recipeDraftTimer.Stop();
+        }
+        if (detectorsDirty)
+        {
+            InspectionProcessor.Validate(settings);
+            string name = selectedDetectors ?? throw new InvalidOperationException("Не выбраны настройки дефектов для сохранения.");
+            var copy = JsonSettings.Clone(settings);
+            copy.Name = name;
+            detectors.Write(name, copy, overwrite: true);
+            settings = copy;
+            savedDetectorSettings = JsonSettings.Clone(copy);
+            detectorsDirty = false;
+        }
+        equipment.Save(equipment.Settings with { RecipeDraft = null, DetectorDraft = null });
+        RefreshProfiles();
+        NotifySaveState();
+    }
+
+    public void ValidatePendingSettings()
+    {
+        if (recipeDirty)
+            InspectionProcessor.Validate(recipe);
+        if (detectorsDirty)
+            InspectionProcessor.Validate(settings);
+    }
+
+    public void DiscardPendingSettings()
+    {
+        recipeDraftTimer.Stop();
+        recipeDraftPending = false;
+        recipeDirty = false;
+        detectorsDirty = false;
+        equipment.Save(equipment.Settings with { RecipeDraft = null, DetectorDraft = null });
+        NotifySaveState();
     }
 
     private void BuildDetectorParameterRows()
@@ -619,6 +711,8 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
 
     private void DetectorParameterChanged()
     {
+        detectorsDirty = !JsonSettings.AreEqual(settings, savedDetectorSettings);
+        NotifySaveState();
         var draft = JsonSettings.Clone(settings);
         equipment.Save(equipment.Settings with { DetectorDraft = draft });
         TestOutput = null;
