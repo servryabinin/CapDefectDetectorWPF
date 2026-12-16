@@ -17,13 +17,13 @@
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="300*"/><ColumnDefinition Width="300*"/><ColumnDefinition Width="489*"/>
         </Grid.ColumnDefinitions>
-        <GroupBox Header="Состояние оборудования" Margin="0,0,4,0">
+        <GroupBox Header="Состояние оборудования" Margin="0,0,4,0" FontWeight="Bold">
             <views:StatusTable Rows="{Binding EquipmentStatuses}" Margin="8,12,6,3" FontWeight="Normal" Foreground="Black"/>
         </GroupBox>
-        <GroupBox Grid.Column="1" Header="Состояние аппаратуры на линии" Margin="4,0,0,0">
+        <GroupBox Grid.Column="1" Header="Состояние аппаратуры на линии" Margin="4,0,0,0" FontWeight="Bold">
             <views:StatusTable Rows="{Binding LineStatuses}" Margin="8,12,6,3" FontWeight="Normal" Foreground="Black"/>
         </GroupBox>
-        <GroupBox Grid.Column="2" Header="Состояние светофора" Margin="7,0,0,0">
+        <GroupBox Grid.Column="2" Header="Состояние светофора" Margin="7,0,0,0" FontWeight="Bold">
             <UniformGrid Columns="4" Margin="8,15,6,3" VerticalAlignment="Center">
                 <StackPanel>
                     <Ellipse>

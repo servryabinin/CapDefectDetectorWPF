@@ -50,7 +50,7 @@
             <controls:ProportionalPanel Canvas.Left="1104" Canvas.Top="3" x:Name="tableLayoutPanel15" controls:ProportionalPanel.DesignSize="626,151">
                 <GroupBox Canvas.Left="3" Canvas.Top="3" Header="Авторизация"
                           Style="{StaticResource EquipmentCardGroupBox}"
-                          controls:ProportionalPanel.DesignSize="372,145" Margin="0,0,-28,0" FontSize="12" FontWeight="Normal">
+                          controls:ProportionalPanel.DesignSize="372,145" Margin="0,0,-28,0" FontSize="12" FontWeight="Bold">
                     <Grid Margin="6,4,6,4">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="112"/>
