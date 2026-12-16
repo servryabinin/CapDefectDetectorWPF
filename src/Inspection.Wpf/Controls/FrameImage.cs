@@ -2,6 +2,7 @@ using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using Inspection.Wpf.Vision;
 
 namespace Inspection.Wpf.Controls;
 
@@ -9,6 +10,25 @@ public sealed class FrameImage : Image
 {
     private static readonly Brush Surface = new SolidColorBrush(Color.FromRgb(248, 249, 251));
     private static readonly Pen Outline = new(new SolidColorBrush(Color.FromRgb(214, 220, 229)), 1);
+    private static readonly Pen SelectedOutline = new(new SolidColorBrush(Color.FromRgb(4, 85, 191)), 3);
+
+    public static readonly DependencyProperty StageProperty = DependencyProperty.Register(
+        nameof(Stage), typeof(ContourStage?), typeof(FrameImage), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty SelectedStageProperty = DependencyProperty.Register(
+        nameof(SelectedStage), typeof(ContourStage?), typeof(FrameImage), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public ContourStage? Stage
+    {
+        get => (ContourStage?)GetValue(StageProperty);
+        set => SetValue(StageProperty, value);
+    }
+
+    public ContourStage? SelectedStage
+    {
+        get => (ContourStage?)GetValue(SelectedStageProperty);
+        set => SetValue(SelectedStageProperty, value);
+    }
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -57,7 +77,9 @@ public sealed class FrameImage : Image
         }
         drawingContext.Pop();
 
-        var outlineBounds = new Rect(0.5, 0.5, bounds.Width - 1, bounds.Height - 1);
-        drawingContext.DrawRectangle(null, Outline, outlineBounds);
+        bool isSelected = Stage is not null && Stage == SelectedStage;
+        double inset = isSelected ? 1.5 : 0.5;
+        var outlineBounds = new Rect(inset, inset, bounds.Width - inset * 2, bounds.Height - inset * 2);
+        drawingContext.DrawRectangle(null, isSelected ? SelectedOutline : Outline, outlineBounds);
     }
 }

@@ -42,6 +42,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
     private string? selectedDetectors;
     private BitmapSource? recipeInput;
     private Dictionary<ContourStage, BitmapSource> contourStages = [];
+    private ContourStage selectedStage = ContourStage.Original;
     private readonly List<AsyncCommand> commands = [];
 
     public VisionWorkspace(EquipmentSession equipment, Func<DetectorEditor, bool> showEditor, Action validateInputs, Func<Task<BitmapSource>> captureImage)
@@ -131,6 +132,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
     public BitmapSource? TestInput { get; private set; }
     public BitmapSource? TestOutput { get; private set; }
     public BitmapSource? RecipePreview { get; private set; }
+    public ContourStage SelectedStage => selectedStage;
     public BitmapSource? Original => contourStages.GetValueOrDefault(ContourStage.Original) ?? recipeInput;
     public BitmapSource? Saturation => contourStages.GetValueOrDefault(ContourStage.Saturation);
     public BitmapSource? Color => contourStages.GetValueOrDefault(ContourStage.Color);
@@ -216,16 +218,23 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
 
     public void ShowStage(ContourStage stage)
     {
-        if (contourStages.TryGetValue(stage, out var image))
-            RecipePreview = image;
-        else if (stage == ContourStage.Original)
-            RecipePreview = recipeInput;
+        var image = GetStage(stage);
+        if (image is null)
+            return;
+
+        selectedStage = stage;
+        RecipePreview = image;
         Notify();
     }
+
+    private BitmapSource? GetStage(ContourStage stage) => stage == ContourStage.Original
+        ? contourStages.GetValueOrDefault(stage) ?? recipeInput
+        : contourStages.GetValueOrDefault(stage);
 
     private void InvalidateContour()
     {
         contourStages = [];
+        selectedStage = ContourStage.Original;
         RecipePreview = recipeInput;
         Status = "";
         TestOutput = null;
@@ -310,7 +319,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
 
     private void NotifyPreviews()
     {
-        foreach (var name in new[] { nameof(Status), nameof(RecipePreview), nameof(Original), nameof(Saturation),
+        foreach (var name in new[] { nameof(Status), nameof(RecipePreview), nameof(SelectedStage), nameof(Original), nameof(Saturation),
                      nameof(Color), nameof(Window), nameof(Morphology), nameof(Median), nameof(Canny), nameof(Corrected),
                      nameof(TestOutput), nameof(TestStatus) })
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
@@ -330,7 +339,9 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         if (revision != editRevision)
             return;
         contourStages = stages;
-        RecipePreview = Corrected;
+        RecipePreview = GetStage(selectedStage) ?? Corrected;
+        if (GetStage(selectedStage) is null)
+            selectedStage = ContourStage.Corrected;
         Status = found ? "" : "Контур крышки не найден";
         NotifyPreviews();
     }

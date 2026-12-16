@@ -20,40 +20,40 @@
                                         <Label FontWeight="Normal" Canvas.Left="426" Canvas.Top="182" x:Name="label75" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Foreground="Black" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="75,44">
                                             <TextBlock Text="Корр. контура" TextWrapping="Wrap" />
                                         </Label>
-                                        <controls:FrameImage Canvas.Left="426" Canvas.Top="6" x:Name="contourCorrectionColorReceptParamSmallPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="75,170" Source="{Binding Vision.Corrected}" Cursor="Hand">
+                                        <controls:FrameImage Canvas.Left="426" Canvas.Top="6" x:Name="contourCorrectionColorReceptParamSmallPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="75,170" Source="{Binding Vision.Corrected}" Stage="{x:Static vision:ContourStage.Corrected}" SelectedStage="{Binding Vision.SelectedStage}" Cursor="Hand">
                                             <controls:FrameImage.InputBindings>
                                                 <MouseBinding MouseAction="LeftClick" Command="{Binding Vision.OpenStage}" CommandParameter="{x:Static vision:ContourStage.Corrected}" />
                                             </controls:FrameImage.InputBindings>
                                         </controls:FrameImage>
                                         <ComboBox FontWeight="Normal" Canvas.Left="342" Canvas.Top="241" x:Name="morphCb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" controls:ProportionalPanel.DesignSize="75,20" ItemsSource="{Binding Vision.MorphSizes}" SelectedItem="{Binding Vision.Recipe.MorphSize}" />
-                                        <controls:FrameImage Canvas.Left="6" Canvas.Top="6" x:Name="originColorReceptParamSmallPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="75,170" Source="{Binding Vision.Original}" Cursor="Hand">
+                                        <controls:FrameImage Canvas.Left="6" Canvas.Top="6" x:Name="originColorReceptParamSmallPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="75,170" Source="{Binding Vision.Original}" Stage="{x:Static vision:ContourStage.Original}" SelectedStage="{Binding Vision.SelectedStage}" Cursor="Hand">
                                             <controls:FrameImage.InputBindings>
                                                 <MouseBinding MouseAction="LeftClick" Command="{Binding Vision.OpenStage}" CommandParameter="{x:Static vision:ContourStage.Original}" />
                                             </controls:FrameImage.InputBindings>
                                         </controls:FrameImage>
                                         <ComboBox FontWeight="Normal" Canvas.Left="258" Canvas.Top="241" x:Name="windowCb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" controls:ProportionalPanel.DesignSize="75,20" ItemsSource="{Binding Vision.Windows}" SelectedItem="{Binding Vision.Recipe.Window}" />
-                                        <controls:FrameImage Canvas.Left="90" Canvas.Top="6" x:Name="saturationColorReceptParamSmallPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="75,170" Source="{Binding Vision.Saturation}" Cursor="Hand">
+                                        <controls:FrameImage Canvas.Left="90" Canvas.Top="6" x:Name="saturationColorReceptParamSmallPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="75,170" Source="{Binding Vision.Saturation}" Stage="{x:Static vision:ContourStage.Saturation}" SelectedStage="{Binding Vision.SelectedStage}" Cursor="Hand">
                                             <controls:FrameImage.InputBindings>
                                                 <MouseBinding MouseAction="LeftClick" Command="{Binding Vision.OpenStage}" CommandParameter="{x:Static vision:ContourStage.Saturation}" />
                                             </controls:FrameImage.InputBindings>
                                         </controls:FrameImage>
-                                        <controls:FrameImage Canvas.Left="174" Canvas.Top="6" x:Name="capscolorColorReceptParamSmallPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="75,170" Source="{Binding Vision.Color}" Cursor="Hand">
+                                        <controls:FrameImage Canvas.Left="174" Canvas.Top="6" x:Name="capscolorColorReceptParamSmallPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="75,170" Source="{Binding Vision.Color}" Stage="{x:Static vision:ContourStage.Color}" SelectedStage="{Binding Vision.SelectedStage}" Cursor="Hand">
                                             <controls:FrameImage.InputBindings>
                                                 <MouseBinding MouseAction="LeftClick" Command="{Binding Vision.OpenStage}" CommandParameter="{x:Static vision:ContourStage.Color}" />
                                             </controls:FrameImage.InputBindings>
                                         </controls:FrameImage>
-                                        <controls:FrameImage Canvas.Left="258" Canvas.Top="6" x:Name="windowColorReceptParamSmallPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="75,170" Source="{Binding Vision.Window}" Cursor="Hand">
+                                        <controls:FrameImage Canvas.Left="258" Canvas.Top="6" x:Name="windowColorReceptParamSmallPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="75,170" Source="{Binding Vision.Window}" Stage="{x:Static vision:ContourStage.Window}" SelectedStage="{Binding Vision.SelectedStage}" Cursor="Hand">
                                             <controls:FrameImage.InputBindings>
                                                 <MouseBinding MouseAction="LeftClick" Command="{Binding Vision.OpenStage}" CommandParameter="{x:Static vision:ContourStage.Window}" />
                                             </controls:FrameImage.InputBindings>
                                         </controls:FrameImage>
                                         <controls:NumericInput FontWeight="Normal" Canvas.Left="174" Canvas.Top="240" x:Name="capcolorUpDown" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Text="{Binding Vision.Recipe.CapsColor, ValidatesOnExceptions=True, UpdateSourceTrigger=PropertyChanged}" Minimum="1" Maximum="255" Increment="1" controls:ProportionalPanel.DesignSize="75,21" />
-                                        <controls:FrameImage Canvas.Left="342" Canvas.Top="6" x:Name="morphColorReceptParamSmallPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="75,170" Source="{Binding Vision.Morphology}" Cursor="Hand">
+                                        <controls:FrameImage Canvas.Left="342" Canvas.Top="6" x:Name="morphColorReceptParamSmallPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="75,170" Source="{Binding Vision.Morphology}" Stage="{x:Static vision:ContourStage.Morphology}" SelectedStage="{Binding Vision.SelectedStage}" Cursor="Hand">
                                             <controls:FrameImage.InputBindings>
                                                 <MouseBinding MouseAction="LeftClick" Command="{Binding Vision.OpenStage}" CommandParameter="{x:Static vision:ContourStage.Morphology}" />
                                             </controls:FrameImage.InputBindings>
                                         </controls:FrameImage>
-                                        <controls:FrameImage Canvas.Left="510" Canvas.Top="6" x:Name="resultContourColorSmallPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="76,170" Source="{Binding Vision.Corrected}" Cursor="Hand">
+                                        <controls:FrameImage Canvas.Left="510" Canvas.Top="6" x:Name="resultContourColorSmallPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="76,170" Source="{Binding Vision.Corrected}" Stage="{x:Static vision:ContourStage.Corrected}" SelectedStage="{Binding Vision.SelectedStage}" Cursor="Hand">
                                             <controls:FrameImage.InputBindings>
                                                 <MouseBinding MouseAction="LeftClick" Command="{Binding Vision.OpenStage}" CommandParameter="{x:Static vision:ContourStage.Corrected}" />
                                             </controls:FrameImage.InputBindings>
@@ -95,32 +95,32 @@
                                         <Label FontWeight="Normal" Canvas.Left="105" Canvas.Top="186" x:Name="label76" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Foreground="Black" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="90,45">
                                             <TextBlock Text="Сатурация" TextWrapping="Wrap" />
                                         </Label>
-                                        <controls:FrameImage Canvas.Left="105" Canvas.Top="6" x:Name="saturationBlackOrBrownReceptParamSmallPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="90,174" Source="{Binding Vision.Saturation}" Cursor="Hand">
+                                        <controls:FrameImage Canvas.Left="105" Canvas.Top="6" x:Name="saturationBlackOrBrownReceptParamSmallPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="90,174" Source="{Binding Vision.Saturation}" Stage="{x:Static vision:ContourStage.Saturation}" SelectedStage="{Binding Vision.SelectedStage}" Cursor="Hand">
                                             <controls:FrameImage.InputBindings>
                                                 <MouseBinding MouseAction="LeftClick" Command="{Binding Vision.OpenStage}" CommandParameter="{x:Static vision:ContourStage.Saturation}" />
                                             </controls:FrameImage.InputBindings>
                                         </controls:FrameImage>
-                                        <controls:FrameImage Canvas.Left="402" Canvas.Top="6" x:Name="contourCorrectionBlackOrBrownReceptParamSmallPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="90,174" Source="{Binding Vision.Corrected}" Cursor="Hand">
+                                        <controls:FrameImage Canvas.Left="402" Canvas.Top="6" x:Name="contourCorrectionBlackOrBrownReceptParamSmallPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="90,174" Source="{Binding Vision.Corrected}" Stage="{x:Static vision:ContourStage.Corrected}" SelectedStage="{Binding Vision.SelectedStage}" Cursor="Hand">
                                             <controls:FrameImage.InputBindings>
                                                 <MouseBinding MouseAction="LeftClick" Command="{Binding Vision.OpenStage}" CommandParameter="{x:Static vision:ContourStage.Corrected}" />
                                             </controls:FrameImage.InputBindings>
                                         </controls:FrameImage>
-                                        <controls:FrameImage Canvas.Left="204" Canvas.Top="6" x:Name="medianFilterBlackOrBrownReceptParamSmallPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="90,174" Source="{Binding Vision.Median}" Cursor="Hand">
+                                        <controls:FrameImage Canvas.Left="204" Canvas.Top="6" x:Name="medianFilterBlackOrBrownReceptParamSmallPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="90,174" Source="{Binding Vision.Median}" Stage="{x:Static vision:ContourStage.Median}" SelectedStage="{Binding Vision.SelectedStage}" Cursor="Hand">
                                             <controls:FrameImage.InputBindings>
                                                 <MouseBinding MouseAction="LeftClick" Command="{Binding Vision.OpenStage}" CommandParameter="{x:Static vision:ContourStage.Median}" />
                                             </controls:FrameImage.InputBindings>
                                         </controls:FrameImage>
-                                        <controls:FrameImage Canvas.Left="6" Canvas.Top="6" x:Name="originBlackOrBrownReceptParamSmallPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="90,174" Source="{Binding Vision.Original}" Cursor="Hand">
+                                        <controls:FrameImage Canvas.Left="6" Canvas.Top="6" x:Name="originBlackOrBrownReceptParamSmallPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="90,174" Source="{Binding Vision.Original}" Stage="{x:Static vision:ContourStage.Original}" SelectedStage="{Binding Vision.SelectedStage}" Cursor="Hand">
                                             <controls:FrameImage.InputBindings>
                                                 <MouseBinding MouseAction="LeftClick" Command="{Binding Vision.OpenStage}" CommandParameter="{x:Static vision:ContourStage.Original}" />
                                             </controls:FrameImage.InputBindings>
                                         </controls:FrameImage>
-                                        <controls:FrameImage Canvas.Left="303" Canvas.Top="6" x:Name="cannyBlackOrBrownReceptParamSmallPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="90,174" Source="{Binding Vision.Canny}" Cursor="Hand">
+                                        <controls:FrameImage Canvas.Left="303" Canvas.Top="6" x:Name="cannyBlackOrBrownReceptParamSmallPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="90,174" Source="{Binding Vision.Canny}" Stage="{x:Static vision:ContourStage.Canny}" SelectedStage="{Binding Vision.SelectedStage}" Cursor="Hand">
                                             <controls:FrameImage.InputBindings>
                                                 <MouseBinding MouseAction="LeftClick" Command="{Binding Vision.OpenStage}" CommandParameter="{x:Static vision:ContourStage.Canny}" />
                                             </controls:FrameImage.InputBindings>
                                         </controls:FrameImage>
-                                        <controls:FrameImage Canvas.Left="501" Canvas.Top="6" x:Name="resultContourBlackOrBrownSmallPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="91,174" Source="{Binding Vision.Corrected}" Cursor="Hand">
+                                        <controls:FrameImage Canvas.Left="501" Canvas.Top="6" x:Name="resultContourBlackOrBrownSmallPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="91,174" Source="{Binding Vision.Corrected}" Stage="{x:Static vision:ContourStage.Corrected}" SelectedStage="{Binding Vision.SelectedStage}" Cursor="Hand">
                                             <controls:FrameImage.InputBindings>
                                                 <MouseBinding MouseAction="LeftClick" Command="{Binding Vision.OpenStage}" CommandParameter="{x:Static vision:ContourStage.Corrected}" />
                                             </controls:FrameImage.InputBindings>
