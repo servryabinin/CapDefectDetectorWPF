@@ -14,16 +14,16 @@
                                 <controls:ProportionalPanel controls:ProportionalPanel.DesignSize="291,108">
                                     <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="14" x:Name="tableLayoutPanel47" controls:ProportionalPanel.DesignSize="285,94">
                                         <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel46" controls:ProportionalPanel.DesignSize="191,88">
-                                            <ComboBox FontWeight="Normal" Canvas.Left="85" Canvas.Top="12" x:Name="paramDefCmB" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Background="White" controls:ProportionalPanel.DesignSize="111,26" ItemsSource="{Binding Vision.DetectorNames}" SelectedItem="{Binding Vision.SelectedDetectors}" />
-                                            <TextBox FontWeight="Normal" Canvas.Left="85" Canvas.Top="55" x:Name="defectSettingsNameTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Text="{Binding Vision.DetectorName, UpdateSourceTrigger=PropertyChanged}" controls:ProportionalPanel.DesignSize="103,21" />
+                                            <ComboBox FontWeight="Normal" Canvas.Left="85" Canvas.Top="12" x:Name="paramDefCmB" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Background="White" controls:ProportionalPanel.DesignSize="111,26" ItemsSource="{Binding Vision.DetectorNames}" SelectedItem="{Binding Vision.SelectedDetectors}" Margin="11,0,0,0" />
+                                            <TextBox FontWeight="Normal" Canvas.Left="85" Canvas.Top="55" x:Name="defectSettingsNameTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Text="{Binding Vision.DetectorName, UpdateSourceTrigger=PropertyChanged}" controls:ProportionalPanel.DesignSize="103,21" Margin="11,0,-8,0" />
                                             <Label FontWeight="Normal" Canvas.Left="3" Canvas.Top="59" x:Name="label64" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Foreground="Black" HorizontalContentAlignment="Right" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="76,13">
                                                 <TextBlock Text="Название:" TextWrapping="Wrap" />
                                             </Label>
-                                            <Label FontWeight="Normal" Canvas.Left="3" Canvas.Top="9" x:Name="label63" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Foreground="Black" HorizontalContentAlignment="Right" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="76,26">
-                                                <TextBlock Text="Тек. настройки:" TextWrapping="Wrap" />
+                                            <Label FontWeight="Normal" Canvas.Left="3" Canvas.Top="9" x:Name="label63" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Foreground="Black" HorizontalContentAlignment="Right" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="76,26" Margin="0,0,-12,0">
+                                                <TextBlock Text="Тек. настройки:" TextWrapping="Wrap" Width="90" />
                                             </Label>
                                         </controls:ProportionalPanel>
-                                        <Button Canvas.Left="200" Canvas.Top="18" x:Name="saveDefectSettingsNew" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Сохранить" controls:ProportionalPanel.DesignSize="82,58" Command="{Binding Vision.SaveDetectors}" />
+                                        <Button Canvas.Left="200" Canvas.Top="18" x:Name="saveDefectSettingsNew" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Сохранить" controls:ProportionalPanel.DesignSize="82,58" Command="{Binding Vision.SaveDetectors}" Margin="6,-2,0,36" />
                                     </controls:ProportionalPanel>
                                 </controls:ProportionalPanel>
                             </GroupBox>
