@@ -184,7 +184,9 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             return;
         }
 
-        await session.ConfigureAsync(equipment.CameraSettings.Frame);
+        // The selected profile is applied when the camera connects or when the operator applies it.
+        // Rewriting ROI nodes such as Width/Height here can be rejected by MVS depending on the
+        // camera's current acquisition state (MV_E_GC_ACCESS), even though the saved ROI is valid.
         await session.StartAsync();
         displayedFrame = null;
         Preview = null;
