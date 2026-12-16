@@ -5,113 +5,112 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="618" d:DesignHeight="863">
-        <controls:ProportionalPanel Background="White" ClipToBounds="True" controls:ProportionalPanel.DesignSize="618,863" IsEnabled="{Binding Vision.CanEdit}">
-            <controls:ProportionalPanel Canvas.Left="0" Canvas.Top="0" x:Name="tableLayoutPanel22" controls:ProportionalPanel.DesignSize="618,863">
-                <GroupBox Canvas.Left="3" Canvas.Top="3" x:Name="groupBox7" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" FontWeight="Bold" Header="Параметры" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="303,857">
-                    <controls:ProportionalPanel controls:ProportionalPanel.DesignSize="303,857">
-                        <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="17" x:Name="tableLayoutPanel26" controls:ProportionalPanel.DesignSize="297,837">
-                            <GroupBox Canvas.Left="3" Canvas.Top="726" x:Name="groupBox14" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" FontWeight="Bold" Header="Сохранение" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="291,108">
-                                <controls:ProportionalPanel controls:ProportionalPanel.DesignSize="291,108">
-                                    <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="14" x:Name="tableLayoutPanel47" controls:ProportionalPanel.DesignSize="285,94">
-                                        <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="tableLayoutPanel46" controls:ProportionalPanel.DesignSize="191,88">
-                                            <ComboBox FontWeight="Normal" Canvas.Left="85" Canvas.Top="12" x:Name="paramDefCmB" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Background="White" controls:ProportionalPanel.DesignSize="111,26" ItemsSource="{Binding Vision.DetectorNames}" SelectedItem="{Binding Vision.SelectedDetectors}" Margin="11,0,0,0" />
-                                            <TextBox FontWeight="Normal" Canvas.Left="85" Canvas.Top="55" x:Name="defectSettingsNameTb" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Text="{Binding Vision.DetectorName, UpdateSourceTrigger=PropertyChanged}" controls:ProportionalPanel.DesignSize="103,21" Margin="11,0,-8,0" />
-                                            <Label FontWeight="Normal" Canvas.Left="3" Canvas.Top="59" x:Name="label64" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Foreground="Black" HorizontalContentAlignment="Right" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="76,13">
-                                                <TextBlock Text="Название:" TextWrapping="Wrap" />
-                                            </Label>
-                                            <Label FontWeight="Normal" Canvas.Left="3" Canvas.Top="9" x:Name="label63" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Foreground="Black" HorizontalContentAlignment="Right" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="76,26" Margin="0,0,-12,0">
-                                                <TextBlock Text="Тек. настройки:" TextWrapping="Wrap" Width="90" />
-                                            </Label>
-                                        </controls:ProportionalPanel>
-                                        <Button Canvas.Left="200" Canvas.Top="18" x:Name="saveDefectSettingsNew" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Сохранить" controls:ProportionalPanel.DesignSize="82,58" Command="{Binding Vision.SaveDetectors}" Margin="6,-2,0,36" />
-                                    </controls:ProportionalPanel>
-                                </controls:ProportionalPanel>
-                            </GroupBox>
-                            <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="panel4" controls:ProportionalPanel.DesignSize="291,710">
-                                <controls:ProportionalPanel Canvas.Left="0" Canvas.Top="0" x:Name="tableLayoutPanel40" controls:ProportionalPanel.DesignSize="291,710">
-                                    <Border Canvas.Left="3" Canvas.Top="3" BorderBrush="#7A7A7A" BorderThickness="1"
+    <controls:ProportionalPanel Background="White" ClipToBounds="True" controls:ProportionalPanel.DesignSize="618,863" IsEnabled="{Binding Vision.CanEdit}">
+        <controls:ProportionalPanel Canvas.Left="0" Canvas.Top="0" x:Name="tableLayoutPanel22" controls:ProportionalPanel.DesignSize="618,863">
+            <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="3" x:Name="groupBox7" controls:ProportionalPanel.DesignSize="303,857">
+                <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="0" x:Name="tableLayoutPanel26" controls:ProportionalPanel.DesignSize="297,857">
+                    <GroupBox Canvas.Left="3" Canvas.Top="747" x:Name="groupBox14" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" FontWeight="Bold" Header="Сохранение настроек дефектов" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="291,108">
+                        <Grid Margin="4,17,4,2">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="34"/>
+                                <RowDefinition Height="34"/>
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="76"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="82"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Тек. настр:" Foreground="Black" FontWeight="Normal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="11,10,0,0"/>
+                            <ComboBox Height="26" Grid.Column="1" ItemsSource="{Binding Vision.DetectorNames}" SelectedItem="{Binding Vision.SelectedDetectors}" FontWeight="Normal" Margin="0,1,6,1" VerticalAlignment="Center"/>
+                            <Button Grid.Column="2" Grid.RowSpan="2" Content="Сохранить" Command="{Binding Vision.SaveDetectors}" Background="#4285F4" Foreground="White" FontWeight="Bold" Margin="2,1,2,1"/>
+                            <TextBlock Grid.Row="1" Text="Название:" Foreground="Black" FontWeight="Normal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="13,0,0,0"/>
+                            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Vision.DetectorName, UpdateSourceTrigger=PropertyChanged}" FontWeight="Normal" VerticalContentAlignment="Center" Margin="0,1,6,1"/>
+                        </Grid>
+                    </GroupBox>
+                    <controls:ProportionalPanel Canvas.Left="0" Canvas.Top="0" x:Name="panel4" controls:ProportionalPanel.DesignSize="291,741">
+                        <controls:ProportionalPanel Canvas.Left="0" Canvas.Top="0" x:Name="tableLayoutPanel40" controls:ProportionalPanel.DesignSize="291,741">
+                            <Border Canvas.Left="3" Canvas.Top="0" BorderBrush="#7A7A7A" BorderThickness="1"
                                             Background="White" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                                            controls:ProportionalPanel.DesignSize="285,704">
-                                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                                <ItemsControl ItemsSource="{Binding Vision.DetectorParameterRows}">
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate>
-                                                            <Grid MinHeight="42">
-                                                                <Grid.ColumnDefinitions>
-                                                                    <ColumnDefinition Width="1.5*"/>
-                                                                    <ColumnDefinition Width="*"/>
-                                                                </Grid.ColumnDefinitions>
-                                                                <Border x:Name="ParameterCell" BorderBrush="#7A7A7A" BorderThickness="0,0,1,1" Padding="0,2">
-                                                                    <TextBlock Text="{Binding Name}" Margin="18,2,4,2" VerticalAlignment="Center"
+                                            controls:ProportionalPanel.DesignSize="291,741">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsControl ItemsSource="{Binding Vision.DetectorParameterRows}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid MinHeight="42">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="1.5*"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border x:Name="ParameterCell" BorderBrush="#7A7A7A" BorderThickness="0,0,1,1" Padding="0,2">
+                                                        <TextBlock Text="{Binding Name}" Margin="18,2,4,2" VerticalAlignment="Center"
                                                                                TextWrapping="Wrap" FontWeight="Normal" Foreground="Black"/>
-                                                                </Border>
-                                                                <Border x:Name="ValueCell" Grid.Column="1" BorderBrush="#7A7A7A" BorderThickness="0,0,0,1" Padding="2">
-                                                                    <Grid>
-                                                                        <controls:NumericInput x:Name="NumberEditor" FontWeight="Normal"
+                                                    </Border>
+                                                    <Border x:Name="ValueCell" Grid.Column="1" BorderBrush="#7A7A7A" BorderThickness="0,0,0,1" Padding="2">
+                                                        <Grid>
+                                                            <controls:NumericInput x:Name="NumberEditor" FontWeight="Normal"
                                                                             Text="{Binding NumericText, UpdateSourceTrigger=PropertyChanged}"
                                                                             Minimum="{Binding Minimum}" Maximum="{Binding Maximum}" Increment="{Binding Increment}"
                                                                             VerticalContentAlignment="Center" Margin="1" Visibility="Collapsed"/>
-                                                                        <ComboBox x:Name="ChoiceEditor" FontWeight="Normal"
+                                                            <ComboBox x:Name="ChoiceEditor" FontWeight="Normal"
                                                                             ItemsSource="{Binding Choices}" DisplayMemberPath="Label" SelectedValuePath="Value"
                                                                             SelectedValue="{Binding SelectedValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                                             VerticalContentAlignment="Center" Margin="1" Visibility="Collapsed"/>
-                                                                        <CheckBox x:Name="BooleanEditor"
+                                                            <CheckBox x:Name="BooleanEditor"
                                                                             IsChecked="{Binding BooleanValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                                             HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
-                                                                    </Grid>
-                                                                </Border>
-                                                                <Button x:Name="CategoryRow" Grid.ColumnSpan="2" Content="{Binding Name}"
+                                                        </Grid>
+                                                    </Border>
+                                                    <Button x:Name="CategoryRow" Grid.ColumnSpan="2" Content="{Binding Name}"
                                                                         Command="{Binding EditCommand}" Foreground="#0455BF" FontWeight="Bold"
                                                                         FontSize="12" Background="#F1F1F1" BorderBrush="#7A7A7A"
                                                                         BorderThickness="0,0,0,1" HorizontalContentAlignment="Left"
                                                                         HorizontalAlignment="Stretch" Padding="8,0" Cursor="Hand"
                                                                         Visibility="Collapsed"/>
-                                                            </Grid>
-                                                            <DataTemplate.Triggers>
-                                                                <DataTrigger Binding="{Binding IsCategory}" Value="True">
-                                                                    <Setter TargetName="ParameterCell" Property="Visibility" Value="Collapsed"/>
-                                                                    <Setter TargetName="ValueCell" Property="Visibility" Value="Collapsed"/>
-                                                                    <Setter TargetName="CategoryRow" Property="Visibility" Value="Visible"/>
-                                                                </DataTrigger>
-                                                                <DataTrigger Binding="{Binding IsNumeric}" Value="True">
-                                                                    <Setter TargetName="NumberEditor" Property="Visibility" Value="Visible"/>
-                                                                </DataTrigger>
-                                                                <DataTrigger Binding="{Binding IsChoice}" Value="True">
-                                                                    <Setter TargetName="ChoiceEditor" Property="Visibility" Value="Visible"/>
-                                                                </DataTrigger>
-                                                                <DataTrigger Binding="{Binding IsBoolean}" Value="True">
-                                                                    <Setter TargetName="BooleanEditor" Property="Visibility" Value="Visible"/>
-                                                                </DataTrigger>
-                                                            </DataTemplate.Triggers>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-                                            </ScrollViewer>
-                                    </Border>
-                                </controls:ProportionalPanel>
-                            </controls:ProportionalPanel>
+                                                </Grid>
+                                                <DataTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding IsCategory}" Value="True">
+                                                        <Setter TargetName="ParameterCell" Property="Visibility" Value="Collapsed"/>
+                                                        <Setter TargetName="ValueCell" Property="Visibility" Value="Collapsed"/>
+                                                        <Setter TargetName="CategoryRow" Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsNumeric}" Value="True">
+                                                        <Setter TargetName="NumberEditor" Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsChoice}" Value="True">
+                                                        <Setter TargetName="ChoiceEditor" Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsBoolean}" Value="True">
+                                                        <Setter TargetName="BooleanEditor" Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </DataTemplate.Triggers>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Border>
                         </controls:ProportionalPanel>
                     </controls:ProportionalPanel>
-                </GroupBox>
-                <GroupBox Canvas.Left="312" Canvas.Top="3" x:Name="groupBox8" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" FontWeight="Bold" Header="Тестирование" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="303,857">
-                    <controls:ProportionalPanel controls:ProportionalPanel.DesignSize="303,857">
-                        <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="17" x:Name="tableLayoutPanel27" controls:ProportionalPanel.DesignSize="297,837">
-                            <Button Canvas.Left="3" Canvas.Top="754" x:Name="testDefectParamBt" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" FontWeight="Bold" Foreground="White" Background="#0455BF" Content="Протестировать" controls:ProportionalPanel.DesignSize="291,80" Command="{Binding Vision.Test}" />
-                            <controls:FrameImage Canvas.Left="3" Canvas.Top="362" x:Name="testingResultPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="291,303" Source="{Binding Vision.TestOutput}" ToolTip="{Binding Vision.TestStatus}" />
-                            <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="671" x:Name="tableLayoutPanel8" controls:ProportionalPanel.DesignSize="291,77">
-                                <Button Canvas.Left="148" Canvas.Top="3" x:Name="loadImageForTestDefectFromCameraBt" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Загрузить изображение с камеры" Command="{Binding PreviewForTest}" controls:ProportionalPanel.DesignSize="140,71" />
-                                <Button Canvas.Left="3" Canvas.Top="3" x:Name="loadImageTestBt" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Загрузить изображение с папки" Command="{Binding OpenTestImage}" controls:ProportionalPanel.DesignSize="139,71" />
-                            </controls:ProportionalPanel>
-                            <Label FontWeight="Normal" Canvas.Left="3" Canvas.Top="0" x:Name="label14" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="291,25">
-                                <TextBlock Text="Исходное изображение:" TextWrapping="Wrap" />
-                            </Label>
-                            <controls:FrameImage Canvas.Left="3" Canvas.Top="28" x:Name="testingPb" Source="{Binding Vision.TestInput}" Stretch="Uniform" controls:ProportionalPanel.DesignSize="291,303" />
-                            <Label FontWeight="Normal" Canvas.Left="3" Canvas.Top="334" x:Name="label17" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="291,25">
-                                <TextBlock Text="{Binding Vision.TestStatus, StringFormat=Результат тестирования: {0}}" TextWrapping="Wrap" />
-                            </Label>
-                        </controls:ProportionalPanel>
-                    </controls:ProportionalPanel>
-                </GroupBox>
+                </controls:ProportionalPanel>
             </controls:ProportionalPanel>
+            <GroupBox Canvas.Left="312" Canvas.Top="3" x:Name="groupBox8" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" FontWeight="Bold" Header="Тестирование" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="303,857">
+                <controls:ProportionalPanel controls:ProportionalPanel.DesignSize="303,857">
+                    <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="17" x:Name="tableLayoutPanel27" controls:ProportionalPanel.DesignSize="297,837">
+                        <Button Canvas.Left="3" Canvas.Top="754" x:Name="testDefectParamBt" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" FontWeight="Bold" Foreground="White" Background="#0455BF" Content="Протестировать" controls:ProportionalPanel.DesignSize="291,80" Command="{Binding Vision.Test}" />
+                        <controls:FrameImage Canvas.Left="3" Canvas.Top="362" x:Name="testingResultPb" Stretch="Uniform" controls:ProportionalPanel.DesignSize="291,303" Source="{Binding Vision.TestOutput}" ToolTip="{Binding Vision.TestStatus}" />
+                        <controls:ProportionalPanel Canvas.Left="3" Canvas.Top="671" x:Name="tableLayoutPanel8" controls:ProportionalPanel.DesignSize="291,77">
+                            <Button Canvas.Left="148" Canvas.Top="3" x:Name="loadImageForTestDefectFromCameraBt" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Загрузить изображение с камеры" Command="{Binding PreviewForTest}" controls:ProportionalPanel.DesignSize="140,71" />
+                            <Button Canvas.Left="3" Canvas.Top="3" x:Name="loadImageTestBt" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Загрузить изображение с папки" Command="{Binding OpenTestImage}" controls:ProportionalPanel.DesignSize="139,71" />
+                        </controls:ProportionalPanel>
+                        <Label FontWeight="Normal" Canvas.Left="3" Canvas.Top="0" x:Name="label14" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="291,25">
+                            <TextBlock Text="Исходное изображение:" TextWrapping="Wrap" />
+                        </Label>
+                        <controls:FrameImage Canvas.Left="3" Canvas.Top="28" x:Name="testingPb" Source="{Binding Vision.TestInput}" Stretch="Uniform" controls:ProportionalPanel.DesignSize="291,303" />
+                        <Label FontWeight="Normal" Canvas.Left="3" Canvas.Top="334" x:Name="label17" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" Foreground="Black" HorizontalContentAlignment="Left" VerticalContentAlignment="Center" controls:ProportionalPanel.DesignSize="291,25">
+                            <TextBlock Text="{Binding Vision.TestStatus, StringFormat=Результат тестирования: {0}}" TextWrapping="Wrap" />
+                        </Label>
+                    </controls:ProportionalPanel>
+                </controls:ProportionalPanel>
+            </GroupBox>
         </controls:ProportionalPanel>
+    </controls:ProportionalPanel>
 </UserControl>

@@ -11,18 +11,6 @@
             </Grid.RowDefinitions>
             <Grid>
                 <controls:FrameImage Source="{Binding Preview}" Stretch="Uniform" ToolTip="{Binding FrameDetails}"/>
-                <Ellipse Width="52" Height="52" Fill="#EF6669" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <Ellipse.Style>
-                        <Style TargetType="Ellipse">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Preview}" Value="{x:Null}">
-                                    <Setter Property="Visibility" Value="Visible"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Ellipse.Style>
-                </Ellipse>
             </Grid>
             <StackPanel Grid.Row="1" Margin="0,10,0,4">
                 <TextBlock Text="Кадр контроля дефектов" Foreground="#0455BF"

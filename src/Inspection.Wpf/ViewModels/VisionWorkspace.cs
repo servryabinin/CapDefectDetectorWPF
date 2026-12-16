@@ -136,6 +136,12 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
     public BitmapSource? TestInput { get; private set; }
     public BitmapSource? TestOutput { get; private set; }
     public BitmapSource? RecipePreview { get; private set; }
+    public IReadOnlyList<RecipeStagePreview> RecipeStages =>
+        (UsesDarkContour
+            ? new[] { ContourStage.Original, ContourStage.Saturation, ContourStage.Median, ContourStage.Canny, ContourStage.Corrected }
+            : new[] { ContourStage.Original, ContourStage.Saturation, ContourStage.Color, ContourStage.Window, ContourStage.Morphology, ContourStage.Corrected })
+        .Select(stage => new RecipeStagePreview(stage, RecipeStageName(stage), GetStage(stage), selectedStage == stage))
+        .ToArray();
     public ContourStage SelectedStage => selectedStage;
     public BitmapSource? Original => contourStages.GetValueOrDefault(ContourStage.Original) ?? recipeInput;
     public BitmapSource? Saturation => contourStages.GetValueOrDefault(ContourStage.Saturation);
@@ -147,6 +153,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
     public BitmapSource? Corrected => contourStages.GetValueOrDefault(ContourStage.Corrected);
     public IReadOnlyList<int> Windows { get; } = [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31];
     public IReadOnlyList<int> MorphSizes { get; } = Enumerable.Range(1, 15).ToArray();
+    public IReadOnlyList<int> MedianFilters { get; } = [1, 3, 5, 7, 9];
 
     public IReadOnlyList<Choice<CapType>> CapTypes { get; } = EnumHelper.Values<CapType>()
         .Select(item => new Choice<CapType>(item.Value, item.Label)).ToArray();
@@ -234,6 +241,19 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
     private BitmapSource? GetStage(ContourStage stage) => stage == ContourStage.Original
         ? contourStages.GetValueOrDefault(stage) ?? recipeInput
         : contourStages.GetValueOrDefault(stage);
+
+    private static string RecipeStageName(ContourStage stage) => stage switch
+    {
+        ContourStage.Original => "Исходное изображение",
+        ContourStage.Saturation => "Насыщенность камеры",
+        ContourStage.Color => "Порог цвета крышки",
+        ContourStage.Window => "Размер окна фильтра",
+        ContourStage.Morphology => "Размеры дилатации и эрозии",
+        ContourStage.Median => "Размер медианного фильтра",
+        ContourStage.Canny => "Порог Canny",
+        ContourStage.Corrected => "Коррекция контура",
+        _ => EnumHelper.Description(stage)
+    };
 
     private void InvalidateContour()
     {
@@ -324,7 +344,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
     private void NotifyPreviews()
     {
         foreach (var name in new[] { nameof(Status), nameof(RecipePreview), nameof(SelectedStage), nameof(Original), nameof(Saturation),
-                     nameof(Color), nameof(Window), nameof(Morphology), nameof(Median), nameof(Canny), nameof(Corrected),
+                     nameof(Color), nameof(Window), nameof(Morphology), nameof(Median), nameof(Canny), nameof(Corrected), nameof(RecipeStages),
                      nameof(TestOutput), nameof(TestStatus) })
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
@@ -665,4 +685,5 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
     }
 
     public sealed record Choice<T>(T Value, string Label);
+    public sealed record RecipeStagePreview(ContourStage Stage, string Name, BitmapSource? Image, bool IsSelected);
 }
