@@ -1,5 +1,10 @@
-<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:controls="clr-namespace:Inspection.Wpf.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <DataTemplate x:Key="SavingSettingsView">
+<UserControl x:Class="Inspection.Wpf.SavingSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:controls="clr-namespace:Inspection.Wpf.Controls"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="618" d:DesignHeight="863">
         <controls:ProportionalPanel Background="White" ClipToBounds="True" controls:ProportionalPanel.DesignSize="618,863">
             <GroupBox Canvas.Left="3" Canvas.Top="3" x:Name="groupBox9" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="12.50" FontWeight="Bold" Header="Настройки для сохранения" Foreground="#0455BF" controls:ProportionalPanel.DesignSize="612,165">
                 <controls:ProportionalPanel controls:ProportionalPanel.DesignSize="612,165">
@@ -27,5 +32,4 @@
                 </controls:ProportionalPanel>
             </GroupBox>
         </controls:ProportionalPanel>
-    </DataTemplate>
-</ResourceDictionary>
+</UserControl>

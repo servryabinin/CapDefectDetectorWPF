@@ -25,11 +25,6 @@
                     </Setter.Value>
                 </Setter>
             </Style>
-            <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="RecipeView.xaml" />
-                <ResourceDictionary Source="DefectSettingsView.xaml" />
-                <ResourceDictionary Source="SavingSettingsView.xaml" />
-            </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Window.Resources>
     <controls:ProportionalPanel Background="White" controls:ProportionalPanel.DesignSize="1733,1051">
@@ -37,12 +32,12 @@
             <views:EquipmentStatusPanel Canvas.Left="3" Canvas.Top="3"
                 controls:ProportionalPanel.DesignSize="1095,151" Foreground="#FF0455BF"/>
             <TabControl Canvas.Left="1104" Canvas.Top="160" x:Name="tabControl1" SelectedIndex="0" controls:ProportionalPanel.DesignSize="626,888">
-                <TabItem FontSize="13" x:Name="tabPage4" Header="Создание рецепта" Content="{Binding}" ContentTemplate="{StaticResource RecipeView}" />
-                <TabItem FontSize="13" x:Name="tabPage3" Header="Настройка параметров дефектов" Content="{Binding}" ContentTemplate="{StaticResource DefectSettingsView}" />
+                <TabItem FontSize="13" x:Name="tabPage4" Header="Создание рецепта"><views:RecipeView /></TabItem>
+                <TabItem FontSize="13" x:Name="tabPage3" Header="Настройка параметров дефектов"><views:DefectSettingsView /></TabItem>
                 <TabItem FontSize="13" x:Name="tabPage1" Header="Настройки аппаратуры">
                     <views:HardwareSettingsView />
                 </TabItem>
-                <TabItem FontSize="13" x:Name="tabPage2" Header="Настройки сохранения" Content="{Binding}" ContentTemplate="{StaticResource SavingSettingsView}" />
+                <TabItem FontSize="13" x:Name="tabPage2" Header="Настройки сохранения"><views:SavingSettingsView /></TabItem>
                 <TabItem FontSize="13" Header="Отчёты">
                     <views:ReportsView />
                 </TabItem>
