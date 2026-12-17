@@ -263,7 +263,8 @@ internal sealed class MvsCamera(IDevice device, CameraInfo info, Action releaseS
         // Read the live mode: a saved MVS profile may have set it independently of CameraOptions.
         triggered = device.Parameters.GetEnumValue("TriggerMode", out var mode) != MvError.MV_OK
             || mode.CurEnumEntry.Symbolic != "Off";
-        Check(device.StreamGrabber.StartGrabbing(StreamGrabStrategy.OneByOne), "Запуск получения кадров");
+        // OneByOne is the MVS default. Some devices reject the explicit strategy with MV_E_DEV_SUPPORT.
+        Check(device.StreamGrabber.StartGrabbing(), "Запуск получения кадров");
     }
 
     public CameraFrame? Grab(bool includePreview) => Grab(includePreview, 200);
