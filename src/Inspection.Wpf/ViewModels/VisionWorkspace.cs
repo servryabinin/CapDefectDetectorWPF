@@ -7,7 +7,6 @@ using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Inspection.Wpf.Equipment;
-using Inspection.Camera;
 using Inspection.Wpf.Archive;
 using Inspection.Wpf.Settings;
 using Inspection.Wpf.Vision;
@@ -419,7 +418,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         NotifyPreviews();
     }
 
-    public InspectionRun BeginInspection(CameraSession camera, InspectionCounts initialCounts,
+    public InspectionRun PrepareInspection(InspectionCounts initialCounts,
         Action<DateTimeOffset, IReadOnlyCollection<DefectType>> recordReport)
     {
         validateInputs();
@@ -430,7 +429,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
             throw new InvalidOperationException("Включите хотя бы один детектор в таблице результатов.");
         InspectionProcessor.Validate(snapshot);
         InspectionProcessor.Validate(detectors);
-        return new InspectionRun(camera, snapshot, GetAnalysisSettings, EnabledDetectors, archive,
+        return new InspectionRun(snapshot, GetAnalysisSettings, EnabledDetectors, archive,
             () => equipment.Settings, equipment.SendQualitySignalAsync, initialCounts, recordReport);
     }
 

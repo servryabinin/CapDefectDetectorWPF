@@ -19,6 +19,7 @@ namespace Inspection.Wpf.ViewModels;
 internal sealed partial class MainViewModel : INotifyPropertyChanged
 {
     private readonly CameraSession session;
+    private readonly InspectionFrameRouter frameRouter = new();
     private readonly DispatcherTimer timer;
     private readonly AsyncCommand[] commands;
     private Task? operation;
@@ -29,7 +30,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     private readonly EquipmentSession equipment;
     private readonly DailyReportStore reportStore;
     private bool running;
-    private bool closing;
+    private volatile bool closing;
     private CameraFrame? displayedFrame;
     private InspectionRun? inspection;
     private bool capturingSetup;
@@ -124,7 +125,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         Notify();
     }
 
-    public bool Idle => !closing && operation == null;
+    public bool Idle => !closing && !connectionLossHandling && operation == null;
     public bool CanEdit => Idle && !running;
     public string StreamLabel => running ? "Остановить" : "Получить изображение";
     public Brush StreamButtonBackground => running ? Brushes.Firebrick : Brushes.RoyalBlue;
@@ -223,6 +224,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         // The selected profile is applied when the camera connects or when the operator applies it.
         // Rewriting ROI nodes such as Width/Height here can be rejected by MVS depending on the
         // camera's current acquisition state (MV_E_GC_ACCESS), even though the saved ROI is valid.
+        frameRouter.ResetStream();
         await session.StartAsync();
         SystemLog.Info("Камера", "Получение изображений запущено");
         displayedFrame = null;
@@ -323,19 +325,35 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         if (inspection is null)
         {
             SystemLog.Info("Анализ", "Запуск анализа");
-            await equipment.SetAnalysisActiveAsync(true);
+            if (session.Completion is not { IsCompleted: false })
+                throw new InvalidOperationException("Получение кадров с камеры остановлено.");
+            var prepared = Vision.PrepareInspection(Counts, reportStore.Record);
             try
             {
-                inspection = Vision.BeginInspection(session, Counts, reportStore.Record);
-                Vision.SetAnalyzing(true);
-                displayedInspectionSequence = 0;
-                displayedInspectionMode = "";
+                await frameRouter.StartAsync(prepared.Input, async () =>
+                {
+                    await equipment.SetAnalysisActiveAsync(true).ConfigureAwait(false);
+                    if (closing || session.Completion is not { IsCompleted: false })
+                        throw new InvalidOperationException("Запуск анализа прерван. Получение кадров остановлено.");
+                });
             }
-            catch
+            catch (Exception startError)
             {
-                await equipment.SetAnalysisActiveAsync(false);
+                frameRouter.Stop();
+                await prepared.DisposeAsync();
+                try { await equipment.SetAnalysisActiveAsync(false); }
+                catch (Exception resetError)
+                {
+                    throw new InvalidOperationException(
+                        $"{startError.Message} Не удалось подтвердить отключение анализа на ПР205: {resetError.Message}", startError);
+                }
                 throw;
             }
+            inspection = prepared;
+            Vision.SetAnalyzing(true);
+            displayedInspectionSequence = 0;
+            displayedInspectionMode = "";
+            SystemLog.Info("Анализ", "ПР205 подтвердил запись команды запуска. Приём кадров для анализа включён.");
         }
         else
         {
@@ -347,9 +365,10 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     private async Task StopInspectionAsync()
     {
         var current = inspection;
-        inspection = null;
         if (current is null)
             return;
+        frameRouter.Stop();
+        inspection = null;
         try { await current.DisposeAsync(); }
         finally
         {
@@ -452,7 +471,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
 
     private void OnCameraFrameReceived(CameraFrame frame)
     {
-        if (closing || inspection is not null || capturingSetup || frame.PreviewBgr24 is null)
+        if (closing || frameRouter.TryRouteToInspection(frame) || capturingSetup || frame.PreviewBgr24 is null)
             return;
 
         Volatile.Write(ref pendingRawPreview, frame);
@@ -501,7 +520,11 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             System.Windows.MessageBox.Show($"Разрыв соединения с {lostDevice}, анализ завершен автоматически",
                 "CapDefect Detector", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
         }
-        finally { connectionLossHandling = false; }
+        finally
+        {
+            connectionLossHandling = false;
+            Notify();
+        }
     }
 
     public async Task ShutdownAsync()

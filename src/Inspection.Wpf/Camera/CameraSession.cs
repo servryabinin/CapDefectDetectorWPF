@@ -11,6 +11,7 @@ public sealed class CameraSession(ICameraProvider provider)
     private CancellationTokenSource? cancellation;
     private Task? worker;
     private CameraFrame? latestPreview;
+    private TaskCompletionSource? firstPreview;
 
     // Invoked on the capture worker. Subscribers must return promptly.
     public event Action<CameraFrame>? FrameReceived;
@@ -204,24 +205,15 @@ public sealed class CameraSession(ICameraProvider provider)
 
     private async Task<CameraFrame> WaitForPreviewAsync(TimeSpan timeout)
     {
-        var completion = new TaskCompletionSource<CameraFrame>(TaskCreationOptions.RunContinuationsAsynchronously);
-        void OnFrame(CameraFrame frame)
-        {
-            if (frame.PreviewBgr24 is not null)
-                completion.TrySetResult(frame);
-        }
-        FrameReceived += OnFrame;
         try
         {
-            if (LatestPreview is { } latest)
-                return latest;
-            return await completion.Task.WaitAsync(timeout);
+            await firstPreview!.Task.WaitAsync(timeout);
+            return LatestPreview ?? throw new InvalidOperationException("Камера не вернула изображение.");
         }
         catch (TimeoutException ex)
         {
             throw new TimeoutException("Поток запущен, но камера пока не выдала кадр. Дождитесь следующего срабатывания датчика.", ex);
         }
-        finally { FrameReceived -= OnFrame; }
     }
 
     private async Task WithDeviceAsync(Func<Task> action)
@@ -263,6 +255,7 @@ public sealed class CameraSession(ICameraProvider provider)
 
         await Task.Run(device.Start);
         Volatile.Write(ref latestPreview, null);
+        firstPreview = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         cancellation = new CancellationTokenSource();
         var token = cancellation.Token;
         worker = Task.Factory.StartNew(() => Capture(device, token), CancellationToken.None,
@@ -275,14 +268,16 @@ public sealed class CameraSession(ICameraProvider provider)
         {
             while (!token.IsCancellationRequested)
             {
-                var handler = FrameReceived;
-                var frame = device.Grab(handler is not null);
+                var frame = device.Grab(includePreview: true);
                 if (frame is null)
                     continue;
 
                 if (frame.PreviewBgr24 is not null)
+                {
                     Volatile.Write(ref latestPreview, frame);
-                handler?.Invoke(frame);
+                    firstPreview!.TrySetResult();
+                }
+                FrameReceived?.Invoke(frame);
             }
         }
         finally
@@ -328,6 +323,7 @@ public sealed class CameraSession(ICameraProvider provider)
         finally
         {
             worker = null;
+            firstPreview = null;
             cancellation!.Dispose();
             cancellation = null;
         }

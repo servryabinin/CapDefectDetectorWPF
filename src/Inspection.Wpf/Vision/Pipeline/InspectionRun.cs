@@ -11,10 +11,13 @@ namespace Inspection.Wpf.Vision;
 
 internal sealed class InspectionRun : IAsyncDisposable
 {
-    private readonly CameraSession camera;
-    private readonly Channel<CameraFrame> input =
-        Channel.CreateUnbounded<CameraFrame>(new UnboundedChannelOptions
+    // At most one PR205 queue's worth of frames may wait for processing.
+    private const int MaxPendingFrames = 16;
+    private readonly Channel<InspectionFrame> input =
+        Channel.CreateBounded<InspectionFrame>(new BoundedChannelOptions(MaxPendingFrames)
         {
+            // TryWrite reports overflow to the capture worker without waiting or dropping frames silently.
+            FullMode = BoundedChannelFullMode.Wait,
             SingleReader = true,
             SingleWriter = true,
             AllowSynchronousContinuations = false
@@ -23,47 +26,28 @@ internal sealed class InspectionRun : IAsyncDisposable
     private InspectionFrameResult? latestResult;
     private long resultSequence;
 
-    public InspectionRun(CameraSession camera, CapRecipe recipe, Func<DefectSettings> getSettings, Func<DefectType[]> getEnabled,
+    public InspectionRun(CapRecipe recipe, Func<DefectSettings> getSettings, Func<DefectType[]> getEnabled,
         ImageArchive archive, Func<LocalConfig> archiveOptions, Func<bool, Task> reportQuality,
         InspectionCounts initialCounts, Action<DateTimeOffset, IReadOnlyCollection<DefectType>> recordReport)
     {
-        this.camera = camera;
         counts = initialCounts;
         Completion = Task.Run(() => ProcessAsync(recipe, getSettings, getEnabled, archive, archiveOptions, reportQuality, recordReport));
-        camera.FrameReceived += Enqueue;
     }
 
     public Task Completion { get; }
+    public ChannelWriter<InspectionFrame> Input => input.Writer;
     public InspectionCounts Counts => Volatile.Read(ref counts);
     public InspectionFrameResult? LatestResult => Volatile.Read(ref latestResult);
-
-    private void Enqueue(CameraFrame frame)
-    {
-        if (!input.Writer.TryWrite(frame))
-            input.Writer.TryComplete(new InvalidOperationException("Очередь кадров заполнена. Анализ остановлен."));
-    }
 
     private async Task ProcessAsync(CapRecipe recipe, Func<DefectSettings> getSettings, Func<DefectType[]> getEnabled,
         ImageArchive archive, Func<LocalConfig> archiveOptions, Func<bool, Task> reportQuality,
         Action<DateTimeOffset, IReadOnlyCollection<DefectType>> recordReport)
     {
-        var recent = new HashSet<(ulong, ulong)>();
-        var order = new Queue<(ulong, ulong)>();
         try
         {
-            await foreach (var frame in input.Reader.ReadAllAsync())
+            await foreach (var (frame, duplicate) in input.Reader.ReadAllAsync())
             {
                 var info = frame.Info;
-                var key = (info.Number, info.DeviceTimestamp);
-                bool hasIdentity = key != (0UL, 0UL);
-                bool duplicate = hasIdentity && !recent.Add(key);
-                if (hasIdentity && !duplicate)
-                {
-                    order.Enqueue(key);
-                    if (order.Count > 64)
-                        recent.Remove(order.Dequeue());
-                }
-
                 using var image = CreateImage(frame);
                 var enabled = getEnabled();
                 if (enabled.Length == 0)
@@ -82,7 +66,11 @@ internal sealed class InspectionRun : IAsyncDisposable
                         ? $"Крышка классифицирована как OK. Время обработки: {frameTimer.Elapsed.TotalMilliseconds:F2} мс"
                         : $"Крышка классифицирована как NG. Дефекты: {string.Join(", ", defects.Select(EnumHelper.Description))}. Время обработки: {frameTimer.Elapsed.TotalMilliseconds:F2} мс");
                     try { await reportQuality(defects.Count == 0).ConfigureAwait(false); }
-                    catch (Exception ex) { SystemLog.Error("Модуль", "Не удалось отправить статус качества в ПР205", ex); }
+                    catch (Exception ex)
+                    {
+                        throw new InvalidOperationException(
+                            $"Не подтверждена запись качества для кадра №{info.Number} в ПР205. Анализ остановлен. {ex.Message}", ex);
+                    }
                 }
                 var category = duplicate ? ImageCategory.Duplicate : defects.Count == 0 ? ImageCategory.OK : ImageCategory.NG;
                 if (duplicate)
@@ -122,7 +110,6 @@ internal sealed class InspectionRun : IAsyncDisposable
         finally
         {
             input.Writer.TryComplete();
-            camera.FrameReceived -= Enqueue;
         }
     }
 
@@ -148,7 +135,6 @@ internal sealed class InspectionRun : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        camera.FrameReceived -= Enqueue;
         input.Writer.TryComplete();
         await Completion;
     }

@@ -7,6 +7,7 @@ namespace Inspection.Camera.Mvs;
 
 internal sealed class MvsCamera(IDevice device, CameraInfo info, Action releaseSdk) : ICamera
 {
+    private bool triggered;
     public CameraInfo Info { get; } = info;
     public bool IsConnected => device.IsConnected;
 
@@ -257,7 +258,13 @@ internal sealed class MvsCamera(IDevice device, CameraInfo info, Action releaseS
 
     }
 
-    public void Start() => Check(device.StreamGrabber.StartGrabbing(), "Запуск получения кадров");
+    public void Start()
+    {
+        // Read the live mode: a saved MVS profile may have set it independently of CameraOptions.
+        triggered = device.Parameters.GetEnumValue("TriggerMode", out var mode) != MvError.MV_OK
+            || mode.CurEnumEntry.Symbolic != "Off";
+        Check(device.StreamGrabber.StartGrabbing(StreamGrabStrategy.OneByOne), "Запуск получения кадров");
+    }
 
     public CameraFrame? Grab(bool includePreview) => Grab(includePreview, 200);
 
@@ -265,6 +272,7 @@ internal sealed class MvsCamera(IDevice device, CameraInfo info, Action releaseS
     {
         var stream = device.StreamGrabber;
         int result = stream.GetImageBuffer(timeoutMs, out var buffer);
+        long receivedAt = Stopwatch.GetTimestamp();
         if (result == MvError.MV_E_NODATA && device.IsConnected)
             return null;
 
@@ -279,7 +287,7 @@ internal sealed class MvsCamera(IDevice device, CameraInfo info, Action releaseS
             var metadata = new FrameInfo(buffer.FrameNum, width, height, image.PixelType.ToString(),
                 (ulong)buffer.DevTimeStamp, (long)buffer.HostTimeStamp, buffer.TriggerIndex, buffer.LostPacket);
             byte[]? preview = includePreview ? ConvertPreview(image, pixels, width, height) : null;
-            return new CameraFrame(metadata, pixels, preview);
+            return new CameraFrame(metadata, pixels, preview) { ReceivedAt = receivedAt, Triggered = triggered };
         }
         finally
         {
