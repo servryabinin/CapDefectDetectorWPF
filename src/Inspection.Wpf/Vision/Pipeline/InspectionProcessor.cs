@@ -170,9 +170,7 @@ internal static class InspectionProcessor
         preview?.Invoke("Коррекция цвета", corrected);
         using var gray = detector.CreateGray(corrected);
         var (outer, inner) = detector.CreateEllipses(contour);
-        var outerPoints = ImageDrawingService.Ellipse(outer);
         var innerPoints = ImageDrawingService.Ellipse(inner);
-        marks.Add(new ImageMark(outerPoints, new Scalar(255, 0, 0), 2, Filled: true, Opacity: 0.20, Holes: [innerPoints]));
         using var mask = detector.CreateCrownMask(image, outer, inner);
         using var masked = detector.ApplyMask(gray, mask);
         preview?.Invoke("Маска коронки", masked);
