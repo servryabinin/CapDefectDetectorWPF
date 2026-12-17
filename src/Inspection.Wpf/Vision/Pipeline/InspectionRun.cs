@@ -3,6 +3,8 @@ using System.Runtime.InteropServices;
 using Inspection.Camera;
 using Inspection.Wpf.Archive;
 using Inspection.Wpf.Equipment;
+using Inspection.Wpf.Logging;
+using Inspection.Wpf.Settings;
 using OpenCvSharp;
 
 namespace Inspection.Wpf.Vision;
@@ -76,11 +78,18 @@ internal sealed class InspectionRun : IAsyncDisposable
                 if (!duplicate)
                 {
                     recordReport(DateTimeOffset.Now, defects);
+                    SystemLog.Info("Контроль качества", defects.Count == 0
+                        ? $"Крышка классифицирована как OK. Время обработки: {frameTimer.Elapsed.TotalMilliseconds:F2} мс"
+                        : $"Крышка классифицирована как NG. Дефекты: {string.Join(", ", defects.Select(EnumHelper.Description))}. Время обработки: {frameTimer.Elapsed.TotalMilliseconds:F2} мс");
                     try { await reportQuality(defects.Count == 0).ConfigureAwait(false); }
-                    catch (Exception ex) { System.Diagnostics.Trace.TraceError("Не удалось отправить статус качества в ПР205: {0}", ex); }
+                    catch (Exception ex) { SystemLog.Error("Модуль", "Не удалось отправить статус качества в ПР205", ex); }
                 }
                 var category = duplicate ? ImageCategory.Duplicate : defects.Count == 0 ? ImageCategory.OK : ImageCategory.NG;
-                archive.Save(image, category, archiveOptions(), defects);
+                if (duplicate)
+                    SystemLog.Warning("Контроль качества", $"Обнаружен повторный кадр №{info.Number}");
+                var savedPath = archive.Save(image, category, archiveOptions(), defects);
+                if (savedPath is not null)
+                    SystemLog.Info("Сохранение изображений", $"Кадр сохранён: {savedPath}");
                 var good = defects.Count == 0;
                 Volatile.Write(ref latestResult, new InspectionFrameResult(Interlocked.Increment(ref resultSequence),
                     rendered ?? CopyBgr(image), image.Width, image.Height,
@@ -104,6 +113,11 @@ internal sealed class InspectionRun : IAsyncDisposable
                     UnderfillMilliseconds = elapsed.GetValueOrDefault(DefectType.Underfill)
                 });
             }
+        }
+        catch (Exception ex)
+        {
+            SystemLog.Error("Анализ", "Ошибка в цикле обработки изображения", ex);
+            throw;
         }
         finally
         {

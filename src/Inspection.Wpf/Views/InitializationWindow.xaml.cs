@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Inspection.Wpf.Equipment;
 using Inspection.Wpf.Settings;
+using Inspection.Wpf.Logging;
 
 namespace Inspection.Wpf;
 
@@ -37,6 +38,8 @@ public partial class InitializationWindow : Window
             Progress.Value = 2;
             SetStatus(FolderStatus, equipment.CreatedDefaultSettings
                 ? "Созданы настройки по умолчанию" : "Проверено каталогов: 4", Brushes.ForestGreen);
+            SystemLog.Info("Инициализация", equipment.CreatedDefaultSettings
+                ? "Папки проверены, созданы настройки по умолчанию" : "Проверено каталогов с настройками: 4");
             Progress.Value = 3;
             InitializationStatus.Text = "Инициализация завершена";
             InitializationStatus.Foreground = Brushes.ForestGreen;
@@ -58,6 +61,7 @@ public partial class InitializationWindow : Window
         }
         catch (Exception ex)
         {
+            SystemLog.Warning("Инициализация", $"Не выполнено действие «{pending}»: {ex.Message}");
             SetStatus(status, "[Ошибка] " + ex.Message, Brushes.Firebrick);
             indicator.Background = Brushes.Firebrick;
         }

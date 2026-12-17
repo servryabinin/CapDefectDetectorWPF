@@ -3,6 +3,7 @@ using System.Net;
 using System.Windows;
 using System.Windows.Media;
 using Inspection.Wpf.Equipment;
+using Inspection.Wpf.Logging;
 
 namespace Inspection.Wpf;
 
@@ -40,6 +41,7 @@ public partial class ControllerConnectionWindow : Window
         }
         catch (Exception ex)
         {
+            SystemLog.Error("Модуль", "Ошибка проверки или подключения ПР205", ex);
             Status.Text = ex.Message;
             Status.Foreground = Brushes.Firebrick;
         }

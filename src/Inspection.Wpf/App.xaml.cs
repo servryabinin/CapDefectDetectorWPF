@@ -5,6 +5,7 @@ using System.Windows.Markup;
 using Inspection.Camera;
 using Inspection.Camera.Mvs;
 using Inspection.Wpf.Equipment;
+using Inspection.Wpf.Logging;
 
 namespace Inspection.Wpf;
 
@@ -15,6 +16,19 @@ public partial class App : Application
         FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement),
             new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(CultureInfo.CurrentCulture.IetfLanguageTag)));
         base.OnStartup(e);
+        SystemLog.Initialize();
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+            SystemLog.Critical("Исключение приложения", "Необработанное исключение", args.ExceptionObject as Exception
+                ?? new Exception(args.ExceptionObject?.ToString() ?? "Неизвестная ошибка"));
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            SystemLog.Error("Фоновая задача", "Необработанное исключение фоновой задачи", args.Exception);
+            args.SetObserved();
+        };
+        DispatcherUnhandledException += (_, args) =>
+        {
+            SystemLog.Critical("Интерфейс", "Необработанное исключение WPF", args.Exception);
+        };
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
         EquipmentSession? equipment = null;
         bool handedOff = false;
@@ -31,6 +45,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
+            SystemLog.Critical("Запуск", "Не удалось запустить приложение", ex);
             MessageBox.Show(ex.Message, "CapDefect Detector", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
@@ -38,7 +53,7 @@ public partial class App : Application
             if (!handedOff)
             {
                 try { if (equipment is not null) await equipment.DisposeAsync(); }
-                catch (Exception ex) { Trace.TraceError(ex.ToString()); }
+                catch (Exception ex) { SystemLog.Error("Завершение", "Ошибка отключения оборудования", ex); }
                 Shutdown();
             }
         }

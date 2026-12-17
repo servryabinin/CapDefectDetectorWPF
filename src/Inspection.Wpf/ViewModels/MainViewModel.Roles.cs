@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Inspection.Wpf.Security;
+using Inspection.Wpf.Logging;
 
 namespace Inspection.Wpf.ViewModels;
 
@@ -17,13 +18,17 @@ internal sealed partial class MainViewModel
     public bool TryChangeRole(bool useAdministrator, string password)
     {
         if (useAdministrator && !AdminPassword.Verify(password, equipment.Settings.AdminPasswordHash))
+        {
+            SystemLog.Warning("Авторизация", "Отклонена попытка входа администратора: неверный пароль");
             return false;
+        }
 
         administrator = useAdministrator;
         administratorSession.Reset();
         if (administrator)
             administratorSession.Start();
         roleSecondsRemaining = administrator ? equipment.Settings.AdminSessionSeconds : 0;
+        SystemLog.Info("Авторизация", $"Активирована роль «{ProfileName}»");
         Notify();
         return true;
     }
@@ -40,6 +45,7 @@ internal sealed partial class MainViewModel
             administrator = false;
             administratorSession.Reset();
             roleSecondsRemaining = 0;
+            SystemLog.Info("Авторизация", "Время администратора истекло; активирована роль «Оператор»");
             Notify();
         }
         else if (roleSecondsRemaining != remaining)

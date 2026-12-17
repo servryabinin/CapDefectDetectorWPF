@@ -8,6 +8,7 @@ using Inspection.Camera;
 using Inspection.Wpf.Settings;
 using Inspection.Wpf.Security;
 using Inspection.Wpf.Vision;
+using Inspection.Wpf.Logging;
 
 namespace Inspection.Wpf.Equipment;
 
@@ -58,6 +59,8 @@ internal sealed class EquipmentSession : IAsyncDisposable
         };
         if (!File.Exists(Files.SettingsPath) || Settings != loaded)
             Save(Settings);
+        SystemLog.Info("Настройки", $"Загружены профили: рецепт «{recipeName}», дефекты «{detectorName}», камера «{cameraName}», модуль «{moduleName}»");
+        SystemLog.Info("Настройки", $"Каталог файлов настроек: {Files.SettingsFolder}");
     }
 
     public ApplicationFiles Files { get; }
@@ -117,6 +120,7 @@ internal sealed class EquipmentSession : IAsyncDisposable
         CameraSettings = CameraSettings with { Serial = cameraInfo.SerialNumber, Address = cameraInfo.Address };
         Files.Profiles(ApplicationFiles.CameraFolder, JsonSettings.ReadCameraProfile)
             .Write(Settings.CameraProfile ?? "По умолчанию", CameraSettings, overwrite: true);
+        SystemLog.Info("Камера", $"Подключена камера {cameraInfo.SerialNumber} по адресу {cameraInfo.Address}; загружен профиль «{Settings.CameraProfile}»");
     }
 
     private static bool SameSerial(CameraInfo camera, string serial) =>
@@ -134,6 +138,7 @@ internal sealed class EquipmentSession : IAsyncDisposable
         var module = ModuleSettings;
         var registers = module.Registers ?? new Pr205RegisterMap();
         await Controller.ConnectAsync(address, port, checked((ushort)registers.ConnectTestRegister));
+        SystemLog.Info("Модуль", $"Подключение установлено: {address}:{port}");
         Controller.ConfigureLineRegisters(registers);
         ModuleSettings = module with { Address = address.ToString(), Port = port };
         try
@@ -154,6 +159,7 @@ internal sealed class EquipmentSession : IAsyncDisposable
             throw new ArgumentOutOfRangeException(nameof(module), "Значения ПР205 должны быть от 0 до 65535.");
 
         var registers = module.Registers ?? new Pr205RegisterMap();
+        SystemLog.Info("Модуль", "Применяются параметры ПР205");
         ValidateRegisterMap(registers);
         Controller.ConfigureLineRegisters(registers);
         await Controller.WriteRegisterAsync((ushort)registers.CameraOffsetRegister, (ushort)module.CameraOffset);
@@ -166,6 +172,7 @@ internal sealed class EquipmentSession : IAsyncDisposable
         await Controller.WriteRegisterAsync((ushort)registers.IsApplicationActiveRegister, 1);
         ApplicationActive = true;
         ModuleSettings = module with { Registers = registers };
+        SystemLog.Info("Модуль", "Параметры ПР205 применены");
     }
 
     public void SelectCameraProfile(string name, CameraProfileOptions profile)

@@ -1,0 +1,44 @@
+<UserControl x:Class="Inspection.Wpf.EventLogView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="White" FontFamily="Segoe UI" FontSize="12">
+    <Grid Margin="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <GroupBox Header="Фильтры журнала" Foreground="#0455BF" FontWeight="Bold" Padding="8" Margin="0,0,0,8">
+            <Grid Margin="4,18,4,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="140"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="160"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Дата:" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="Black" FontWeight="Normal"/>
+                <ComboBox Grid.Column="1" ItemsSource="{Binding Logs.Dates}" SelectedItem="{Binding Logs.SelectedDate}"
+                          Height="28" VerticalContentAlignment="Center"/>
+                <TextBlock Grid.Column="2" Text="Тип события:" VerticalAlignment="Center" Margin="14,0,8,0" Foreground="Black" FontWeight="Normal"/>
+                <ComboBox Grid.Column="3" ItemsSource="{Binding Logs.TypeChoices}" SelectedItem="{Binding Logs.SelectedType}"
+                          DisplayMemberPath="Label" Height="28" VerticalContentAlignment="Center"/>
+                <TextBlock Grid.Column="5" VerticalAlignment="Center" Margin="12,0,2,0" Foreground="#0455BF" FontWeight="Normal">
+                    <Run Text="Показано: "/><Run Text="{Binding Logs.VisibleCount, Mode=OneWay}"/><Run Text=" из "/><Run Text="{Binding Logs.LoadedCount, Mode=OneWay}"/>
+                </TextBlock>
+            </Grid>
+        </GroupBox>
+        <DataGrid Grid.Row="1" ItemsSource="{Binding Logs.Events}" AutoGenerateColumns="False" IsReadOnly="True"
+                  EnableRowVirtualization="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                  CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False"
+                  CanUserResizeRows="False" SelectionUnit="FullRow" HeadersVisibility="Column" RowHeaderWidth="0" GridLinesVisibility="All"
+                  HorizontalGridLinesBrush="#D6DCE5" VerticalGridLinesBrush="#D6DCE5"
+                  BorderBrush="#7A7A7A" BorderThickness="1" RowHeight="30" ColumnHeaderHeight="32">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Тип события" Binding="{Binding TypeLabel}" Width="170"/>
+                <DataGridTextColumn Header="Время" Binding="{Binding TimeLabel}" Width="150"/>
+                <DataGridTextColumn Header="Событие" Binding="{Binding EventText}" Width="*"/>
+            </DataGrid.Columns>
+        </DataGrid>
+    </Grid>
+</UserControl>

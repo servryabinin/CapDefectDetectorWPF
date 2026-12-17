@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using Inspection.Wpf.Equipment;
 using Inspection.Wpf.Controls;
 using Inspection.Wpf.ViewModels;
+using Inspection.Wpf.Logging;
 
 namespace Inspection.Wpf;
 
@@ -27,6 +28,7 @@ public partial class MainWindow : Window
                 return dialog.ShowDialog() == true ? dialog.Value : null;
             });
         DataContext = model;
+        SystemLog.Info("Приложение", "Основное окно открыто");
         AddHandler(TextBox.TextChangedEvent, new TextChangedEventHandler((_, e) => EditorValueChanged(e.OriginalSource)));
         AddHandler(ComboBox.SelectionChangedEvent, new SelectionChangedEventHandler((_, e) => EditorValueChanged(e.OriginalSource)));
     }
@@ -85,6 +87,7 @@ public partial class MainWindow : Window
         }
 
         shutdownStarted = true;
+        SystemLog.Info("Приложение", "Окно закрывается");
         await model.ShutdownAsync();
         shutdownComplete = true;
         _ = Dispatcher.InvokeAsync(Close);

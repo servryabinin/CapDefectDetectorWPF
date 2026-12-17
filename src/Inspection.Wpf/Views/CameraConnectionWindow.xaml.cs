@@ -5,6 +5,7 @@ using System.Windows.Media;
 using Inspection.Camera;
 using Inspection.Wpf.Equipment;
 using Inspection.Wpf.Settings;
+using Inspection.Wpf.Logging;
 
 namespace Inspection.Wpf;
 
@@ -49,6 +50,7 @@ public partial class CameraConnectionWindow : Window
         }
         catch (Exception ex)
         {
+            SystemLog.Error("Камера", "Ошибка операции подключения или поиска камер", ex);
             Status.Text = ex.Message;
             Status.Foreground = Brushes.Firebrick;
         }
@@ -76,6 +78,7 @@ public partial class CameraConnectionWindow : Window
             if (row.Connected)
             {
                 await equipment.Camera.DisconnectAsync();
+                SystemLog.Info("Камера", $"Отключена камера {row.Info.SerialNumber}");
                 Serial.Clear();
                 discovered = await equipment.Camera.DiscoverAsync();
                 return "Камера отключена.";

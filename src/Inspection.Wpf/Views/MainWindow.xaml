@@ -32,14 +32,17 @@
             <views:EquipmentStatusPanel Canvas.Left="3" Canvas.Top="3"
                 controls:ProportionalPanel.DesignSize="1095,151" Foreground="#FF0455BF"/>
             <TabControl Canvas.Left="1104" Canvas.Top="160" x:Name="tabControl1" SelectedIndex="0" controls:ProportionalPanel.DesignSize="626,888">
-                <TabItem FontSize="13" x:Name="tabPage4" Header="Создание рецепта"><views:RecipeView /></TabItem>
-                <TabItem FontSize="13" x:Name="tabPage3" Header="Настройка параметров дефектов"><views:DefectSettingsView /></TabItem>
-                <TabItem FontSize="13" x:Name="tabPage1" Header="Настройки аппаратуры">
+                <TabItem FontSize="9.5" Padding="2,1" x:Name="tabPage4" Header="Создание рецепта"><views:RecipeView /></TabItem>
+                <TabItem FontSize="9.5" Padding="2,1" x:Name="tabPage3" Header="Настройка параметров дефектов"><views:DefectSettingsView /></TabItem>
+                <TabItem FontSize="9.5" Padding="2,1" x:Name="tabPage1" Header="Настройки аппаратуры">
                     <views:HardwareSettingsView />
                 </TabItem>
-                <TabItem FontSize="13" x:Name="tabPage2" Header="Настройки сохранения"><views:SavingSettingsView /></TabItem>
-                <TabItem FontSize="13" Header="Отчёты">
+                <TabItem FontSize="9.5" Padding="2,1" x:Name="tabPage2" Header="Настройки сохранения"><views:SavingSettingsView /></TabItem>
+                <TabItem FontSize="9.5" Padding="2,1" Header="Отчёты">
                     <views:ReportsView />
+                </TabItem>
+                <TabItem FontSize="9.5" Padding="2,1" Header="Журнал событий">
+                    <views:EventLogView />
                 </TabItem>
             </TabControl>
             <controls:ProportionalPanel Canvas.Left="1104" Canvas.Top="3" x:Name="tableLayoutPanel15" controls:ProportionalPanel.DesignSize="626,151">

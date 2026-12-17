@@ -7,6 +7,7 @@ using System.Windows.Media;
 using Inspection.Camera;
 using Inspection.Wpf.Equipment;
 using Inspection.Wpf.Settings;
+using Inspection.Wpf.Logging;
 using Microsoft.Win32;
 
 namespace Inspection.Wpf.ViewModels;
@@ -85,6 +86,7 @@ internal sealed partial class MainViewModel
             return;
         cameraProfileDirty = true;
         cameraApplied = false;
+        SystemLog.Info("Камера", $"Изменены параметры профиля «{selectedCameraProfile}»; нужно сохранить настройки");
         RefreshProfileChoices();
         NotifyDirtyState();
     }
@@ -97,6 +99,7 @@ internal sealed partial class MainViewModel
             var profile = equipment.CameraSettings with { Parameters = GetCameraParameterValues() };
             equipment.SelectCameraProfile(name, profile);
             cameraProfileDirty = false;
+            SystemLog.Info("Камера", $"Сохранён профиль «{name}» при завершении приложения");
         }
         if (moduleProfileDirty)
         {
@@ -105,6 +108,7 @@ internal sealed partial class MainViewModel
             moduleProfiles.Write(name, profile, overwrite: true);
             equipment.SelectModuleProfile(name, profile);
             moduleProfileDirty = false;
+            SystemLog.Info("Модуль", $"Сохранён профиль «{name}» при завершении приложения");
         }
         RefreshProfileChoices();
         NotifyDirtyState();
@@ -161,6 +165,7 @@ internal sealed partial class MainViewModel
                 throw new ArgumentOutOfRangeException(nameof(value), "Цикл сохранения должен быть от 1 до 24 часов.");
             if (value != CycleHours)
             {
+                SystemLog.Info("Сохранение изображений", $"Цикл создания папок изменён: {value} ч");
                 var now = DateTimeOffset.Now;
                 var anchor = new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0, now.Offset);
                 equipment.Save(equipment.Settings with { CaptureCycleHours = value, CycleStartedAt = anchor });
@@ -171,13 +176,13 @@ internal sealed partial class MainViewModel
     public bool SaveGood
     {
         get => equipment.Settings.SaveGood;
-        set { if (value != SaveGood) equipment.Save(equipment.Settings with { SaveGood = value }); }
+        set { if (value != SaveGood) { SystemLog.Info("Сохранение изображений", $"Сохранение OK: {(value ? "включено" : "отключено")}"); equipment.Save(equipment.Settings with { SaveGood = value }); } }
     }
 
     public bool SaveBad
     {
         get => equipment.Settings.SaveBad;
-        set { if (value != SaveBad) equipment.Save(equipment.Settings with { SaveBad = value }); }
+        set { if (value != SaveBad) { SystemLog.Info("Сохранение изображений", $"Сохранение NG: {(value ? "включено" : "отключено")}"); equipment.Save(equipment.Settings with { SaveBad = value }); } }
     }
 
     public ICommand SaveCameraProfile => settingsCommands[0];
@@ -186,7 +191,7 @@ internal sealed partial class MainViewModel
     public bool SaveDuplicate
     {
         get => equipment.Settings.SaveDuplicate;
-        set { if (value != SaveDuplicate) equipment.Save(equipment.Settings with { SaveDuplicate = value }); }
+        set { if (value != SaveDuplicate) { SystemLog.Info("Сохранение изображений", $"Сохранение дубликатов: {(value ? "включено" : "отключено")}"); equipment.Save(equipment.Settings with { SaveDuplicate = value }); } }
     }
 
     public ICommand OpenCaptureFolder => settingsCommands[3];
@@ -208,6 +213,7 @@ internal sealed partial class MainViewModel
                 // Startup reads this name and reapplies that profile after reconnecting.
                 equipment.SelectCameraProfile(value, profile);
                 cameraProfileDirty = false;
+                SystemLog.Info("Камера", $"Выбран профиль «{value}»");
                 IReadOnlyList<CameraParameterApplyFailure> failures = [];
                 if (equipment.Camera.ConnectedCamera is not null)
                 {
@@ -244,6 +250,7 @@ internal sealed partial class MainViewModel
                 var selected = ReadModule() with { Address = profile.Address, Port = profile.Port };
                 equipment.SelectModuleProfile(value, selected);
                 await equipment.OpenControllerAsync(EquipmentSession.ParseAddress(selected.Address), selected.Port);
+                SystemLog.Info("Модуль", $"Выбран профиль «{value}»");
                 moduleApplied = true;
                 RefreshProfileChoices();
                 NotifyDirtyState();
@@ -279,6 +286,7 @@ internal sealed partial class MainViewModel
             cameraProfileFileNames = cameraProfiles.Names();
             RefreshProfileChoices();
             equipment.SelectCameraProfile(name, profile);
+            SystemLog.Info("Камера", $"Сохранён профиль «{name}»");
             NotifyDirtyState();
             ProfileDialogs.Saved("камеры", equipment.SettingsWarning);
             return Task.CompletedTask;
@@ -294,6 +302,7 @@ internal sealed partial class MainViewModel
             moduleProfileFileNames = moduleProfiles.Names();
             RefreshProfileChoices();
             SaveModule(profile);
+            SystemLog.Info("Модуль", $"Сохранён профиль «{name}»");
             NotifyDirtyState();
             ProfileDialogs.Saved("модуля", equipment.SettingsWarning);
             return Task.CompletedTask;
@@ -302,6 +311,7 @@ internal sealed partial class MainViewModel
         {
             moduleApplied = false;
             Notify();
+            SystemLog.Info("Модуль", "Запущено применение настроек модуля");
             await equipment.ApplyModuleAsync(ReadModule());
             moduleApplied = true;
             Notify();
@@ -502,8 +512,11 @@ internal sealed partial class MainViewModel
     {
         if (loadingModule)
             return;
+        bool wasDirty = moduleProfileDirty;
         moduleApplied = false;
         moduleProfileDirty = true;
+        if (!wasDirty)
+            SystemLog.Info("Модуль", $"Изменены параметры профиля «{selectedModuleProfile}»; нужно сохранить настройки");
         RefreshProfileChoices();
         NotifyDirtyState();
         PropertyChanged?.Invoke(this, new(nameof(ModuleStatus)));

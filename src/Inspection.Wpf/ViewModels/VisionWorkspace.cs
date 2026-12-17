@@ -11,6 +11,7 @@ using Inspection.Camera;
 using Inspection.Wpf.Archive;
 using Inspection.Wpf.Settings;
 using Inspection.Wpf.Vision;
+using Inspection.Wpf.Logging;
 using Microsoft.Win32;
 using OpenCvSharp;
 
@@ -290,7 +291,10 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
 
     public void RecipeEdited()
     {
+        bool wasDirty = recipeDirty;
         recipeDirty = savedRecipe is null || !JsonSettings.AreEqual(recipe, savedRecipe);
+        if (recipeDirty && !wasDirty)
+            SystemLog.Info("Рецепт", $"Изменены параметры рецепта «{selectedRecipe}»; нужно сохранить настройки");
         NotifySaveState();
         recipeDraftPending = true;
         recipeDraftTimer.Stop();
@@ -483,6 +487,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         recipeDraftTimer.Stop();
         recipeDraftPending = false;
         selectedRecipe = RecipeName = name;
+        SystemLog.Info("Рецепт", $"Загружен профиль «{name}»");
         if (remember)
             equipment.Save(equipment.Settings with { Recipe = name, RecipeDraft = null });
         RefreshProfileChoices();
@@ -495,6 +500,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         var loaded = detectors.Read(name);
         InspectionProcessor.Validate(loaded);
         selectedDetectors = DetectorName = name;
+        SystemLog.Info("Детекторы", $"Загружен профиль «{name}»");
         settings = loaded;
         savedDetectorSettings = JsonSettings.Clone(loaded);
         detectorsDirty = false;
@@ -523,6 +529,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         selectedRecipe = RecipeName = named.Name;
         RefreshProfiles();
         equipment.Save(equipment.Settings with { Recipe = named.Name, RecipeDraft = null });
+        SystemLog.Info("Рецепт", $"Сохранён профиль «{named.Name}»");
         NotifySaveState();
         ProfileDialogs.Saved("рецепта", equipment.SettingsWarning);
     }
@@ -542,6 +549,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         selectedDetectors = DetectorName = copy.Name;
         RefreshProfiles();
         equipment.Save(equipment.Settings with { Detectors = copy.Name, DetectorDraft = null });
+        SystemLog.Info("Детекторы", $"Сохранён профиль «{copy.Name}»");
         NotifySaveState();
         ProfileDialogs.Saved("детекторов", equipment.SettingsWarning);
     }
@@ -711,7 +719,10 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
 
     private void DetectorParameterChanged()
     {
+        bool wasDirty = detectorsDirty;
         detectorsDirty = !JsonSettings.AreEqual(settings, savedDetectorSettings);
+        if (detectorsDirty && !wasDirty)
+            SystemLog.Info("Детекторы", $"Изменены параметры профиля «{selectedDetectors}»; нужно сохранить настройки");
         NotifySaveState();
         var draft = JsonSettings.Clone(settings);
         equipment.Save(equipment.Settings with { DetectorDraft = draft });

@@ -4,6 +4,7 @@ using System.IO;
 using Inspection.Wpf.Equipment;
 using Inspection.Wpf.Archive;
 using Inspection.Wpf.Reports;
+using Inspection.Wpf.Logging;
 using Inspection.Wpf.Settings;
 using Inspection.Wpf.Vision;
 using System.Windows.Input;
@@ -43,6 +44,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         this.equipment = equipment;
         reportStore = new DailyReportStore(Path.Combine(equipment.Files.SettingsFolder, "Reports"));
         Reports = new ReportWorkspace(reportStore);
+        Logs = new LogWorkspace();
         Vision = new VisionWorkspace(equipment, showEditor, validateInputs, CaptureSetupImageAsync);
         InitializeSettings(calibrate);
         session = equipment.Camera;
@@ -76,6 +78,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
 
     public VisionWorkspace Vision { get; }
     public ReportWorkspace Reports { get; }
+    public LogWorkspace Logs { get; }
     public event PropertyChangedEventHandler? PropertyChanged;
     public ICommand Connect => commands[0];
     public ICommand ConnectController => commands[1];
@@ -191,6 +194,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         catch (Exception ex)
         {
             Feedback = ex.Message;
+            SystemLog.Error("Операция приложения", "Операция завершилась ошибкой", ex);
             if (!closing)
                 System.Windows.MessageBox.Show(ex.Message, "CapDefect Detector",
                     System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
@@ -207,6 +211,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     {
         if (running)
         {
+            SystemLog.Info("Камера", "Получение изображений остановлено");
             running = false;
             try { await StopInspectionAsync(); }
             finally { await session.StopAsync(); }
@@ -217,6 +222,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         // Rewriting ROI nodes such as Width/Height here can be rejected by MVS depending on the
         // camera's current acquisition state (MV_E_GC_ACCESS), even though the saved ROI is valid.
         await session.StartAsync();
+        SystemLog.Info("Камера", "Получение изображений запущено");
         displayedFrame = null;
         Preview = null;
         FrameDetails = "Ожидание кадра";
@@ -235,6 +241,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     private async Task ApplyCameraSettingsAsync()
     {
         RequireCameraAdministrator();
+        SystemLog.Info("Камера", "Применяются параметры камеры");
         var cameraFrame = equipment.CameraSettings.Frame;
         var parameters = CameraParameterRows.Where(row => row.IsWritable && row.Type is not "ICommand")
             .ToDictionary(row => row.Name, row => row.Value, StringComparer.Ordinal);
@@ -252,6 +259,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
                 + string.Join("\n", failures.Select(failure => $"• {failure.DisplayName}: {failure.Error}")));
 
         string userSet = await session.SaveUserSetAsync();
+        SystemLog.Info("Камера", $"Параметры применены и сохранены в User Set {userSet}");
         Feedback = $"Параметры камеры применены и сохранены в User Set: {userSet}.";
         Notify();
     }
@@ -312,6 +320,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     {
         if (inspection is null)
         {
+            SystemLog.Info("Анализ", "Запуск анализа");
             await equipment.SetAnalysisActiveAsync(true);
             try
             {
@@ -327,7 +336,10 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             }
         }
         else
+        {
+            SystemLog.Info("Анализ", "Остановка анализа");
             await StopInspectionAsync();
+        }
     }
 
     private async Task StopInspectionAsync()
@@ -365,6 +377,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         var lineStatus = equipment.Controller.LineStatus;
         if (lineStatus != lastLineStatus)
         {
+            SystemLog.Info("Аппаратура на линии", $"Статус изменён: датчик — {EnumHelper.Description(lineStatus.Sensor)}, энкодер — {EnumHelper.Description(lineStatus.Encoder)}, светофор — красный {lineStatus.Red}, оранжевый {lineStatus.Orange}, зелёный {lineStatus.Green}, звук {lineStatus.Buzzer}");
             lastLineStatus = lineStatus;
             PropertyChanged?.Invoke(this, new(nameof(LineStatuses)));
             PropertyChanged?.Invoke(this, new(nameof(TrafficStatus)));
@@ -372,11 +385,13 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         if (lastControllerStatus != equipment.Controller.IsConnected)
         {
             lastControllerStatus = equipment.Controller.IsConnected;
+            SystemLog.Warning("Модуль", lastControllerStatus ? "Соединение с модулем восстановлено" : "Соединение с модулем потеряно");
             Notify();
         }
         if (lastCameraStatus != session.IsConnected)
         {
             lastCameraStatus = session.IsConnected;
+            SystemLog.Warning("Камера", lastCameraStatus ? "Соединение с камерой восстановлено" : "Соединение с камерой потеряно");
             Notify();
         }
 
@@ -493,8 +508,10 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             return;
         closing = true;
         timer.Stop();
+        SystemLog.Info("Приложение", "Завершение работы");
         Vision.FlushRecipeDraft();
         Reports.Dispose();
+        Logs.Dispose();
         session.FrameReceived -= OnCameraFrameReceived;
         Notify();
         if (operation != null)
