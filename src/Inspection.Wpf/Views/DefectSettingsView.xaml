@@ -62,7 +62,7 @@
                                                     </Border>
                                                     <Button x:Name="CategoryRow" Grid.ColumnSpan="2" Content="{Binding Name}"
                                                                         Command="{Binding EditCommand}" Foreground="#0455BF" FontWeight="Bold"
-                                                                        FontSize="12" Background="#F1F1F1" BorderBrush="#7A7A7A"
+                                                                        FontSize="12" Background="White" BorderBrush="#7A7A7A"
                                                                         BorderThickness="0,0,0,1" HorizontalContentAlignment="Left"
                                                                         HorizontalAlignment="Stretch" Padding="8,0" Cursor="Hand"
                                                                         Visibility="Collapsed"/>

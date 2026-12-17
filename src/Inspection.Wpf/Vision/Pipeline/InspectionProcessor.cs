@@ -173,12 +173,6 @@ internal static class InspectionProcessor
         var outerPoints = ImageDrawingService.Ellipse(outer);
         var innerPoints = ImageDrawingService.Ellipse(inner);
         marks.Add(new ImageMark(outerPoints, new Scalar(255, 0, 0), 2, Filled: true, Opacity: 0.20, Holes: [innerPoints]));
-        if (preview != null)
-        {
-            using var ellipses = ImageDrawingService.Draw(image, marks);
-            preview("Эллипсы", ellipses);
-        }
-
         using var mask = detector.CreateCrownMask(image, outer, inner);
         using var masked = detector.ApplyMask(gray, mask);
         preview?.Invoke("Маска коронки", masked);

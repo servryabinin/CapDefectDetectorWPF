@@ -10,7 +10,7 @@
                     <Border x:Name="Surface" Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
                         <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
-                                   TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center"
+                                   TextWrapping="Wrap" TextAlignment="Left" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                    VerticalAlignment="Center" Margin="4,0"/>
                     </Border>
                     <ControlTemplate.Triggers>
