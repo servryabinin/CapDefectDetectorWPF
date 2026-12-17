@@ -17,4 +17,6 @@ internal sealed record Pr205RegisterMap(
     int RedLightRegister = 16410,
     int OrangeLightRegister = 16411,
     int GreenLightRegister = 16412,
-    int BuzzerRegister = 16413);
+    int BuzzerRegister = 16413,
+    int CaptureActiveRegister = 16700,
+    int TrackingStatusRegister = 16702);

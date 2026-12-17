@@ -72,6 +72,10 @@ internal sealed class EquipmentSession : IAsyncDisposable
     public ModuleOptions ModuleSettings { get; private set; }
     public string? SettingsWarning { get; private set; }
     public bool ApplicationActive { get; private set; }
+    public bool CaptureActive => Controller.CaptureActive;
+    // Saving a profile can change ModuleSettings before the session has ended.
+    // Stop commands must still go to the registers used by the running controller.
+    private Pr205RegisterMap? activeRegisters;
     public string LastQualitySignal { get; private set; } = "Ожидание";
 
     public Task OpenSavedCameraAsync() =>
@@ -126,23 +130,23 @@ internal sealed class EquipmentSession : IAsyncDisposable
     private static bool SameSerial(CameraInfo camera, string serial) =>
         string.Equals(camera.SerialNumber, serial, StringComparison.OrdinalIgnoreCase);
 
-    public async Task OpenSavedControllerAsync()
-    {
-        await OpenControllerAsync(ParseAddress(ModuleSettings.Address), ModuleSettings.Port);
-        // On application startup, ensure the PLC does not retain a stale "analysis active" state.
-        await SetAnalysisActiveAsync(false);
-    }
+    public Task OpenSavedControllerAsync() =>
+        OpenControllerAsync(ParseAddress(ModuleSettings.Address), ModuleSettings.Port);
 
     public async Task OpenControllerAsync(IPAddress address, int port)
     {
         var module = ModuleSettings;
         var registers = module.Registers ?? new Pr205RegisterMap();
+        ValidateRegisterMap(registers);
         await Controller.ConnectAsync(address, port, checked((ushort)registers.ConnectTestRegister));
         SystemLog.Info("Модуль", $"Подключение установлено: {address}:{port}");
         Controller.ConfigureLineRegisters(registers);
+        activeRegisters = registers;
         ModuleSettings = module with { Address = address.ToString(), Port = port };
         try
         {
+            await SetCaptureActiveAsync(false);
+            await SetAnalysisActiveAsync(false);
             await ApplyModuleAsync(ModuleSettings with { Registers = registers });
         }
         catch (Exception ex) when (ex is IOException or TimeoutException or ArgumentException)
@@ -162,6 +166,7 @@ internal sealed class EquipmentSession : IAsyncDisposable
         SystemLog.Info("Модуль", "Применяются параметры ПР205");
         ValidateRegisterMap(registers);
         Controller.ConfigureLineRegisters(registers);
+        activeRegisters = registers;
         await Controller.WriteRegisterAsync((ushort)registers.CameraOffsetRegister, (ushort)module.CameraOffset);
         await Controller.WriteRegisterAsync((ushort)registers.BreakerOffsetRegister, (ushort)module.RejectOffset);
         await Controller.WriteRegisterAsync((ushort)registers.CameraToleranceRegister, (ushort)module.CameraTolerance);
@@ -188,15 +193,33 @@ internal sealed class EquipmentSession : IAsyncDisposable
         Save(Settings with { ModuleProfile = name });
     }
 
+    public async Task SetCaptureActiveAsync(bool active)
+    {
+        var map = activeRegisters ?? throw new InvalidOperationException("ПР205 не настроен.");
+        if (active)
+        {
+            if (Camera.Completion is not { IsCompleted: false })
+                throw new InvalidOperationException("Сначала запустите получение кадров с камеры.");
+            // A previous connection may have ended without a stop acknowledgement.
+            await SetAnalysisActiveAsync(false);
+        }
+        await Controller.WriteRegisterAsync(checked((ushort)map.CaptureActiveRegister), active ? (ushort)1 : (ushort)0);
+        SystemLog.Info("ПР205", $"Захват изображений {(active ? "разрешён" : "отключён")} (регистр {map.CaptureActiveRegister})");
+    }
+
     public Task SetAnalysisActiveAsync(bool active)
     {
-        var map = ModuleSettings.Registers ?? new Pr205RegisterMap();
+        var map = activeRegisters ?? throw new InvalidOperationException("ПР205 не настроен.");
+        if (active && !CaptureActive)
+            throw new InvalidOperationException("ПР205 не подтвердил захват. Остановите и заново запустите получение изображений.");
         return Controller.WriteRegisterAsync(checked((ushort)map.StartRecognizeProcessingRegister), active ? (ushort)1 : (ushort)0);
     }
 
     public async Task SendQualitySignalAsync(bool isGood)
     {
-        var map = ModuleSettings.Registers ?? new Pr205RegisterMap();
+        var map = activeRegisters ?? throw new InvalidOperationException("ПР205 не настроен.");
+        if (!CaptureActive)
+            throw new InvalidOperationException("Сеанс захвата на ПР205 прерван. Отправка качества остановлена.");
         await Controller.WriteRegisterAsync(checked((ushort)map.QualitySignalRegister), isGood ? (ushort)1 : (ushort)2);
         LastQualitySignal = isGood ? "Good" : "Bad";
     }
@@ -208,7 +231,8 @@ internal sealed class EquipmentSession : IAsyncDisposable
             registers.StartRecognizeProcessingRegister, registers.IsApplicationActiveRegister,
             registers.QualitySignalRegister, registers.CameraToleranceRegister, registers.BreakerToleranceRegister,
             registers.SensorStatusRegister, registers.EncoderStatusRegister, registers.RedLightRegister,
-            registers.OrangeLightRegister, registers.GreenLightRegister, registers.BuzzerRegister];
+            registers.OrangeLightRegister, registers.GreenLightRegister, registers.BuzzerRegister,
+            registers.CaptureActiveRegister, registers.TrackingStatusRegister];
         if (values.Any(value => value is < 0 or > ushort.MaxValue) || values.Distinct().Count() != values.Length)
             throw new ArgumentException("Адреса регистров ПР205 должны быть уникальными числами от 0 до 65535.");
     }
@@ -266,7 +290,8 @@ internal sealed class EquipmentSession : IAsyncDisposable
             {
                 if (Controller.IsConnected)
                 {
-                    var registers = ModuleSettings.Registers ?? new Pr205RegisterMap();
+                    var registers = activeRegisters ?? ModuleSettings.Registers ?? new Pr205RegisterMap();
+                    await Controller.WriteRegisterAsync((ushort)registers.CaptureActiveRegister, 0);
                     await Controller.WriteRegisterAsync((ushort)registers.StartRecognizeProcessingRegister, 0);
                     await Controller.WriteRegisterAsync((ushort)registers.BreakerAllowRegister, 0);
                     await Controller.WriteRegisterAsync((ushort)registers.SoundSignalAllowRegister, 0);

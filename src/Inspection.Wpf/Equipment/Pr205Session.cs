@@ -6,12 +6,14 @@ using System.Net.Sockets;
 namespace Inspection.Wpf.Equipment;
 
 internal sealed record LineStatus(LineEquipmentState Sensor, LineEquipmentState Encoder,
-    bool? Red = null, bool? Orange = null, bool? Green = null, bool? Buzzer = null);
+    bool? Red = null, bool? Orange = null, bool? Green = null, bool? Buzzer = null,
+    ushort? TrackingStatus = null);
 
 internal sealed class Pr205Session : IAsyncDisposable
 {
     private Link? link;
     public bool IsConnected => link is { Poll.IsCompleted: false, Connected: true };
+    public bool CaptureActive => IsConnected && link is { CaptureActive: true };
     public string? Error => link?.Error;
     public LineStatus LineStatus => link is { Connected: true } current
         ? current.LineStatus : new(LineEquipmentState.Unknown, LineEquipmentState.Unknown);
@@ -24,6 +26,7 @@ internal sealed class Pr205Session : IAsyncDisposable
         _ = checked((ushort)registers.OrangeLightRegister);
         _ = checked((ushort)registers.GreenLightRegister);
         _ = checked((ushort)registers.BuzzerRegister);
+        _ = checked((ushort)registers.TrackingStatusRegister);
         link?.ConfigureLineRegisters(registers);
     }
 
@@ -132,6 +135,8 @@ internal sealed class Pr205Session : IAsyncDisposable
     {
         private TcpClient client;
         private volatile bool connected = true;
+        private volatile bool captureActive;
+        public bool CaptureActive => captureActive;
         private readonly CancellationTokenSource stop = new();
         private readonly SemaphoreSlim io = new(1, 1);
         private ushort transaction = 1;
@@ -189,8 +194,9 @@ internal sealed class Pr205Session : IAsyncDisposable
                 var orange = LightState(await ReadLineAsync(registers.OrangeLightRegister).ConfigureAwait(false));
                 var green = LightState(await ReadLineAsync(registers.GreenLightRegister).ConfigureAwait(false));
                 var buzzer = LightState(await ReadLineAsync(registers.BuzzerRegister).ConfigureAwait(false));
+                var tracking = await ReadLineAsync(registers.TrackingStatusRegister).ConfigureAwait(false);
                 if (ReferenceEquals(registers, lineRegisters))
-                    lineStatus = new(sensor, encoder, red, orange, green, buzzer);
+                    lineStatus = new(sensor, encoder, red, orange, green, buzzer, tracking);
             }
             catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or InvalidOperationException)
             {
@@ -208,6 +214,30 @@ internal sealed class Pr205Session : IAsyncDisposable
             }
         }
 
+        // The caller holds io, including while a replacement socket is being initialized.
+        private async Task WriteCoreAsync(TcpClient target, ushort register, ushort value, CancellationToken token)
+        {
+            byte[] request = [0, 0, 0, 0, 0, 6, UnitId, WriteSingleRegister, 0, 0, 0, 0];
+            BinaryPrimitives.WriteUInt16BigEndian(request, unchecked(++transaction));
+            BinaryPrimitives.WriteUInt16BigEndian(request.AsSpan(8), register);
+            BinaryPrimitives.WriteUInt16BigEndian(request.AsSpan(10), value);
+            var stream = target.GetStream();
+            await stream.WriteAsync(request, token).ConfigureAwait(false);
+            byte[] header = new byte[7];
+            await stream.ReadExactlyAsync(header, token).ConfigureAwait(false);
+            int length = BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(4, 2));
+            if (BinaryPrimitives.ReadUInt16BigEndian(header) != transaction
+                || BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(2, 2)) != 0
+                || header[6] != UnitId || length is not (3 or 6))
+                throw new IOException("Некорректный заголовок ответа Modbus TCP на запись.");
+            byte[] response = new byte[length - 1];
+            await stream.ReadExactlyAsync(response, token).ConfigureAwait(false);
+            if (length == 3 && response[0] == (WriteSingleRegister | 0x80))
+                throw new ModbusRegisterException($"ПР205 отклонил запись регистра {register} (Modbus 0x{response[1]:X2}).");
+            if (length != 6 || !response.AsSpan().SequenceEqual(request.AsSpan(7)))
+                throw new IOException($"ПР205 вернул некорректное подтверждение записи регистра {register}.");
+        }
+
         public async Task WriteRegisterAsync(ushort register, ushort value)
         {
             await io.WaitAsync(stop.Token).ConfigureAwait(false);
@@ -215,25 +245,9 @@ internal sealed class Pr205Session : IAsyncDisposable
             {
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
                 timeout.CancelAfter(TimeSpan.FromSeconds(2));
-                byte[] request = [0, 0, 0, 0, 0, 6, UnitId, WriteSingleRegister, 0, 0, 0, 0];
-                BinaryPrimitives.WriteUInt16BigEndian(request, unchecked(++transaction));
-                BinaryPrimitives.WriteUInt16BigEndian(request.AsSpan(8), register);
-                BinaryPrimitives.WriteUInt16BigEndian(request.AsSpan(10), value);
-                var stream = client.GetStream();
-                await stream.WriteAsync(request, timeout.Token).ConfigureAwait(false);
-                byte[] header = new byte[7];
-                await stream.ReadExactlyAsync(header, timeout.Token).ConfigureAwait(false);
-                int length = BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(4, 2));
-                if (BinaryPrimitives.ReadUInt16BigEndian(header) != transaction
-                    || BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(2, 2)) != 0
-                    || header[6] != UnitId || length is not (3 or 6))
-                    throw new IOException("Некорректный заголовок ответа Modbus TCP на запись.");
-                byte[] response = new byte[length - 1];
-                await stream.ReadExactlyAsync(response, timeout.Token).ConfigureAwait(false);
-                if (length == 3 && response[0] == (WriteSingleRegister | 0x80))
-                    throw new ModbusRegisterException($"ПР205 отклонил запись регистра {register} (Modbus 0x{response[1]:X2}).");
-                if (length != 6 || !response.AsSpan().SequenceEqual(request.AsSpan(7)))
-                    throw new IOException($"ПР205 вернул некорректное подтверждение записи регистра {register}.");
+                await WriteCoreAsync(client, register, value, timeout.Token).ConfigureAwait(false);
+                if (register == lineRegisters.CaptureActiveRegister)
+                    captureActive = value == 1;
             }
             catch (ModbusRegisterException)
             {
@@ -297,6 +311,14 @@ internal sealed class Pr205Session : IAsyncDisposable
                 {
                     if (stop.IsCancellationRequested)
                         return;
+                    // Never resume the old FIFO after a broken connection. The operator
+                    // starts a fresh stream after the stops have been acknowledged.
+                    using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
+                    timeout.CancelAfter(TimeSpan.FromSeconds(2));
+                    var registers = lineRegisters;
+                    await WriteCoreAsync(candidate, checked((ushort)registers.CaptureActiveRegister), 0, timeout.Token).ConfigureAwait(false);
+                    await WriteCoreAsync(candidate, checked((ushort)registers.StartRecognizeProcessingRegister), 0, timeout.Token).ConfigureAwait(false);
+                    captureActive = false;
                     var previous = client;
                     client = candidate;
                     candidate = null;

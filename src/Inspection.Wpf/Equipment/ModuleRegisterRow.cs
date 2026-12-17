@@ -13,6 +13,8 @@ internal enum ModuleRegisterKey
     [Description("Проверка соединения")] ConnectTest,
     [Description("Сигнал качества")] QualitySignal,
     [Description("Состояние анализа")] StartRecognition,
+    [Description("Захват изображений")] CaptureActive,
+    [Description("Состояние очереди крышек")] TrackingStatus,
     [Description("Состояние ПО")] ApplicationActive,
     [Description("Настройки фотографирования")] PhotographyGroup,
     [Description("Настройки отбраковки")] RejectGroup,

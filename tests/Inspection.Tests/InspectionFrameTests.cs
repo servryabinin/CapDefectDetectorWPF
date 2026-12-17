@@ -185,7 +185,7 @@ public sealed class InspectionFrameTests
         Assert.Equal(1, run.Counts.Duplicates);
     }
 
-    private sealed class WaitingCamera : ICamera, ICameraProvider
+    internal sealed class WaitingCamera : ICamera, ICameraProvider
     {
         public TaskCompletionSource Waiting { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public AutoResetEvent Deliver { get; } = new(false);

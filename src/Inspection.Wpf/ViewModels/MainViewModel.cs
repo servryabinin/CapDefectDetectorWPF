@@ -62,7 +62,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
                     displayedFrame = null;
                 return Task.CompletedTask;
             }), () => Idle && !running),
-            new(() => RunAsync(() => { configureController(); return Task.CompletedTask; }), () => Idle),
+            new(() => RunAsync(() => { configureController(); return Task.CompletedTask; }), () => CanEdit),
             new(() => RunAsync(ToggleStreamAsync), () => Idle && Connected && inspection is null),
             new(() => RunAsync(() => OpenImageAsync(image => Preview = image)), () => Idle && !running),
             new(() => RunAsync(ApplyCameraSettingsAsync), () => Idle && Connected && !running && IsAdministrator),
@@ -215,9 +215,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         if (running)
         {
             SystemLog.Info("Камера", "Получение изображений остановлено");
-            running = false;
-            try { await StopInspectionAsync(); }
-            finally { await session.StopAsync(); }
+            await StopStreamAsync();
             return;
         }
 
@@ -226,11 +224,45 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         // camera's current acquisition state (MV_E_GC_ACCESS), even though the saved ROI is valid.
         frameRouter.ResetStream();
         await session.StartAsync();
+        try
+        {
+            if (equipment.Controller.IsConnected)
+                await equipment.SetCaptureActiveAsync(true);
+            else
+                SystemLog.Warning("Камера", "Предпросмотр без ПР205. Команда на фотографирование не отправлена.");
+            if (closing || session.Completion is not { IsCompleted: false })
+                throw new InvalidOperationException("Запуск получения кадров прерван.");
+        }
+        catch
+        {
+            try { await StopStreamAsync(); }
+            catch (Exception ex) { SystemLog.Error("Камера", "Ошибка отмены запуска захвата", ex); }
+            throw;
+        }
         SystemLog.Info("Камера", "Получение изображений запущено");
         displayedFrame = null;
         Preview = null;
         FrameDetails = "Ожидание кадра";
         running = true;
+    }
+
+    private async Task StopStreamAsync(bool disconnect = false)
+    {
+        running = false;
+        try { await StopInspectionAsync(); }
+        finally
+        {
+            try
+            {
+                if (equipment.Controller.IsConnected)
+                    await equipment.SetCaptureActiveAsync(false);
+            }
+            finally
+            {
+                if (disconnect) await session.DisconnectAsync();
+                else await session.StopAsync();
+            }
+        }
     }
 
     private CameraOptions ReadCameraFrame()
@@ -313,8 +345,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             capturingSetup = false;
             if (running && session.Completion is null)
             {
-                running = false;
-                await StopInspectionAsync();
+                await StopStreamAsync();
             }
             Notify();
         }
@@ -327,6 +358,8 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             SystemLog.Info("Анализ", "Запуск анализа");
             if (session.Completion is not { IsCompleted: false })
                 throw new InvalidOperationException("Получение кадров с камеры остановлено.");
+            if (!equipment.CaptureActive)
+                throw new InvalidOperationException("Для анализа подключите ПР205 и заново запустите получение изображений.");
             var prepared = Vision.PrepareInspection(Counts, reportStore.Record);
             try
             {
@@ -398,16 +431,30 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         var lineStatus = equipment.Controller.LineStatus;
         if (lineStatus != lastLineStatus)
         {
+            bool trackingChanged = lineStatus.TrackingStatus != lastLineStatus.TrackingStatus;
             SystemLog.Info("Аппаратура на линии", $"Статус изменён: датчик — {EnumHelper.Description(lineStatus.Sensor)}, энкодер — {EnumHelper.Description(lineStatus.Encoder)}, светофор — красный {lineStatus.Red}, оранжевый {lineStatus.Orange}, зелёный {lineStatus.Green}, звук {lineStatus.Buzzer}");
             lastLineStatus = lineStatus;
             PropertyChanged?.Invoke(this, new(nameof(LineStatuses)));
             PropertyChanged?.Invoke(this, new(nameof(TrafficStatus)));
+            if (trackingChanged && lineStatus.TrackingStatus is 1 or 2)
+            {
+                string message = lineStatus.TrackingStatus == 1
+                    ? "ПР205 потерял синхронизацию крышек. Новые результаты не принимаются. Остановите подачу, проверьте линию и после её очистки перезапустите анализ."
+                    : "ПР205 заблокировал съёмку. Проверьте расстояния, допуски и время сдува в настройках модуля.";
+                SystemLog.Warning("ПР205", message);
+                if (!closing && running)
+                    System.Windows.MessageBox.Show(message, "Контроль крышек", System.Windows.MessageBoxButton.OK,
+                        System.Windows.MessageBoxImage.Warning);
+            }
         }
         if (lastControllerStatus != equipment.Controller.IsConnected)
         {
             lastControllerStatus = equipment.Controller.IsConnected;
             SystemLog.Warning("Модуль", lastControllerStatus ? "Соединение с модулем восстановлено" : "Соединение с модулем потеряно");
             Notify();
+            if (lastControllerStatus && running && !equipment.CaptureActive && !closing)
+                System.Windows.MessageBox.Show("Связь с ПР205 восстановлена. Перед продолжением очистите линию, остановите и заново запустите получение изображений.",
+                    "Контроль крышек", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
         }
         if (lastCameraStatus != session.IsConnected)
         {
@@ -453,12 +500,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
 
         if (session.Completion is { IsCompleted: true })
         {
-            _ = RunAsync(async () =>
-            {
-                running = false;
-                try { await StopInspectionAsync(); }
-                finally { await session.DisconnectAsync(); }
-            });
+            _ = RunAsync(() => StopStreamAsync(disconnect: true));
             return;
         }
 
@@ -541,7 +583,11 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         Notify();
         if (operation != null)
             await operation;
-        try { await StopInspectionAsync(); }
+        try
+        {
+            if (running) await StopStreamAsync();
+            else await StopInspectionAsync();
+        }
         catch (Exception ex) { System.Diagnostics.Trace.TraceError(ex.ToString()); }
         await reportStore.DisposeAsync();
         try { await equipment.DisposeAsync(); }
