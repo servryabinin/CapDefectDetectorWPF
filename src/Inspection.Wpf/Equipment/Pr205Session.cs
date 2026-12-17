@@ -18,7 +18,26 @@ internal sealed class Pr205Session : IAsyncDisposable
     public LineStatus LineStatus => link is { Connected: true } current
         ? current.LineStatus : new(LineEquipmentState.Unknown, LineEquipmentState.Unknown);
 
-    public void ConfigureLineRegisters(Pr205RegisterMap registers)
+    public async Task ConfirmTestModeAsync(bool testMode)
+    {
+        var current = link ?? throw new InvalidOperationException("ПР205 не подключён.");
+        // The Modbus write is echoed before cap_tracking necessarily runs a scan.
+        // On exit its interlock may still be waiting for the previous TP pulse to end.
+        long start = Environment.TickCount64;
+        do
+        {
+            await current.TestAsync();
+            if (testMode ? current.LineStatus.TrackingStatus == 3 : current.LineStatus.TrackingStatus == 0)
+                return;
+            await Task.Delay(80);
+        } while (Environment.TickCount64 - start < 2000);
+
+        throw new InvalidOperationException(testMode
+            ? "ПР205 не подтвердил тестовый режим. Проверьте версию схемы и регистры тестового режима и состояния очереди."
+            : "ПР205 не снял блокировку тестового режима. Дождитесь окончания импульса сдува и повторите применение.");
+    }
+
+    public void ConfigureLineRegisters(Pr205RegisterMap registers, bool testMode)
     {
         _ = checked((ushort)registers.SensorStatusRegister);
         _ = checked((ushort)registers.EncoderStatusRegister);
@@ -27,7 +46,8 @@ internal sealed class Pr205Session : IAsyncDisposable
         _ = checked((ushort)registers.GreenLightRegister);
         _ = checked((ushort)registers.BuzzerRegister);
         _ = checked((ushort)registers.TrackingStatusRegister);
-        link?.ConfigureLineRegisters(registers);
+        _ = checked((ushort)registers.TestModeRegister);
+        link?.ConfigureLineRegisters(registers, testMode);
     }
 
     public async Task ConnectAsync(IPAddress address, int port, ushort connectTestRegister = 16403)
@@ -140,13 +160,14 @@ internal sealed class Pr205Session : IAsyncDisposable
         private readonly CancellationTokenSource stop = new();
         private readonly SemaphoreSlim io = new(1, 1);
         private ushort transaction = 1;
-        private volatile Pr205RegisterMap lineRegisters = new();
+        private sealed record LineConfiguration(Pr205RegisterMap Registers, bool TestMode);
+        private volatile LineConfiguration configuration = new(new(), false);
         private volatile LineStatus lineStatus = new(LineEquipmentState.Unknown, LineEquipmentState.Unknown);
         public LineStatus LineStatus => lineStatus;
 
-        public void ConfigureLineRegisters(Pr205RegisterMap registers)
+        public void ConfigureLineRegisters(Pr205RegisterMap registers, bool testMode)
         {
-            lineRegisters = registers;
+            configuration = new(registers, testMode);
             lineStatus = new(LineEquipmentState.Unknown, LineEquipmentState.Unknown);
         }
 
@@ -174,7 +195,8 @@ internal sealed class Pr205Session : IAsyncDisposable
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
                 timeout.CancelAfter(TimeSpan.FromSeconds(2));
                 await ReadStatusAsync(client, unchecked(++transaction), ConnectTestRegister, timeout.Token).ConfigureAwait(false);
-                var registers = lineRegisters;
+                var snapshot = configuration;
+                var registers = snapshot.Registers;
                 async Task<ushort?> ReadLineAsync(int register)
                 {
                     try
@@ -195,7 +217,7 @@ internal sealed class Pr205Session : IAsyncDisposable
                 var green = LightState(await ReadLineAsync(registers.GreenLightRegister).ConfigureAwait(false));
                 var buzzer = LightState(await ReadLineAsync(registers.BuzzerRegister).ConfigureAwait(false));
                 var tracking = await ReadLineAsync(registers.TrackingStatusRegister).ConfigureAwait(false);
-                if (ReferenceEquals(registers, lineRegisters))
+                if (ReferenceEquals(snapshot, configuration))
                     lineStatus = new(sensor, encoder, red, orange, green, buzzer, tracking);
             }
             catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or InvalidOperationException)
@@ -246,7 +268,7 @@ internal sealed class Pr205Session : IAsyncDisposable
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
                 timeout.CancelAfter(TimeSpan.FromSeconds(2));
                 await WriteCoreAsync(client, register, value, timeout.Token).ConfigureAwait(false);
-                if (register == lineRegisters.CaptureActiveRegister)
+                if (register == configuration.Registers.CaptureActiveRegister)
                     captureActive = value == 1;
             }
             catch (ModbusRegisterException)
@@ -315,9 +337,16 @@ internal sealed class Pr205Session : IAsyncDisposable
                     // starts a fresh stream after the stops have been acknowledged.
                     using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
                     timeout.CancelAfter(TimeSpan.FromSeconds(2));
-                    var registers = lineRegisters;
+                    var snapshot = configuration;
+                    var registers = snapshot.Registers;
                     await WriteCoreAsync(candidate, checked((ushort)registers.CaptureActiveRegister), 0, timeout.Token).ConfigureAwait(false);
                     await WriteCoreAsync(candidate, checked((ushort)registers.StartRecognizeProcessingRegister), 0, timeout.Token).ConfigureAwait(false);
+                    if (snapshot.TestMode)
+                    {
+                        await WriteCoreAsync(candidate, checked((ushort)registers.BreakerAllowRegister), 0, timeout.Token).ConfigureAwait(false);
+                        await WriteCoreAsync(candidate, checked((ushort)registers.TestModeRegister), 1, timeout.Token).ConfigureAwait(false);
+                    }
+                    if (!ReferenceEquals(snapshot, configuration)) return;
                     captureActive = false;
                     var previous = client;
                     client = candidate;

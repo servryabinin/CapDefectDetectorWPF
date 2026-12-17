@@ -83,6 +83,10 @@
                                         <Setter TargetName="Flag" Property="Visibility" Value="Visible"/>
                                         <Setter TargetName="Number" Property="Visibility" Value="Collapsed"/>
                                     </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsTestMode}" Value="True">
+                                        <Setter TargetName="Flag" Property="IsEnabled" Value="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+                                        <Setter TargetName="Flag" Property="ToolTip" Value="Анализ на ПК без команд фотографирования и сдува. Остановите захват и нажмите «Применить»."/>
+                                    </DataTrigger>
                                     <DataTrigger Binding="{Binding IsCategory}" Value="True">
                                         <Setter TargetName="Number" Property="Visibility" Value="Collapsed"/>
                                     </DataTrigger>

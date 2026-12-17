@@ -26,6 +26,16 @@ internal sealed class InspectionFrameRouter
         }
     }
 
+    public void StartLocal(ChannelWriter<InspectionFrame> writer)
+    {
+        lock (gate)
+        {
+            // There is no PLC request window during a local test.
+            requestedAt = activeSince = Stopwatch.GetTimestamp();
+            destination = writer;
+        }
+    }
+
     public async Task StartAsync(ChannelWriter<InspectionFrame> writer, Func<Task> enableAnalysis)
     {
         long start = Stopwatch.GetTimestamp();

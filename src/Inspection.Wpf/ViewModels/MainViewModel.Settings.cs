@@ -29,6 +29,7 @@ internal sealed partial class MainViewModel
     private bool loadingModule;
     private bool moduleRejectEnabled;
     private bool moduleSoundEnabled;
+    private bool moduleTestMode;
     private int modulePulse;
     private int moduleCameraOffset;
     private int moduleRejectOffset;
@@ -55,8 +56,13 @@ internal sealed partial class MainViewModel
         get => equipment.Settings.MonitorModule;
         set { if (value != MonitorModule) equipment.Save(equipment.Settings with { MonitorModule = value }); }
     }
-    public string ModuleStatus => moduleApplied ? "Настройки применены" : "Настройки не применены";
-    public Brush ModuleStatusBrush => moduleApplied ? Brushes.Green : Brushes.Red;
+    public string ModuleStatus => !moduleApplied ? "Настройки не применены"
+        : !equipment.TestModeActive ? "Настройки применены"
+        : !equipment.Controller.IsConnected ? "Тестовый режим на ПК · ПР205 не подключён"
+        : equipment.Controller.LineStatus.TrackingStatus == 3 ? "Тестовый режим · отбраковка отключена"
+        : "Тестовый режим на ПК · нет подтверждения ПР205";
+    public Brush ModuleStatusBrush => !moduleApplied ? Brushes.Red
+        : equipment.TestModeActive ? Brushes.DarkOrange : Brushes.Green;
     public ObservableCollection<ModuleRegisterRow> ModuleRegisterRows { get; } = [];
     public ObservableCollection<CameraParameterRow> CameraParameterRows { get; } = [];
     public double ModuleTableHeight => 30 + ModuleRegisterRows.Count * 34;
@@ -315,7 +321,7 @@ internal sealed partial class MainViewModel
             await equipment.ApplyModuleAsync(ReadModule());
             moduleApplied = true;
             Notify();
-        }), () => CanEdit && equipment.Controller.IsConnected));
+        }), () => CanEdit && (equipment.Controller.IsConnected || moduleTestMode)));
         settingsCommands.Add(new(() => RunAsync(() =>
         {
             Directory.CreateDirectory(CaptureFolder);
@@ -375,6 +381,7 @@ internal sealed partial class MainViewModel
         loadingModule = true;
         ModuleRejectEnabled = module.RejectEnabled;
         ModuleSoundEnabled = module.SoundEnabled;
+        moduleTestMode = module.TestMode;
         calibration = module.Calibration ?? new();
         ModulePulse = module.PulseMs;
         ModuleCameraOffset = module.CameraOffset;
@@ -383,7 +390,7 @@ internal sealed partial class MainViewModel
         moduleRejectTolerance = module.RejectTolerance;
         CreateModuleRegisterRows(module.Registers ?? new Pr205RegisterMap());
         loadingModule = false;
-        moduleApplied = equipment.Controller.IsConnected && equipment.ApplicationActive;
+        moduleApplied = equipment.TestModeActive && moduleTestMode || equipment.Controller.IsConnected && equipment.ApplicationActive;
     }
 
     private ModuleOptions ReadModule()
@@ -422,14 +429,16 @@ internal sealed partial class MainViewModel
             FindModuleRow(ModuleRegisterKey.GreenLight).RegisterValue("Зелёный сигнал"),
             FindModuleRow(ModuleRegisterKey.Buzzer).RegisterValue("Звуковой сигнал"),
             FindModuleRow(ModuleRegisterKey.CaptureActive).RegisterValue("Захват изображений"),
-            FindModuleRow(ModuleRegisterKey.TrackingStatus).RegisterValue("Состояние очереди крышек"));
+            FindModuleRow(ModuleRegisterKey.TrackingStatus).RegisterValue("Состояние очереди крышек"),
+            FindModuleRow(ModuleRegisterKey.TestMode).RegisterValue("Тестовый режим"));
         return new(Flag(ModuleRegisterKey.RejectEnabled, "Разрешение отбраковки"),
             Flag(ModuleRegisterKey.SoundEnabled, "Разрешение звукового сигнала"),
             Value(ModuleRegisterKey.Pulse, "Время сдува"), Value(ModuleRegisterKey.CameraOffset, "Расстояние от датчика до камеры"),
             Value(ModuleRegisterKey.RejectOffset, "Расстояние от датчика до отбраковщика"), calibration, registers,
             equipment.ModuleSettings.Address, equipment.ModuleSettings.Port,
             Value(ModuleRegisterKey.CameraTolerance, "Допуск фотографирования"),
-            Value(ModuleRegisterKey.RejectTolerance, "Допуск отбраковки"));
+            Value(ModuleRegisterKey.RejectTolerance, "Допуск отбраковки"),
+            TestMode: Flag(ModuleRegisterKey.TestMode, "Тестовый режим"));
     }
 
     private void CreateModuleRegisterRows(Pr205RegisterMap registers)
@@ -453,6 +462,7 @@ internal sealed partial class MainViewModel
         Add(ModuleRegisterKey.GreenLight, "Зелёный сигнал", "—", registers.GreenLightRegister, signal: true);
         Add(ModuleRegisterKey.Buzzer, "Звуковой сигнал", "—", registers.BuzzerRegister, signal: true);
         Add(ModuleRegisterKey.ServiceGroup, "Служебные параметры", "", 0);
+        Add(ModuleRegisterKey.TestMode, "Тестовый режим", moduleTestMode ? "1" : "0", registers.TestModeRegister);
         Add(ModuleRegisterKey.SoundEnabled, "Разрешить звуковой сигнал", moduleSoundEnabled ? "1" : "0", registers.SoundSignalAllowRegister);
         Add(ModuleRegisterKey.ConnectTest, "Проверка соединения", "—", registers.ConnectTestRegister, signal: true);
         Add(ModuleRegisterKey.CaptureActive, "Захват изображений: вкл/выкл", "—", registers.CaptureActiveRegister, signal: true);
@@ -481,6 +491,10 @@ internal sealed partial class MainViewModel
                 case ModuleRegisterKey.RejectTolerance: moduleRejectTolerance = value; break;
                 case ModuleRegisterKey.RejectEnabled when value is 0 or 1: moduleRejectEnabled = value == 1; break;
                 case ModuleRegisterKey.SoundEnabled when value is 0 or 1: moduleSoundEnabled = value == 1; break;
+                case ModuleRegisterKey.TestMode when value is 0 or 1:
+                    moduleTestMode = value == 1;
+                    settingsCommands[2].Refresh();
+                    break;
             }
         }
         MarkModulePending();
@@ -494,12 +508,13 @@ internal sealed partial class MainViewModel
         FindModuleRow(ModuleRegisterKey.QualitySignal).SetSignalValue("—");
         bool connected = equipment.Controller.IsConnected;
         FindModuleRow(ModuleRegisterKey.CaptureActive).SetSignalValue(Display(connected ? equipment.CaptureActive : null));
-        FindModuleRow(ModuleRegisterKey.StartRecognition).SetSignalValue(Display(connected ? analysisActive : null));
+        FindModuleRow(ModuleRegisterKey.StartRecognition).SetSignalValue(Display(connected ? analysisActive && !equipment.TestModeActive : null));
         FindModuleRow(ModuleRegisterKey.ApplicationActive).SetSignalValue("—");
         var line = equipment.Controller.LineStatus;
         FindModuleRow(ModuleRegisterKey.TrackingStatus).SetSignalValue(line.TrackingStatus switch
         {
-            0 => "Норма", 1 => "Сбой очереди", 2 => "Ошибка настроек", _ => "—"
+            0 => "Норма", 1 => "Сбой очереди", 2 => "Ошибка настроек",
+            3 => "Тестовый режим", 4 => "Ожидание сброса", _ => "—"
         });
         static string Display(bool? value) => value is null ? "—" : value.Value ? "1" : "0";
         FindModuleRow(ModuleRegisterKey.RedLight).SetSignalValue(Display(line.Red));

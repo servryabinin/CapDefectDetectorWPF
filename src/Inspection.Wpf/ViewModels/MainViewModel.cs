@@ -150,6 +150,8 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         get
         {
             var line = equipment.Controller.LineStatus;
+            if (equipment.TestModeActive)
+                return [LineRow("Датчик", LineEquipmentState.TestMode), LineRow("Энкодер", LineEquipmentState.TestMode)];
             var sensor = Processing == ProcessingState.Analysis ? line.Sensor : LineEquipmentState.NotChecked;
             var encoder = Processing == ProcessingState.Analysis ? line.Encoder : LineEquipmentState.NotChecked;
             return [LineRow("Датчик", sensor), LineRow("Энкодер", encoder)];
@@ -164,6 +166,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             LineEquipmentState.Healthy => Brushes.ForestGreen,
             LineEquipmentState.Fault => Brushes.Firebrick,
             LineEquipmentState.Unknown => Brushes.DimGray,
+            LineEquipmentState.TestMode => Brushes.DarkOrange,
             _ => Brushes.Black
         });
     public string Feedback { get; private set; } = "";
@@ -222,11 +225,15 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         // The selected profile is applied when the camera connects or when the operator applies it.
         // Rewriting ROI nodes such as Width/Height here can be rejected by MVS depending on the
         // camera's current acquisition state (MV_E_GC_ACCESS), even though the saved ROI is valid.
+        if (moduleTestMode != equipment.TestModeActive)
+            throw new InvalidOperationException("Перед захватом нажмите «Применить» в настройках модуля, чтобы переключить тестовый режим.");
         frameRouter.ResetStream();
         await session.StartAsync();
         try
         {
-            if (equipment.Controller.IsConnected)
+            if (equipment.TestModeActive)
+                SystemLog.Info("Камера", "Тестовый режим. Получение кадров без запуска линии.");
+            else if (equipment.Controller.IsConnected)
                 await equipment.SetCaptureActiveAsync(true);
             else
                 SystemLog.Warning("Камера", "Предпросмотр без ПР205. Команда на фотографирование не отправлена.");
@@ -358,17 +365,22 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             SystemLog.Info("Анализ", "Запуск анализа");
             if (session.Completion is not { IsCompleted: false })
                 throw new InvalidOperationException("Получение кадров с камеры остановлено.");
-            if (!equipment.CaptureActive)
+            if (!equipment.TestModeActive && !equipment.CaptureActive)
                 throw new InvalidOperationException("Для анализа подключите ПР205 и заново запустите получение изображений.");
             var prepared = Vision.PrepareInspection(Counts, reportStore.Record);
             try
             {
-                await frameRouter.StartAsync(prepared.Input, async () =>
+                if (equipment.TestModeActive)
+                    frameRouter.StartLocal(prepared.Input);
+                else
                 {
-                    await equipment.SetAnalysisActiveAsync(true).ConfigureAwait(false);
-                    if (closing || session.Completion is not { IsCompleted: false })
-                        throw new InvalidOperationException("Запуск анализа прерван. Получение кадров остановлено.");
-                });
+                    await frameRouter.StartAsync(prepared.Input, async () =>
+                    {
+                        await equipment.SetAnalysisActiveAsync(true).ConfigureAwait(false);
+                        if (closing || session.Completion is not { IsCompleted: false })
+                            throw new InvalidOperationException("Запуск анализа прерван. Получение кадров остановлено.");
+                    });
+                }
             }
             catch (Exception startError)
             {
@@ -386,7 +398,9 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             Vision.SetAnalyzing(true);
             displayedInspectionSequence = 0;
             displayedInspectionMode = "";
-            SystemLog.Info("Анализ", "ПР205 подтвердил запись команды запуска. Приём кадров для анализа включён.");
+            SystemLog.Info("Анализ", equipment.TestModeActive
+                ? "Тестовый анализ запущен. Статистика и отчёты ведутся, качество в ПР205 не отправляется."
+                : "ПР205 подтвердил запись команды запуска. Приём кадров для анализа включён.");
         }
         else
         {
@@ -419,7 +433,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         {
             string? lostDevice = equipment.Settings.MonitorCamera && (!session.IsConnected || session.Completion is { IsCompleted: true })
                 ? "камерой"
-                : equipment.Settings.MonitorModule && !equipment.Controller.IsConnected ? "модулем" : null;
+                : !equipment.TestModeActive && equipment.Settings.MonitorModule && !equipment.Controller.IsConnected ? "модулем" : null;
             if (lostDevice is not null)
             {
                 connectionLossHandling = true;
@@ -436,7 +450,9 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             lastLineStatus = lineStatus;
             PropertyChanged?.Invoke(this, new(nameof(LineStatuses)));
             PropertyChanged?.Invoke(this, new(nameof(TrafficStatus)));
-            if (trackingChanged && lineStatus.TrackingStatus is 1 or 2)
+            if (trackingChanged)
+                PropertyChanged?.Invoke(this, new(nameof(ModuleStatus)));
+            if (trackingChanged && !equipment.TestModeActive && lineStatus.TrackingStatus is 1 or 2)
             {
                 string message = lineStatus.TrackingStatus == 1
                     ? "ПР205 потерял синхронизацию крышек. Новые результаты не принимаются. Остановите подачу, проверьте линию и после её очистки перезапустите анализ."
@@ -452,7 +468,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             lastControllerStatus = equipment.Controller.IsConnected;
             SystemLog.Warning("Модуль", lastControllerStatus ? "Соединение с модулем восстановлено" : "Соединение с модулем потеряно");
             Notify();
-            if (lastControllerStatus && running && !equipment.CaptureActive && !closing)
+            if (lastControllerStatus && running && !equipment.TestModeActive && !equipment.CaptureActive && !closing)
                 System.Windows.MessageBox.Show("Связь с ПР205 восстановлена. Перед продолжением очистите линию, остановите и заново запустите получение изображений.",
                     "Контроль крышек", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
         }

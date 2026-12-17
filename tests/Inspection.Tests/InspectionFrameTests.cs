@@ -148,10 +148,7 @@ public sealed class InspectionFrameTests
         Assert.Equal(1UL, next.Frame.Info.Number);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task RealProcessorStopsQualityAtGapOrFailedWrite(bool failWrite)
+    internal static byte[] CapPixels()
     {
         // Synthetic silhouette for the dark-cap contour and ovality detector.
         var pixels = new byte[96 * 96 * 3];
@@ -160,6 +157,15 @@ public sealed class InspectionFrameTests
                 if ((x - 48) * (x - 48) + (y - 48) * (y - 48) < 30 * 30)
                     Array.Fill(pixels, (byte)255, (y * 96 + x) * 3, 3);
 
+        return pixels;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RealProcessorStopsQualityAtGapOrFailedWrite(bool failWrite)
+    {
+        var pixels = CapPixels();
         int signals = 0;
         var run = new InspectionRun(new() { CapType = CapType.Dark }, () => new(), () => [DefectType.Ovality],
             new(AppContext.BaseDirectory), () => new(SaveBad: false, SaveDuplicate: false),

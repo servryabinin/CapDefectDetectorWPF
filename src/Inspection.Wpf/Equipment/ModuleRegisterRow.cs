@@ -19,6 +19,7 @@ internal enum ModuleRegisterKey
     [Description("Настройки фотографирования")] PhotographyGroup,
     [Description("Настройки отбраковки")] RejectGroup,
     [Description("Служебные параметры")] ServiceGroup,
+    [Description("Тестовый режим")] TestMode,
     [Description("Допуск фотографирования")] CameraTolerance,
     [Description("Допуск отбраковки")] RejectTolerance,
     [Description("Состояние оборудования на линии")] LineEquipmentGroup,
@@ -54,7 +55,8 @@ internal sealed class ModuleRegisterRow : INotifyPropertyChanged
         or ModuleRegisterKey.ServiceGroup or ModuleRegisterKey.LineEquipmentGroup or ModuleRegisterKey.TrafficGroup;
     public string IndentedName => IsCategory ? Name : "\u00A0\u00A0\u00A0\u00A0" + Name;
     public bool IsSignal { get; }
-    public bool IsBoolean => Key is ModuleRegisterKey.RejectEnabled or ModuleRegisterKey.SoundEnabled;
+    public bool IsTestMode => Key == ModuleRegisterKey.TestMode;
+    public bool IsBoolean => Key is ModuleRegisterKey.RejectEnabled or ModuleRegisterKey.SoundEnabled or ModuleRegisterKey.TestMode;
     public bool BooleanValue
     {
         get => value == "1";
