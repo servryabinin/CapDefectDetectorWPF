@@ -73,10 +73,10 @@
                             </Grid.RowDefinitions>
                             <TextBlock Text="Профиль:" VerticalAlignment="Center" Margin="0,0,5,0" FontSize="12.782" FontWeight="Normal" Height="17" Foreground="Black"/>
                             <TextBox Grid.Column="1" x:Name="profileStatusTb" Text="{Binding ProfileName, Mode=OneWay}"
-                                     IsReadOnly="True" Margin="4,4,0,4"/>
+                                     IsReadOnly="True" FontWeight="Normal" Margin="4,4,0,4"/>
                             <TextBlock Grid.Row="1" Text="Время до выхода, с:" VerticalAlignment="Center" Margin="0,0,5,0" FontSize="12.782" FontWeight="Normal" Height="17" Foreground="Black"/>
                             <TextBox Grid.Row="1" Grid.Column="1" x:Name="timeLeftTb"
-                                     Text="{Binding RoleSecondsRemaining, Mode=OneWay}" IsReadOnly="True"
+                                     Text="{Binding RoleSecondsRemaining, Mode=OneWay}" IsReadOnly="True" FontWeight="Normal"
                                      Margin="4,4,0,4"/>
                         </Grid>
                         <Button Grid.Row="2" Grid.Column="1" x:Name="changeProfileBt"
@@ -167,8 +167,8 @@
                                 </controls:ProportionalPanel>
                             </GroupBox>
                             <Button Canvas.Left="3" Canvas.Top="3" x:Name="loadImageButton" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="13.00" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="Загрузить" Command="{Binding OpenImage}" controls:ProportionalPanel.DesignSize="91,60" />
-                            <Button Canvas.Left="100" Canvas.Top="3" x:Name="startStreamButton" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="13.00" FontWeight="Bold" Foreground="White" Background="#4285F4" Content="{Binding StreamLabel}" Command="{Binding ToggleStream}" controls:ProportionalPanel.DesignSize="104,60" />
-                            <Button Canvas.Left="210" Canvas.Top="3" x:Name="recognizeButton" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="13.00" FontWeight="Bold" Foreground="White" Background="#0455BF" Content="{Binding InspectionLabel}" Command="{Binding ToggleInspection}" controls:ProportionalPanel.DesignSize="96,60" />
+                            <Button Canvas.Left="100" Canvas.Top="3" x:Name="startStreamButton" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="13.00" FontWeight="Bold" Foreground="White" Background="{Binding StreamButtonBackground}" Content="{Binding StreamLabel}" Command="{Binding ToggleStream}" controls:ProportionalPanel.DesignSize="104,60" />
+                            <Button Canvas.Left="210" Canvas.Top="3" x:Name="recognizeButton" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="13.00" FontWeight="Bold" Foreground="White" Background="{Binding InspectionButtonBackground}" Content="{Binding InspectionLabel}" Command="{Binding ToggleInspection}" controls:ProportionalPanel.DesignSize="96,60" />
                         </controls:ProportionalPanel>
                         <Label Canvas.Left="0" Canvas.Top="464" x:Name="label44" FontFamily="Segoe UI" controls:ProportionalPanel.DesignFontSize="18.00" FontWeight="Bold" Foreground="White" Background="#0455BF" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" BorderThickness="0" controls:ProportionalPanel.DesignSize="478,44">
                             <TextBlock Text="Результаты работы" TextWrapping="Wrap" />

@@ -62,7 +62,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
                 return Task.CompletedTask;
             }), () => Idle && !running),
             new(() => RunAsync(() => { configureController(); return Task.CompletedTask; }), () => Idle),
-            new(() => RunAsync(ToggleStreamAsync), () => Idle && Connected),
+            new(() => RunAsync(ToggleStreamAsync), () => Idle && Connected && inspection is null),
             new(() => RunAsync(() => OpenImageAsync(image => Preview = image)), () => Idle && !running),
             new(() => RunAsync(ApplyCameraSettingsAsync), () => Idle && Connected && !running && IsAdministrator),
             new(() => RunAsync(() => OpenImageAsync(image => Vision.SetRecipeImage((BitmapSource)image))), () => Idle),
@@ -92,6 +92,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
 
     public ICommand ToggleInspection => commands[9];
     public string InspectionLabel => inspection is null ? "Начать анализ" : "Остановить анализ";
+    public Brush InspectionButtonBackground => inspection is null ? Brushes.RoyalBlue : Brushes.Firebrick;
     public InspectionCounts Counts { get; private set; } = new();
 
     public IReadOnlyList<string> UnsavedSettingsDescriptions
@@ -126,6 +127,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     public bool Idle => !closing && operation == null;
     public bool CanEdit => Idle && !running;
     public string StreamLabel => running ? "Остановить" : "Получить изображение";
+    public Brush StreamButtonBackground => running ? Brushes.Firebrick : Brushes.RoyalBlue;
     public string CameraStatus => EnumHelper.Description(ConnectionStateFor(Connected));
     public Brush CameraStatusBrush => ConnectionBrush(Connected);
     public string StreamStatus => running ? "Запущен" : "Не запущен";
