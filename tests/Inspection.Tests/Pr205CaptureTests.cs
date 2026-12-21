@@ -97,7 +97,8 @@ public sealed class Pr205CaptureTests
             router.StartLocal(run.Input);
             for (ulong n = 1; n <= 3; n++)
                 Assert.True(router.TryRouteToInspection(new CameraFrame(
-                    new FrameInfo(n, 96, 96, "Bgr24", n, 0, (uint)n, 0), default, InspectionFrameTests.CapPixels())
+                    new FrameInfo(n, InspectionFrameTests.CapSize, InspectionFrameTests.CapSize, "Bgr24", n, 0, (uint)n, 0),
+                    default, InspectionFrameTests.CapPixels())
                     { Triggered = true }));
             router.Stop();
             await run.DisposeAsync();

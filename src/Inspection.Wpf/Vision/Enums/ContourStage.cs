@@ -8,8 +8,8 @@ public enum ContourStage
     [Description("Насыщенность")] Saturation,
     [Description("Цвет")] Color,
     [Description("Окно")] Window,
-    [Description("Морфология")] Morphology,
-    [Description("Медианный фильтр")] Median,
-    [Description("Canny")] Canny,
-    [Description("Скорректированный")] Corrected
+    [Description("Бинаризация")] Binary,
+    [Description("Дилатация")] Dilation,
+    [Description("Эрозия и сглаживание")] Morphology,
+    [Description("Контур крышки")] Corrected
 }

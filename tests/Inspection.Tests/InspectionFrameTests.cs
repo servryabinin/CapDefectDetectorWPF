@@ -11,8 +11,28 @@ public sealed class InspectionFrameTests
     private readonly Channel<InspectionFrame> queue = Channel.CreateUnbounded<InspectionFrame>();
 
     private static CameraFrame Frame(ulong number, uint trigger = 0, uint lost = 0, bool triggered = false)
-        => new(new FrameInfo(number, 96, 96, "Bgr24", number + 10, 0, trigger, lost), default, null)
+        => new(new FrameInfo(number, CapSize, CapSize, "Bgr24", number + 10, 0, trigger, lost), default, null)
             { Triggered = triggered };
+
+    [Fact]
+    public async Task SetupCanCaptureOneImageWithoutStartingInspectionOrStream()
+    {
+        using var camera = new WaitingCamera();
+        var session = new CameraSession(camera);
+        int published = 0;
+        session.FrameReceived += _ => published++;
+        await session.ConnectAsync(camera.Info);
+        try
+        {
+            var shot = await session.CaptureSetupFrameAsync();
+            Assert.Equal(43UL, shot.Info.Number);
+            Assert.Equal(CapSize * CapSize * 3, shot.PreviewBgr24!.Length);
+            Assert.Equal(0, published);
+            Assert.Null(session.Completion);
+            Assert.False(camera.Waiting.Task.IsCompleted);
+        }
+        finally { await session.DisconnectAsync(); }
+    }
 
     [Fact]
     public async Task GrabStartedBeforeConfirmationDeliversFirstFrameToAnalysisAndSetup()
@@ -148,14 +168,21 @@ public sealed class InspectionFrameTests
         Assert.Equal(1UL, next.Frame.Info.Number);
     }
 
+    internal const int CapSize = 320;
+
     internal static byte[] CapPixels()
     {
-        // Synthetic silhouette for the dark-cap contour and ovality detector.
-        var pixels = new byte[96 * 96 * 3];
-        for (int y = 0; y < 96; y++)
-            for (int x = 0; x < 96; x++)
-                if ((x - 48) * (x - 48) + (y - 48) * (y - 48) < 30 * 30)
-                    Array.Fill(pixels, (byte)255, (y * 96 + x) * 3, 3);
+        // A bright insert, dark wall and reflective rim as seen by the production camera.
+        var pixels = new byte[CapSize * CapSize * 3];
+        for (int y = 0; y < CapSize; y++)
+        for (int x = 0; x < CapSize; x++)
+        {
+            int dx = x - CapSize / 2, dy = y - CapSize / 2;
+            int d2 = dx * dx + dy * dy;
+            byte value = d2 < 58 * 58 ? (byte)165 : d2 < 93 * 93 ? (byte)5 :
+                d2 <= 96 * 96 ? (byte)90 : (byte)26;
+            Array.Fill(pixels, value, (y * CapSize + x) * 3, 3);
+        }
 
         return pixels;
     }
@@ -204,9 +231,9 @@ public sealed class InspectionFrameTests
         public CameraFrame? Grab(bool includePreview)
         {
             Waiting.TrySetResult();
-            return Deliver.WaitOne(50) ? Frame(42, triggered: true) with { PreviewBgr24 = [1, 2, 3] } : null;
+            return Deliver.WaitOne(50) ? Frame(42, triggered: true) with { PreviewBgr24 = CapPixels() } : null;
         }
-        public CameraFrame CaptureSingle() => throw new NotSupportedException();
+        public CameraFrame CaptureSingle() => Frame(43) with { PreviewBgr24 = CapPixels() };
         public IReadOnlyList<CameraParameterInfo> ReadParameters() => throw new NotSupportedException();
         public void SetParameter(string name, string value) => throw new NotSupportedException();
         public string SaveUserSet() => throw new NotSupportedException();

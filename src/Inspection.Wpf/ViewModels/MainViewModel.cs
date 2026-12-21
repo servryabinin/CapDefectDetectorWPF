@@ -40,13 +40,15 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     private CameraFrame? pendingRawPreview;
     private int rawPreviewUpdatePending;
 
-    public MainViewModel(EquipmentSession equipment, Action configureCamera, Action configureController, Func<DetectorEditor, bool> showEditor, Action validateInputs, Func<EncoderCalibration, EncoderCalibration?> calibrate)
+    public MainViewModel(EquipmentSession equipment, Action configureCamera, Action configureController,
+        Func<DetectorEditor, bool> showEditor, Func<RecipeEditor, bool> showRecipeEditor,
+        Action validateInputs, Func<EncoderCalibration, EncoderCalibration?> calibrate)
     {
         this.equipment = equipment;
         reportStore = new DailyReportStore(Path.Combine(equipment.Files.SettingsFolder, "Reports"));
         Reports = new ReportWorkspace(reportStore);
         Logs = new LogWorkspace();
-        Vision = new VisionWorkspace(equipment, showEditor, validateInputs, CaptureSetupImageAsync);
+        Vision = new VisionWorkspace(equipment, showEditor, showRecipeEditor, validateInputs, CaptureSetupImageAsync);
         InitializeSettings(calibrate);
         session = equipment.Camera;
         session.FrameReceived += OnCameraFrameReceived;

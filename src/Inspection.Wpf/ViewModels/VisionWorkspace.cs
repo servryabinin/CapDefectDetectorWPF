@@ -22,6 +22,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
     private readonly Profiles<CapRecipe> recipes;
     private readonly Profiles<DefectSettings> detectors;
     private readonly Func<DetectorEditor, bool> showEditor;
+    private readonly Func<RecipeEditor, bool> showRecipeEditor;
     private readonly Action validateInputs;
     private readonly Func<Task<BitmapSource>> captureImage;
     private readonly ImageArchive archive;
@@ -48,16 +49,16 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
     private string? selectedRecipe;
     private string? selectedDetectors;
     private BitmapSource? recipeInput;
-    private Dictionary<ContourStage, BitmapSource> contourStages = [];
-    private ContourStage selectedStage = ContourStage.Original;
+    private RecipeParameters? recipeFields;
     private readonly List<AsyncCommand> commands = [];
 
-    public VisionWorkspace(EquipmentSession equipment, Func<DetectorEditor, bool> showEditor, Action validateInputs, Func<Task<BitmapSource>> captureImage)
+    public VisionWorkspace(EquipmentSession equipment, Func<DetectorEditor, bool> showEditor,
+        Func<RecipeEditor, bool> showRecipeEditor, Action validateInputs, Func<Task<BitmapSource>> captureImage)
     {
         this.equipment = equipment;
         enabledDetectors = (equipment.Settings.EnabledDetectors ?? Enum.GetValues<DefectType>()).ToHashSet();
         enabledSnapshot = Enum.GetValues<DefectType>().Where(enabledDetectors.Contains).ToArray();
-        OpenStage = new StageCommand(ShowStage);
+        this.showRecipeEditor = showRecipeEditor;
         this.showEditor = showEditor;
         this.validateInputs = validateInputs;
         this.captureImage = captureImage;
@@ -66,6 +67,8 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         archive = new ImageArchive(equipment.Files.ImagesFolder);
         recipes = equipment.Files.Profiles(ApplicationFiles.RecipeFolder, JsonSettings.ReadRecipe);
         detectors = equipment.Files.Profiles(ApplicationFiles.DetectorsFolder, JsonSettings.Read<DefectSettings>);
+        EditColorRecipe = Add(() => Completed(() => EditRecipe(RecipeAlgorithm.Color)), () => !isAnalyzing, validate: true);
+        EditDarkRecipe = Add(() => Completed(() => EditRecipe(RecipeAlgorithm.Dark)), () => !isAnalyzing, validate: true);
         FindContour = Add(FindContourAsync, () => recipeInput is not null, validate: true);
         Test = Add(TestAsync, () => TestInput is not null, validate: true);
         SaveRecipe = Add(() => Completed(StoreRecipe), validate: true);
@@ -129,7 +132,8 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
     public string DetectorName { get; set; } = "";
     public string Status { get; private set; } = "";
     public string TestStatus { get; private set; } = "";
-    public ICommand OpenStage { get; }
+    public ICommand EditColorRecipe { get; }
+    public ICommand EditDarkRecipe { get; }
     public ICommand FindContour { get; }
     public ICommand Test { get; }
     public ICommand SaveRecipe { get; }
@@ -149,60 +153,25 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
     public BitmapSource? TestInput { get; private set; }
     public BitmapSource? TestOutput { get; private set; }
     public BitmapSource? RecipePreview { get; private set; }
-    public IReadOnlyList<RecipeStagePreview> RecipeStages =>
-        (UsesDarkContour
-            ? new[] { ContourStage.Original, ContourStage.Saturation, ContourStage.Median, ContourStage.Canny, ContourStage.Corrected }
-            : new[] { ContourStage.Original, ContourStage.Saturation, ContourStage.Color, ContourStage.Window, ContourStage.Morphology, ContourStage.Corrected })
-        .Select(stage => new RecipeStagePreview(stage, RecipeStageName(stage), GetStage(stage), selectedStage == stage))
-        .ToArray();
-    public ContourStage SelectedStage => selectedStage;
-    public BitmapSource? Original => contourStages.GetValueOrDefault(ContourStage.Original) ?? recipeInput;
-    public BitmapSource? Saturation => contourStages.GetValueOrDefault(ContourStage.Saturation);
-    public BitmapSource? Color => contourStages.GetValueOrDefault(ContourStage.Color);
-    public BitmapSource? Window => contourStages.GetValueOrDefault(ContourStage.Window);
-    public BitmapSource? Morphology => contourStages.GetValueOrDefault(ContourStage.Morphology);
-    public BitmapSource? Median => contourStages.GetValueOrDefault(ContourStage.Median);
-    public BitmapSource? Canny => contourStages.GetValueOrDefault(ContourStage.Canny);
-    public BitmapSource? Corrected => contourStages.GetValueOrDefault(ContourStage.Corrected);
-    public IReadOnlyList<int> Windows { get; } = [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31];
-    public IReadOnlyList<int> MorphSizes { get; } = Enumerable.Range(1, 15).ToArray();
-    public IReadOnlyList<int> MedianFilters { get; } = [1, 3, 5, 7, 9];
+    public BitmapSource? RecipeInput => recipeInput;
+    public RecipeParameters RecipeFields => recipeFields ??= new RecipeParameters(recipe, RecipeEdited);
 
-    public IReadOnlyList<Choice<CapType>> CapTypes { get; } = EnumHelper.Values<CapType>()
-        .Select(item => new Choice<CapType>(item.Value, item.Label)).ToArray();
-    public IReadOnlyList<Choice<CapContrast>> Contrasts { get; } = EnumHelper.Values<CapContrast>()
-        .Select(item => new Choice<CapContrast>(item.Value, item.Label)).ToArray();
-
-    public bool CanChooseContrast => recipe.CapType == CapType.Colored && CanEdit;
-    public bool UsesDarkContour => recipe.CapType == CapType.Dark;
-    public bool UsesColorContour => !UsesDarkContour;
-    public int RecipeTab => UsesDarkContour ? 1 : 0;
-    public CapType SelectedCapType
+    private void EditRecipe(RecipeAlgorithm algorithm)
     {
-        get => recipe.CapType;
-        set
+        var editor = new RecipeEditor(recipe, algorithm, recipeInput, captureImage);
+        if (!showRecipeEditor(editor)) return;
+
+        // Настраивать можно обе ветки, не меняя выбранный алгоритм рецепта.
+        var updated = editor.Accept(recipe.Algorithm);
+        InspectionProcessor.Validate(updated);
+        if (updated != recipe)
         {
-            if (recipe.CapType == value)
-                return;
-            recipe.CapType = value;
-            if (value != CapType.Colored)
-                recipe.Contrast = CapContrast.Unspecified;
-            InvalidateContour();
+            recipe = updated;
+            recipeFields = null;
             RecipeEdited();
         }
-    }
-
-    public CapContrast SelectedContrast
-    {
-        get => recipe.Contrast;
-        set
-        {
-            if (recipe.CapType != CapType.Colored || recipe.Contrast == value)
-                return;
-            recipe.Contrast = value;
-            InvalidateContour();
-            RecipeEdited();
-        }
+        if (editor.Input != null) recipeInput = editor.Input;
+        InvalidateContour();
     }
 
     public string? SelectedRecipe
@@ -240,39 +209,9 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         Notify();
     }
 
-    public void ShowStage(ContourStage stage)
-    {
-        var image = GetStage(stage);
-        if (image is null)
-            return;
-
-        selectedStage = stage;
-        RecipePreview = image;
-        Notify();
-    }
-
-    private BitmapSource? GetStage(ContourStage stage) => stage == ContourStage.Original
-        ? contourStages.GetValueOrDefault(stage) ?? recipeInput
-        : contourStages.GetValueOrDefault(stage);
-
-    private static string RecipeStageName(ContourStage stage) => stage switch
-    {
-        ContourStage.Original => "Исходное изображение",
-        ContourStage.Saturation => "Насыщенность камеры",
-        ContourStage.Color => "Порог цвета крышки",
-        ContourStage.Window => "Размер окна фильтра",
-        ContourStage.Morphology => "Размеры дилатации и эрозии",
-        ContourStage.Median => "Размер медианного фильтра",
-        ContourStage.Canny => "Порог Canny",
-        ContourStage.Corrected => "Коррекция контура",
-        _ => EnumHelper.Description(stage)
-    };
-
     private void InvalidateContour()
     {
-        contourStages = [];
-        selectedStage = ContourStage.Original;
-        RecipePreview = recipeInput;
+        RecipePreview = null;
         Status = "";
         TestOutput = null;
         TestStatus = "";
@@ -288,8 +227,11 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         QueueRefresh();
     }
 
-    public void RecipeEdited()
+    private void RecipeEdited()
     {
+        RecipePreview = TestOutput = null;
+        Status = TestStatus = "";
+        NotifyPreviews();
         bool wasDirty = recipeDirty;
         recipeDirty = savedRecipe is null || !JsonSettings.AreEqual(recipe, savedRecipe);
         if (recipeDirty && !wasDirty)
@@ -353,7 +295,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         {
             recipePreviewPending = detectorPreviewPending = false;
             Status = TestStatus = ex.Message;
-            TestOutput = null;
+            RecipePreview = TestOutput = null;
             NotifyPreviews();
         }
         finally { refreshing = false; }
@@ -361,9 +303,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
 
     private void NotifyPreviews()
     {
-        foreach (var name in new[] { nameof(Status), nameof(RecipePreview), nameof(SelectedStage), nameof(Original), nameof(Saturation),
-                     nameof(Color), nameof(Window), nameof(Morphology), nameof(Median), nameof(Canny), nameof(Corrected), nameof(RecipeStages),
-                     nameof(TestOutput), nameof(TestStatus) })
+        foreach (var name in new[] { nameof(Status), nameof(RecipePreview), nameof(RecipeInput), nameof(TestOutput), nameof(TestStatus) })
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 
@@ -372,19 +312,16 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         long revision = editRevision;
         var input = recipeInput!;
         var snapshot = recipe with { };
-        var stages = new Dictionary<ContourStage, BitmapSource>();
-        var found = await Task.Run(() =>
+        BitmapSource? output = null;
+        string status = await Task.Run(() =>
         {
             using var image = VisionImages.Read(input);
-            return InspectionProcessor.PreviewContour(image, snapshot, (stage, mat) => stages[stage] = VisionImages.Write(mat));
+            return InspectionProcessor.PreviewContour(image, snapshot, mat => output = VisionImages.Write(mat));
         });
         if (revision != editRevision)
             return;
-        contourStages = stages;
-        RecipePreview = GetStage(selectedStage) ?? Corrected;
-        if (GetStage(selectedStage) is null)
-            selectedStage = ContourStage.Corrected;
-        Status = found ? "" : "Контур крышки не найден";
+        RecipePreview = output;
+        Status = status;
         NotifyPreviews();
     }
 
@@ -481,6 +418,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         var loaded = recipes.Read(name);
         InspectionProcessor.Validate(loaded);
         recipe = loaded;
+        recipeFields = null;
         savedRecipe = loaded with { };
         recipeDirty = false;
         recipeDraftTimer.Stop();
@@ -520,7 +458,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         var named = recipe with { Name = RecipeName.Trim() };
         if (!ProfileDialogs.Save(recipes, named.Name, named, "рецепта"))
             return;
-        recipe = named;
+        recipe.Name = named.Name;
         savedRecipe = named with { };
         recipeDirty = false;
         recipeDraftTimer.Stop();
@@ -582,7 +520,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
             InspectionProcessor.Validate(recipe);
             string name = selectedRecipe ?? throw new InvalidOperationException("Не выбраны настройки рецепта для сохранения.");
             recipes.Write(name, recipe with { Name = name }, overwrite: true);
-            recipe = recipe with { Name = name };
+            recipe.Name = name;
             savedRecipe = recipe with { };
             recipeDirty = false;
             recipeDraftPending = false;
@@ -777,17 +715,4 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
             command.Refresh();
     }
 
-    private sealed class StageCommand(Action<ContourStage> display) : ICommand
-    {
-        public event EventHandler? CanExecuteChanged { add { } remove { } }
-        public bool CanExecute(object? parameter) => parameter is ContourStage;
-        public void Execute(object? parameter)
-        {
-            if (parameter is ContourStage stage)
-                display(stage);
-        }
-    }
-
-    public sealed record Choice<T>(T Value, string Label);
-    public sealed record RecipeStagePreview(ContourStage Stage, string Name, BitmapSource? Image, bool IsSelected);
 }

@@ -5,11 +5,12 @@ using MvCameraControl;
 
 namespace Inspection.Camera.Mvs;
 
-internal sealed class MvsCamera(IDevice device, CameraInfo info, Action releaseSdk) : ICamera
+internal sealed class MvsCamera(IDevice device, CameraInfo info, Action<IDevice> close) : ICamera
 {
+    private int disposed;
     private bool triggered;
     public CameraInfo Info { get; } = info;
-    public bool IsConnected => device.IsConnected;
+    public bool IsConnected => Volatile.Read(ref disposed) == 0 && device.IsConnected;
 
     public IReadOnlyList<CameraParameterInfo> ReadParameters()
     {
@@ -364,12 +365,8 @@ internal sealed class MvsCamera(IDevice device, CameraInfo info, Action releaseS
 
     public void Dispose()
     {
-        try { Check(device.Close(), "Закрытие камеры"); }
-        finally
-        {
-            try { device.Dispose(); }
-            finally { releaseSdk(); }
-        }
+        if (Interlocked.Exchange(ref disposed, 1) == 0)
+            close(device);
     }
 
     internal static void Check(int result, string operation)

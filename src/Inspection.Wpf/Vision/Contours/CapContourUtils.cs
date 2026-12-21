@@ -4,33 +4,28 @@ using Size = OpenCvSharp.Size;
 
 namespace Inspection.Wpf.Vision
 {
-    internal sealed class CapContourUtils : IDisposable
+    internal sealed class CapContourUtils
     {
         private const byte GREEN_THRESHOLD = 40;
         private readonly CapRecipe recipe;
-        private readonly Mat _element1;
-        private readonly Mat _element2;
+        public CapContourUtils(CapRecipe settings) => recipe = settings with { };
 
-        public CapContourUtils(CapRecipe settings)
+        public CapContourResult? GetCapContour(Mat image, Action<ContourStage, Mat>? preview = null)
         {
-            recipe = settings with { };
-            int dilation = recipe.MorphSize;
-            int erosion = recipe.MorphSize2;
-            _element1 = Cv2.GetStructuringElement(MorphShapes.Rect,
-                new Size(2 * dilation + 1, 2 * dilation + 1), new Point(dilation, dilation));
-            _element2 = Cv2.GetStructuringElement(MorphShapes.Cross,
-                new Size(2 * erosion + 1, 2 * erosion + 1), new Point(erosion, erosion));
-        }
-
-        #region Общий метод по нахождению контура
-        public CapContourResult? GetCapContour(Mat gray, Mat image, Action<ContourStage, Mat>? preview = null)
-        {
-            if (gray.Empty() || image.Empty())
-                return null;
+            if (image.Empty()) return null;
 
             preview?.Invoke(ContourStage.Original, image);
-            var result = recipe.CapType == CapType.Dark ? GetBlackOrBrownContour(image, preview) : GetColorCapContour(image, preview);
-            return result;
+            if (recipe.Algorithm == RecipeAlgorithm.Color)
+                return GetColorCapContour(image, preview);
+
+            using var analysis = CapSegmenter.Segment(image, recipe.Dark);
+            if (analysis.Failure != null) return null;
+            return new CapContourResult
+            {
+                Contour = analysis.Outline,
+                Mask = analysis.Mask.Clone(),
+                Clipped = analysis.Clipped
+            };
         }
 
         private CapContourResult GetColorCapContour(Mat image, Action<ContourStage, Mat>? preview)
@@ -44,31 +39,17 @@ namespace Inspection.Wpf.Vision
             using var green = channels[1];
             using var red = channels[2];
             preview?.Invoke(ContourStage.Window, green);
-            ApplyMorphologyStep(channels, _element1, _element2);
+            using var dilation = Cv2.GetStructuringElement(MorphShapes.Rect, new Size(2 * recipe.MorphSize + 1, 2 * recipe.MorphSize + 1));
+            using var erosion = Cv2.GetStructuringElement(MorphShapes.Cross, new Size(2 * recipe.MorphSize2 + 1, 2 * recipe.MorphSize2 + 1));
+            ApplyMorphologyStep(channels, dilation, erosion, preview);
             preview?.Invoke(ContourStage.Morphology, red);
             return new CapContourResult
             {
                 Contour = CorrectContour(GetMaxContour(red), recipe.ContourCorrectionColor),
-                Blur2 = red.Clone()
+                Mask = red.Clone()
             };
         }
 
-        private CapContourResult GetBlackOrBrownContour(Mat image, Action<ContourStage, Mat>? preview)
-        {
-            using Mat sat = ApplySaturationStep(image, recipe.CameraSaturationBlackOrBrown);
-            preview?.Invoke(ContourStage.Saturation, sat);
-            using Mat gray = ApplyGrayStep(sat);
-            using Mat blurred = ApplyMedianStep(gray, recipe.MedianFilter);
-            preview?.Invoke(ContourStage.Median, blurred);
-            using Mat edges = ApplyCannyStep(blurred, recipe.CannyThreshold);
-            preview?.Invoke(ContourStage.Canny, edges);
-            return new CapContourResult
-            {
-                Contour = CorrectContour(ApplyEllipseStep(edges), recipe.ContourCorrectionBlackOrBrown),
-                Blur2 = edges.Clone()
-            };
-        }
-        #endregion
 
         #region Методы для нахождения цветных крышек
         public Mat ApplyCapsColorStep(Mat input, byte capsColor, CapType type, CapContrast contrast)
@@ -91,10 +72,12 @@ namespace Inspection.Wpf.Vision
             return channels;
         }
 
-        public void ApplyMorphologyStep(Mat[] channels, Mat element1, Mat element2)
+        private static void ApplyMorphologyStep(Mat[] channels, Mat element1, Mat element2, Action<ContourStage, Mat>? preview)
         {
             Cv2.Threshold(channels[1], channels[0], 128, 255, ThresholdTypes.Otsu | ThresholdTypes.Binary);
+            preview?.Invoke(ContourStage.Binary, channels[0]);
             Cv2.MorphologyEx(channels[0], channels[1], MorphTypes.Dilate, element1);
+            preview?.Invoke(ContourStage.Dilation, channels[1]);
             Cv2.MorphologyEx(channels[1], channels[2], MorphTypes.Erode, element2);
             Cv2.MedianBlur(channels[2], channels[2], 5);
         }
@@ -196,50 +179,6 @@ namespace Inspection.Wpf.Vision
         }
         #endregion
 
-        #region Методы для нахождения черных/коричневых крышек
-        public Mat ApplyGrayStep(Mat input)
-        {
-            Mat gray = new Mat();
-            Cv2.CvtColor(input, gray, ColorConversionCodes.BGR2GRAY);
-            return gray;
-        }
-
-        public Mat ApplyMedianStep(Mat input, int medianFilter)
-        {
-            Mat result = input.Clone();
-            Cv2.MedianBlur(result, result, medianFilter);
-            return result;
-        }
-
-        public Mat ApplyCannyStep(Mat input, int cannyThreshold)
-        {
-            Mat result = input.Clone();
-            Cv2.Canny(result, result, cannyThreshold, 255);
-            return result;
-        }
-
-        public Point[]? ApplyEllipseStep(Mat image)
-        {
-            Cv2.FindContours(image, out Point[][] contours, out _, RetrievalModes.List, ContourApproximationModes.ApproxSimple);
-
-            var allPoints = new List<Point>();
-
-            foreach (var cnt in contours)
-                allPoints.AddRange(cnt);
-
-            if (allPoints.Count < 5)
-                return null;
-
-            Point[] hull = Cv2.ConvexHull(allPoints.ToArray());
-
-            if (hull.Length < 5)
-                return hull;
-
-            RotatedRect ellipse = Cv2.FitEllipse(hull);
-
-            return Cv2.Ellipse2Poly((Point)ellipse.Center, new Size((int)(ellipse.Size.Width / 2), (int)(ellipse.Size.Height / 2)), (int)ellipse.Angle, 0, 360, 1);
-        }
-        #endregion
 
         #region Общие методы
         public Mat ApplySaturationStep(Mat input, int saturation)
@@ -316,12 +255,5 @@ namespace Inspection.Wpf.Vision
         }
         #endregion
 
-        #region Освобождение памяти
-        public void Dispose()
-        {
-            _element1.Dispose();
-            _element2.Dispose();
-        }
-        #endregion
     }
 }

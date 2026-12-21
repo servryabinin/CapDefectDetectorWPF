@@ -20,6 +20,7 @@ public sealed class NumericInput : TextBox
     public decimal Minimum { get => (decimal)GetValue(MinimumProperty); set => SetValue(MinimumProperty, value); }
     public decimal Maximum { get => (decimal)GetValue(MaximumProperty); set => SetValue(MaximumProperty, value); }
     public decimal Increment { get => (decimal)GetValue(IncrementProperty); set => SetValue(IncrementProperty, value); }
+    public bool AllowAlternateDecimalSeparator { get; set; }
 
     public NumericInput()
     {
@@ -38,7 +39,7 @@ public sealed class NumericInput : TextBox
             {
                 field.GetBindingExpression(TextProperty)?.UpdateSource();
                 if (Validation.GetHasError(field) ||
-                    !decimal.TryParse(field.Text, NumberStyles.Number, CultureInfo.CurrentCulture, out var value) ||
+                    !field.TryRead(out var value) ||
                     value < field.Minimum || value > field.Maximum)
                     throw new FormatException($"Введите значение от {field.Minimum} до {field.Maximum}.");
             }
@@ -47,11 +48,17 @@ public sealed class NumericInput : TextBox
         }
     }
 
+    internal static bool TryReadDecimal(string text, out decimal value) =>
+        decimal.TryParse(text.Trim().Replace(',', '.'), NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign,
+            CultureInfo.InvariantCulture, out value);
+
+    private bool TryRead(out decimal value) => AllowAlternateDecimalSeparator
+        ? TryReadDecimal(Text, out value)
+        : decimal.TryParse(Text, NumberStyles.Number, CultureInfo.CurrentCulture, out value);
+
     private void Step(decimal amount)
     {
-        var current = decimal.TryParse(Text, NumberStyles.Number, CultureInfo.CurrentCulture, out var value)
-            ? value
-            : Minimum;
+        var current = TryRead(out var value) ? value : Minimum;
         SetCurrentValue(TextProperty, Math.Clamp(current + amount, Minimum, Maximum).ToString(CultureInfo.CurrentCulture));
     }
 }

@@ -11,6 +11,15 @@ namespace Inspection.Wpf;
 
 public partial class App : Application
 {
+    private readonly MvsCameraProvider cameraProvider = new();
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        try { cameraProvider.Dispose(); }
+        catch (Exception ex) { SystemLog.Error("Камера", "Ошибка завершения MVS SDK", ex); }
+        finally { base.OnExit(e); }
+    }
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement),
@@ -34,7 +43,7 @@ public partial class App : Application
         bool handedOff = false;
         try
         {
-            equipment = new EquipmentSession(new CameraSession(new MvsCameraProvider()));
+            equipment = new EquipmentSession(new CameraSession(cameraProvider));
             if (new InitializationWindow(equipment).ShowDialog() != true)
                 return;
 

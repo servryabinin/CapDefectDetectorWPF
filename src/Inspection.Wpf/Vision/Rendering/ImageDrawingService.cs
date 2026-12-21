@@ -4,6 +4,9 @@ namespace Inspection.Wpf.Vision;
 
 internal static class ImageDrawingService
 {
+    public static Mat DrawContour(Mat source, Point[] contour) =>
+        Draw(source, [new ImageMark(contour, new Scalar(34, 227, 255), 2)]);
+
     public static Mat Draw(Mat source, IEnumerable<ImageMark> marks)
     {
         var result = source.Clone();

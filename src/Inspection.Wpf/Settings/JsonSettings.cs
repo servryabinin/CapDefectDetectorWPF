@@ -142,8 +142,6 @@ internal static class JsonSettings
                 : CapContrast.Unspecified;
         }
 
-        if (recipe.CapType != CapType.Colored)
-            recipe.Contrast = CapContrast.Unspecified;
         return recipe;
     }
 }

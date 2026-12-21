@@ -5,18 +5,16 @@ namespace Inspection.Wpf.Vision;
 
 internal static class InspectionProcessor
 {
-    public static bool PreviewContour(Mat image, CapRecipe recipe, Action<ContourStage, Mat> preview)
+    public static string PreviewContour(Mat image, CapRecipe recipe, Action<Mat> preview)
     {
         Validate(recipe);
-        using var contours = new CapContourUtils(recipe);
-        using var gray = image.CvtColor(ColorConversionCodes.BGR2GRAY);
-        using var result = contours.GetCapContour(gray, image, preview);
-        bool found = result?.Contour is { Length: >= 5 };
-        using var output = found
-            ? ImageDrawingService.Draw(image, [new ImageMark(result!.Contour!, Scalar.Red)])
-            : image.Clone();
-        preview(ContourStage.Corrected, output);
-        return found;
+        var contours = new CapContourUtils(recipe);
+        using var result = contours.GetCapContour(image);
+        if (result?.Contour is not { Length: >= 5 } points)
+            return "Контур не найден";
+        using var output = ImageDrawingService.DrawContour(image, points);
+        preview(output);
+        return result.Clipped ? "Контур обрезан" : "";
     }
 
     public static IReadOnlyList<DefectType> Inspect(Mat image, CapRecipe recipe, DefectSettings settings,
@@ -25,9 +23,9 @@ internal static class InspectionProcessor
     {
         Validate(recipe);
         Validate(settings, enabled);
-        using var contours = new CapContourUtils(recipe);
+        var contours = new CapContourUtils(recipe);
         using var gray = image.CvtColor(ColorConversionCodes.BGR2GRAY);
-        using var contour = contours.GetCapContour(gray, image);
+        using var contour = contours.GetCapContour(image);
         if (contour?.Contour is not { Length: >= 5 } points)
             throw new InvalidOperationException("Контур крышки не найден. Проверьте изображение и параметры рецепта.");
 
@@ -42,7 +40,7 @@ internal static class InspectionProcessor
                 DefectType.Ovality => Ovality(points, settings.Ovality, marks, preview, image),
                 DefectType.Inclusion => Inclusion(gray, points, settings.Inclusion, marks, preview, image),
                 DefectType.Paint => Paint(image, points, settings.Paint, marks, preview),
-                DefectType.Obloy => Obloy(image, points, contour.Blur2, settings.Obloy, marks, preview),
+                DefectType.Obloy => Obloy(image, points, contour.Mask, settings.Obloy, marks, preview),
                 DefectType.Underfill => Underfill(image, points, settings.Underfill, marks, preview),
                 _ => throw new ArgumentOutOfRangeException(nameof(enabled))
             };
@@ -239,13 +237,14 @@ internal static class InspectionProcessor
 
     public static void Validate(CapRecipe recipe)
     {
+        if (recipe.Dark is null || recipe.ColorType is not (CapType.Colorless or CapType.Colored) ||
+            !Enum.IsDefined(recipe.Algorithm) || !Enum.IsDefined(recipe.Contrast))
+            throw new ArgumentException("Проверьте тип крышки и параметры рецепта.");
+        recipe.Dark.Validate();
         if (recipe.CapsColor == 0 || recipe.Window is < 1 or > 31 || recipe.Window % 2 == 0 ||
             recipe.MorphSize is < 1 or > 15 || recipe.MorphSize2 is < 1 or > 15 ||
-            recipe.MedianFilter is < 1 or > 9 || recipe.MedianFilter % 2 == 0 ||
-            recipe.CannyThreshold is < 0 or > 255 ||
-            recipe.CameraSaturation is < 0 or > 255 || recipe.CameraSaturationBlackOrBrown is < 0 or > 255 ||
-            !float.IsFinite(recipe.ContourCorrectionColor) || recipe.ContourCorrectionColor is < 0.5f or > 2f ||
-            !float.IsFinite(recipe.ContourCorrectionBlackOrBrown) || recipe.ContourCorrectionBlackOrBrown is < 0.5f or > 2f)
-            throw new ArgumentException("Проверьте параметры контура. Размеры окна и медианного фильтра должны быть нечётными.");
+            recipe.CameraSaturation is < 0 or > 255 ||
+            !float.IsFinite(recipe.ContourCorrectionColor) || recipe.ContourCorrectionColor is < 0.5f or > 2f)
+            throw new ArgumentException("Проверьте параметры контура. Размер окна фильтра должен быть нечётным.");
     }
 }

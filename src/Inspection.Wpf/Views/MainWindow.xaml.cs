@@ -21,6 +21,7 @@ public partial class MainWindow : Window
             () => new CameraConnectionWindow(equipment) { Owner = this }.ShowDialog(),
             () => new ControllerConnectionWindow(equipment) { Owner = this }.ShowDialog(),
             editor => new DetectorWindow(editor) { Owner = this }.ShowDialog() == true,
+            editor => new RecipeStudio.RecipeStudioWindow(editor) { Owner = this }.ShowDialog() == true,
             () => NumericInput.ValidateVisibleValues(this),
             value =>
             {
@@ -43,9 +44,7 @@ public partial class MainWindow : Window
             ComboBox combo => combo.GetBindingExpression(ComboBox.SelectedItemProperty)?.ParentBinding.Path?.Path,
             _ => null
         };
-        if (path?.StartsWith("Vision.Recipe.", StringComparison.Ordinal) == true)
-            model.Vision.RecipeEdited();
-        else if (path?.StartsWith("Vision.Settings.", StringComparison.Ordinal) == true)
+        if (path?.StartsWith("Vision.Settings.", StringComparison.Ordinal) == true)
             model.Vision.QueueDetectorPreview();
     }
 
