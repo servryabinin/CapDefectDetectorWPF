@@ -1,7 +1,7 @@
 namespace Inspection.Wpf.Vision;
 
 internal sealed record InspectionCounts(int Total = 0, int Good = 0, int Bad = 0, int Duplicates = 0,
-    int Ovality = 0, int Inclusion = 0, int Paint = 0, int Obloy = 0, int Underfill = 0,
+    int Ovality = 0, int Inclusion = 0, int Paint = 0, int Obloy = 0, int Underfill = 0, int ContourNotFound = 0,
     double FrameMilliseconds = 0, double OvalityMilliseconds = 0, double InclusionMilliseconds = 0,
     double PaintMilliseconds = 0, double ObloyMilliseconds = 0, double UnderfillMilliseconds = 0)
 {

@@ -8,5 +8,7 @@ public enum DefectType
     [Description("Вкрапления")] Inclusion,
     [Description("Непрокрас")] Paint,
     [Description("Облой")] Obloy,
-    [Description("Недолив")] Underfill
+    [Description("Недолив")] Underfill,
+    // Причина NG до запуска детекторов. Отдельной настройки включения нет.
+    [Description("Контур не найден")] ContourNotFound
 }

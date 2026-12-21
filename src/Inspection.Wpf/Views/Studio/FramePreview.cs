@@ -92,17 +92,32 @@ internal sealed class FramePreview(int count = 8)
         int kernel = 2 * settings.BlurRadius + 1;
         view.Add(1, a.Smoothed, kernel == 1 ? "Без сглаживания" : $"Фильтр Гаусса  ·  {kernel} × {kernel}");
         view.Status = a.Failure ?? "";
-        if (a.Insert is not { } insert) return view;
         var cyan = new Scalar(255, 221, 12);
         var yellow = new Scalar(34, 227, 255);
         var red = new Scalar(42, 63, 255);
         using var background = new Mat();
         source.ConvertTo(background, -1, gain);
         using var overlay = background.Clone();
-        Cv2.Ellipse(overlay, insert, cyan, 2, LineTypes.AntiAlias);
-        Cv2.DrawMarker(overlay, new Point((int)insert.Center.X, (int)insert.Center.Y), cyan, MarkerTypes.Cross, 16, 2);
-        view.Add(2, overlay, $"Радиус {(insert.Size.Width + insert.Size.Height) / 4:F1} пикс.  ·  Порог {a.InsertThreshold}");
-        if (a.Rim is not { } rim) return view;
+        if (a.Insert is { } insert)
+        {
+            Cv2.Ellipse(overlay, insert, cyan, 2, LineTypes.AntiAlias);
+            Cv2.DrawMarker(overlay, new Point((int)insert.Center.X, (int)insert.Center.Y), cyan, MarkerTypes.Cross, 16, 2);
+            view.Add(2, overlay, $"Радиус {(insert.Size.Width + insert.Size.Height) / 4:F1} пикс.  ·  Порог {a.InsertThreshold}");
+        }
+        else view.Captions[2] = "Вставка не найдена";
+        if (a.Rim is not { } rim)
+        {
+            if (a.Failure != null) return view;
+            view.Captions[3] = "Круглый обод не определён";
+            view.Captions[4] = "Поиск отверстий по ободу пропущен";
+            view.Add(5, a.Material, "Пластик и блики по цвету");
+            view.Add(6, a.Mask, $"Площадь силуэта  ·  {Cv2.CountNonZero(a.Mask):N0} пикс.²");
+            using var silhouette = ImageDrawingService.DrawContour(background, a.Outline);
+            view.Add(7, silhouette, "Видимый контур без окружности допуска");
+            view.Status = a.Clipped ? "Часть крышки за границей кадра. Показан видимый контур."
+                : "Контур построен по цвету без привязки к круглому ободу.";
+            return view;
+        }
         background.CopyTo(overlay);
         Cv2.Ellipse(overlay, rim, yellow, 2, LineTypes.AntiAlias);
         Cv2.DrawMarker(overlay, new Point((int)rim.Center.X, (int)rim.Center.Y), yellow, MarkerTypes.Cross, 16, 2);

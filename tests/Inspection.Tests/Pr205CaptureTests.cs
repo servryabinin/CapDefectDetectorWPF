@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using System.Text.Json;
 using Inspection.Camera;
 using Inspection.Wpf.Equipment;
+using Inspection.Wpf.Reports;
 using Inspection.Wpf.Settings;
 using Inspection.Wpf.Vision;
 using Xunit;
@@ -98,12 +99,15 @@ public sealed class Pr205CaptureTests
             for (ulong n = 1; n <= 3; n++)
                 Assert.True(router.TryRouteToInspection(new CameraFrame(
                     new FrameInfo(n, InspectionFrameTests.CapSize, InspectionFrameTests.CapSize, "Bgr24", n, 0, (uint)n, 0),
-                    default, InspectionFrameTests.CapPixels())
+                    default, n == 2 ? new byte[InspectionFrameTests.CapSize * InspectionFrameTests.CapSize * 3]
+                        : InspectionFrameTests.CapPixels())
                     { Triggered = true }));
             router.Stop();
             await run.DisposeAsync();
             Assert.Equal(3, reports);
             Assert.Equal(3, run.Counts.Total);
+            Assert.Equal(1, run.Counts.ContourNotFound);
+            Assert.Equal(1, run.Counts.Bad);
             await equipment.SendQualitySignalAsync(false);
             await equipment.SetAnalysisActiveAsync(false);
             await equipment.SetCaptureActiveAsync(false);
@@ -148,6 +152,78 @@ public sealed class Pr205CaptureTests
             Assert.False(equipment.ApplicationActive);
             Assert.False(equipment.TestModeActive);
             Assert.Equal([(16700, 0), (16400, 0), (16401, 0), (16714, 1)], writes.ToArray());
+        }
+        finally
+        {
+            temp.Delete(recursive: true);
+        }
+        await server.WaitAsync(timeout.Token);
+    }
+
+    [Fact]
+    public async Task MissingContoursSendNgOncePerCapAndDoNotInterruptTheNextFrame()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var writes = new ConcurrentQueue<(int Address, int Value)>();
+        var server = ServeAsync(listener, writes, timeout.Token);
+        var temp = Directory.CreateTempSubdirectory("pr205-contour-");
+        try
+        {
+            using var device = new InspectionFrameTests.WaitingCamera();
+            var camera = new CameraSession(device);
+            await using var equipment = new EquipmentSession(camera, Path.Combine(temp.FullName, "Settings", "config.json"));
+            await equipment.OpenControllerAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port);
+            await camera.ConnectAsync(device.Info);
+            await camera.StartAsync();
+            await equipment.SetCaptureActiveAsync(true);
+            var reports = Path.Combine(temp.FullName, "Reports");
+            await using (var store = new DailyReportStore(reports))
+            {
+                var router = new InspectionFrameRouter();
+                var run = new InspectionRun(new() { CapType = CapType.Dark }, () => new(), () => [DefectType.Ovality],
+                    new(temp.FullName), () => new(SaveBad: false, SaveDuplicate: false),
+                    equipment.SendQualitySignalAsync, new(), store.Record);
+                await router.StartAsync(run.Input, () => equipment.SetAnalysisActiveAsync(true));
+                writes.Clear();
+                const int size = InspectionFrameTests.CapSize;
+                var good = InspectionFrameTests.CapPixels();
+                var blank = new byte[size * size * 3];
+                foreach (ulong n in new ulong[] { 1, 2, 2, 3, 4 })
+                    Assert.True(router.TryRouteToInspection(new CameraFrame(
+                        new FrameInfo(n, size, size, "Bgr24", n, 0, (uint)n, 0),
+                        default, n is 2 or 3 ? blank : good) { Triggered = true }));
+                router.Stop();
+                await run.DisposeAsync().AsTask().WaitAsync(timeout.Token);
+                Assert.Equal([(16465, 1), (16465, 2), (16465, 2), (16465, 1)], writes.ToArray());
+                Assert.Equal(4, run.Counts.Total);
+                Assert.Equal(2, run.Counts.Good);
+                Assert.Equal(2, run.Counts.Bad);
+                Assert.Equal(2, run.Counts.ContourNotFound);
+                Assert.Equal(1, run.Counts.Duplicates);
+                Assert.Equal(0, run.Counts.Ovality);
+                Assert.Empty(run.LatestResult!.Defects);
+            }
+            await equipment.SetAnalysisActiveAsync(false);
+            await equipment.SetCaptureActiveAsync(false);
+            await camera.StopAsync();
+
+            var saved = Directory.GetFiles(temp.FullName, "*.png", SearchOption.AllDirectories);
+            Assert.Equal(2, saved.Length);
+            foreach (var file in saved)
+            {
+                Assert.Equal("NG", Path.GetFileName(Path.GetDirectoryName(file)));
+                Assert.Contains("_Контур не найден_", Path.GetFileName(file));
+                using var image = OpenCvSharp.Cv2.ImDecode(File.ReadAllBytes(file), OpenCvSharp.ImreadModes.Grayscale);
+                Assert.False(image.Empty());
+                Assert.Equal(0, image.CountNonZero());
+            }
+            await using var reloaded = new DailyReportStore(reports);
+            var days = reloaded.Snapshot().Values;
+            Assert.Equal(4, days.Sum(d => d.Total));
+            Assert.Equal(2, days.Sum(d => d.Bad));
+            Assert.Equal(2, days.Sum(d => d.Defects.GetValueOrDefault(DefectType.ContourNotFound)));
         }
         finally
         {

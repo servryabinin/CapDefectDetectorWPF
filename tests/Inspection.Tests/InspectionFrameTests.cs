@@ -187,6 +187,41 @@ public sealed class InspectionFrameTests
         return pixels;
     }
 
+    [Fact]
+    public async Task MissingContourStillCountsAndContinuesWhenArchiveCannotBeWritten()
+    {
+        string blockedPath = Path.GetTempFileName();
+        try
+        {
+            var signals = new List<bool>();
+            var run = new InspectionRun(new() { CapType = CapType.Dark }, () => new(), () => [DefectType.Ovality],
+                new(blockedPath), () => new(SaveBad: false),
+                good => { signals.Add(good); return Task.CompletedTask; }, new(), (_, _) => { });
+            Assert.True(run.Input.TryWrite(new(Frame(1) with { PreviewBgr24 = new byte[CapSize * CapSize * 3] }, false)));
+            Assert.True(run.Input.TryWrite(new(Frame(2) with { PreviewBgr24 = CapPixels() }, false)));
+            await run.DisposeAsync();
+            Assert.Equal([false, true], signals);
+            Assert.Equal(1, run.Counts.ContourNotFound);
+            Assert.Equal(1, run.Counts.Bad);
+            Assert.Equal(1, run.Counts.Good);
+        }
+        finally { File.Delete(blockedPath); }
+    }
+
+    [Fact]
+    public async Task InvalidFrameIsNotReportedAsMissingContour()
+    {
+        int signals = 0;
+        var run = new InspectionRun(new() { CapType = CapType.Dark }, () => new(), () => [DefectType.Ovality],
+            new(AppContext.BaseDirectory), () => new(),
+            _ => { signals++; return Task.CompletedTask; }, new(), (_, _) => { });
+        Assert.True(run.Input.TryWrite(new(Frame(1) with { PreviewBgr24 = [] }, false)));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => run.DisposeAsync().AsTask());
+        Assert.Contains("Некорректный размер кадра", error.Message);
+        Assert.Equal(0, signals);
+        Assert.Equal(0, run.Counts.Total);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

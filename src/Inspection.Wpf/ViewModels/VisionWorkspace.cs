@@ -43,6 +43,8 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
     private DefectSettings settings = new();
     private DefectSettings savedDetectorSettings = new();
     private DefectSettings analysisSettingsSnapshot = new();
+    private static readonly DefectType[] DetectorTypes = Enum.GetValues<DefectType>()
+        .Where(type => type != DefectType.ContourNotFound).ToArray();
     private readonly HashSet<DefectType> enabledDetectors;
     private DefectType[] enabledSnapshot = [];
     private bool isAnalyzing;
@@ -56,8 +58,8 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
         Func<RecipeEditor, bool> showRecipeEditor, Action validateInputs, Func<Task<BitmapSource>> captureImage)
     {
         this.equipment = equipment;
-        enabledDetectors = (equipment.Settings.EnabledDetectors ?? Enum.GetValues<DefectType>()).ToHashSet();
-        enabledSnapshot = Enum.GetValues<DefectType>().Where(enabledDetectors.Contains).ToArray();
+        enabledDetectors = (equipment.Settings.EnabledDetectors ?? DetectorTypes).ToHashSet();
+        enabledSnapshot = DetectorTypes.Where(enabledDetectors.Contains).ToArray();
         this.showRecipeEditor = showRecipeEditor;
         this.showEditor = showEditor;
         this.validateInputs = validateInputs;
@@ -389,7 +391,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
     {
         if (enabled ? enabledDetectors.Add(type) : enabledDetectors.Remove(type))
         {
-            var selected = Enum.GetValues<DefectType>().Where(enabledDetectors.Contains).ToArray();
+            var selected = DetectorTypes.Where(enabledDetectors.Contains).ToArray();
             Volatile.Write(ref enabledSnapshot, selected);
             equipment.Save(equipment.Settings with { EnabledDetectors = selected });
             QueueDetectorPreview();

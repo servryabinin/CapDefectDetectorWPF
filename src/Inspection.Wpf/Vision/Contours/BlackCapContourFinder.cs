@@ -47,7 +47,7 @@ internal sealed class BlackCapContourFinder(DarkContourSettings settings) : CapC
         result.Insert = FindInsert(g, s, cfg, result);
         if (result.Insert is not { } insert)
         {
-            result.Failure = "Вставка не найдена. Проверьте её радиус и сдвиг порогов на этапе 03.";
+            RecoverSilhouette(bgr, cfg, result, "Вставка не найдена. Проверьте её радиус и сдвиг порогов на этапе 03.");
             return;
         }
         var profile = BlackCapColorModel.MeasureColor(bgr, insert, cfg);
@@ -68,7 +68,7 @@ internal sealed class BlackCapContourFinder(DarkContourSettings settings) : CapC
         var rimSamples = useColorSignal ? new GraySamples(edge.Empty() ? signal : edge) : s;
         if (FitRim(rimSamples, insert, cfg, useColorSignal ? edgeThreshold : null) is not { } fit)
         {
-            result.Failure = "Обод не найден. Проверьте отношение радиусов и контраст на этапе 04.";
+            RecoverSilhouette(bgr, cfg, result, "Обод не найден. Проверьте отношение радиусов и контраст на этапе 04.");
             return;
         }
         var rim = fit.rim;
@@ -94,7 +94,7 @@ internal sealed class BlackCapContourFinder(DarkContourSettings settings) : CapC
             ThinFlashRecovery.Recover(bgr, profile, rim, cfg, result);
         }
         else DarkMaterial(bgr, g, s, roi, cfg, result, rim, dark, light, profile);
-        Finish(s, cfg, result, rim, useColorSignal);
+        Finish(cfg, result, rim, useColorSignal);
     }
 
     // Светлая вставка видна даже тогда, когда крупный облой перекрывает часть обода.
@@ -103,37 +103,60 @@ internal sealed class BlackCapContourFinder(DarkContourSettings settings) : CapC
         double scale = Math.Min(s.W, s.H);
         double target = cfg.InsertPercent / 100;
         double ratio = target / .18;
-        double best = double.MaxValue;
-        RotatedRect? anchor = null;
-        using var level = new Mat();
         // Верхние 5 % кадра обычно принадлежат вставке. На светлых кадрах
         // пропускаем уровни, на которых порог выделяет текстуру всей ленты.
         var histogram = new int[256];
         for (int i = 0; i < s.Data.Length; i += 17) histogram[s.Data[i]]++;
         int bright = 255, count = 0;
         while (bright > 0 && (count += histogram[bright]) < s.Data.Length / 340) bright--;
-        foreach (int levelBase in new[] { 22, 28, 34, 40, 52, 68, 85, 110, 136, 155, 190, 207, 224, 240, 247 })
+        // Сначала сохраняем выбор основного прохода. При замкнутом блике на ободе
+        // вставка становится вложенной белой областью. CComp возвращает и такие
+        // области на верхнем уровне, а чёрные отверстия имеют родителя.
+        int[] levels = [22, 28, 34, 40, 52, 68, 85, 110, 136, 155, 190, 207, 224, 240, 247];
+        return Search(levels, RetrievalModes.External)
+            ?? Search(levels, RetrievalModes.CComp)
+            ?? Search(IntermediateLevels(levels), RetrievalModes.CComp);
+
+        static IEnumerable<int> IntermediateLevels(int[] levels)
         {
-            int t = Math.Clamp(levelBase + cfg.InsertBias, 1, 254);
-            if (t < .28 * bright || t > bright + 12) continue;
-            Cv2.Threshold(g, level, t, 255, ThresholdTypes.Binary);
-            Cv2.FindContours(level, out Point[][] contours, out _, RetrievalModes.External, ContourApproximationModes.ApproxNone);
-            foreach (var c in contours)
+            for (int i = 1; i < levels.Length; i++)
             {
-                if (c.Length < 40 || Cv2.ContourArea(c) / Sq(scale * ratio) is < .052 or > .146) continue;
-                var e = Cv2.FitEllipse(c);
-                double r = Radius(e);
-                if (r / (scale * ratio) is < .145 or > .212 || e.Size.Width < .79 * e.Size.Height) continue;
-                var residuals = new List<double>(c.Length);
-                foreach (var p in c) residuals.Add(Math.Abs(Math.Sqrt(Sq(p.X - e.Center.X) + Sq(p.Y - e.Center.Y)) - r));
-                double score = Quantile(residuals, .80) + .15 * Math.Abs(target * scale - r);
-                if (score >= best || score > scale * .014) continue;
-                best = score;
-                anchor = e;
-                result.InsertThreshold = t;
+                int step = (levels[i] - levels[i - 1]) / 3;
+                yield return levels[i - 1] + step;
+                yield return levels[i] - step;
             }
         }
-        return anchor;
+
+        RotatedRect? Search(IEnumerable<int> thresholds, RetrievalModes mode)
+        {
+            double best = double.MaxValue;
+            RotatedRect? anchor = null;
+            using var level = new Mat();
+            foreach (int levelBase in thresholds)
+            {
+                int t = Math.Clamp(levelBase + cfg.InsertBias, 1, 254);
+                if (t < .28 * bright || t > bright + 12) continue;
+                Cv2.Threshold(g, level, t, 255, ThresholdTypes.Binary);
+                Cv2.FindContours(level, out Point[][] contours, out var hierarchy, mode, ContourApproximationModes.ApproxNone);
+                for (int i = 0; i < contours.Length; i++)
+                {
+                    if (hierarchy[i].Parent >= 0) continue;
+                    var c = contours[i];
+                    if (c.Length < 40 || Cv2.ContourArea(c) / Sq(scale * ratio) is < .052 or > .146) continue;
+                    var e = Cv2.FitEllipse(c);
+                    double r = Radius(e);
+                    if (r / (scale * ratio) is < .145 or > .212 || e.Size.Width < .79 * e.Size.Height) continue;
+                    var residuals = new List<double>(c.Length);
+                    foreach (var p in c) residuals.Add(Math.Abs(Math.Sqrt(Sq(p.X - e.Center.X) + Sq(p.Y - e.Center.Y)) - r));
+                    double score = Quantile(residuals, .80) + .15 * Math.Abs(target * scale - r);
+                    if (score >= best || score > scale * .014) continue;
+                    best = score;
+                    anchor = e;
+                    result.InsertThreshold = t;
+                }
+            }
+            return anchor;
+        }
     }
 
     // Блики на облое могут смещать обод наружу. Уточняем положение по нескольким направлениям.
@@ -315,10 +338,21 @@ internal sealed class BlackCapContourFinder(DarkContourSettings settings) : CapC
         Cv2.Ellipse(result.Material, body, Scalar.White, -1);
     }
 
-    private static void Finish(GraySamples s, DarkContourSettings cfg, BlackCapAnalysis result, RotatedRect rim, bool useColorSignal)
+    private static void RecoverSilhouette(Mat bgr, DarkContourSettings cfg, BlackCapAnalysis result, string failure)
+    {
+        double radius = Math.Min(bgr.Width, bgr.Height) * cfg.InsertPercent / 100 * cfg.RimRatio;
+        var outline = ColorSilhouette.Find(bgr, cfg, radius, result);
+        if (outline is null)
+        {
+            result.Failure = failure;
+            return;
+        }
+        SmoothOutline(result, outline, radius);
+    }
+
+    private static void Finish(DarkContourSettings cfg, BlackCapAnalysis result, RotatedRect rim, bool useColorSignal)
     {
         double r = Radius(rim);
-        var c = new Point(Round(rim.Center.X), Round(rim.Center.Y));
         using var ink = new Mat();
         using var close = Disk(cfg.ClosePercent / 100 * r);
         using var open = Disk(cfg.OpenPercent / 100 * r);
@@ -338,6 +372,11 @@ internal sealed class BlackCapContourFinder(DarkContourSettings settings) : CapC
             result.Failure = "Не удалось замкнуть контур на этапе 07.";
             return;
         }
+        SmoothOutline(result, outline, r);
+    }
+
+    private static void SmoothOutline(BlackCapAnalysis result, Point[] outline, double r)
+    {
         var mask = result.Mask;
         mask.Create(result.Smoothed.Size(), MatType.CV_8UC1);
         mask.SetTo(Scalar.Black);
@@ -345,19 +384,30 @@ internal sealed class BlackCapContourFinder(DarkContourSettings settings) : CapC
         // Close only after removing unrelated islands. Closing the whole frame
         // with this larger kernel would bridge the gap to a conveyor hole.
         using var finish = Disk(.07 * r);
-        if (result.ThinFlashRegions > 0) CloseWithMargin(mask, mask, finish);
+        if (result.ThinFlashRegions > 0 || result.Rim is null) CloseWithMargin(mask, mask, finish);
         else Cv2.MorphologyEx(mask, mask, MorphTypes.Close, finish, borderType: BorderTypes.Replicate);
         Cv2.MedianBlur(mask, mask, 5);
         Cv2.FindContours(mask, out Point[][] smooth, out _, RetrievalModes.External, ContourApproximationModes.ApproxNone);
-        outline = smooth.First(x => Cv2.PointPolygonTest(x, rim.Center, false) >= 0);
+        var main = result.Rim is { } rim
+            ? smooth.FirstOrDefault(x => Cv2.PointPolygonTest(x, rim.Center, false) >= 0)
+            : smooth.MaxBy(x => Cv2.ContourArea(x));
+        if (main is not { Length: >= 5 })
+        {
+            result.Failure = "Не удалось замкнуть контур на этапе 07.";
+            return;
+        }
+        outline = main;
         if (smooth.Length > 1)
         {
             mask.SetTo(Scalar.Black);
             Cv2.DrawContours(mask, new[] { outline }, 0, Scalar.White, -1);
         }
-        bool clipped = outline.Any(p => p.X == 0 || p.Y == 0 || p.X >= s.W - 1 || p.Y >= s.H - 1 ||
-            Sq(p.X - c.X) + Sq(p.Y - c.Y) >= Sq(1.60 * r));
-        result.Clipped = clipped;
+        result.Clipped = outline.Any(p => p.X == 0 || p.Y == 0 || p.X >= mask.Width - 1 || p.Y >= mask.Height - 1);
+        if (result.Rim is { } fitted)
+        {
+            var c = new Point(Round(fitted.Center.X), Round(fitted.Center.Y));
+            result.Clipped |= outline.Any(p => Sq(p.X - c.X) + Sq(p.Y - c.Y) >= Sq(1.60 * r));
+        }
         result.Outline = outline;
     }
 

@@ -19,20 +19,28 @@ internal static class InspectionProcessor
 
     public static IReadOnlyList<DefectType> Inspect(Mat image, CapRecipe recipe, DefectSettings settings,
         IReadOnlyList<DefectType> enabled, Action<Mat> output, DetectorPreview? preview = null,
+        Action<DefectType, TimeSpan>? detectorTiming = null) =>
+        TryInspect(image, recipe, settings, enabled, output, preview, detectorTiming)
+        ?? throw new InvalidOperationException("Контур крышки не найден. Проверьте изображение и параметры рецепта.");
+
+    // null означает только отсутствие пригодного контура. Ошибки обработки идут вызывающему коду.
+    public static IReadOnlyList<DefectType>? TryInspect(Mat image, CapRecipe recipe, DefectSettings settings,
+        IReadOnlyList<DefectType> enabled, Action<Mat> output, DetectorPreview? preview = null,
         Action<DefectType, TimeSpan>? detectorTiming = null)
     {
         Validate(recipe);
         Validate(settings, enabled);
-        using var gray = image.CvtColor(ColorConversionCodes.BGR2GRAY);
         using var contour = CapContourFinder.Create(recipe).Find(image);
         if (contour?.Contour is not { Length: >= 5 } points)
-            throw new InvalidOperationException("Контур крышки не найден. Проверьте изображение и параметры рецепта.");
+            return null;
 
+        using var gray = image.CvtColor(ColorConversionCodes.BGR2GRAY);
         var marks = new List<ImageMark> { new(points, Scalar.LimeGreen) };
         preview?.Invoke(DetectorStage.Original, image, $"{image.Width} × {image.Height} пикс.  ·  BGR, 8 бит на канал");
         var defects = new List<DefectType>();
         foreach (var type in enabled)
         {
+            if (type == DefectType.ContourNotFound) continue; // Причина NG без собственного детектора.
             var stopwatch = Stopwatch.StartNew();
             bool defect = type switch
             {

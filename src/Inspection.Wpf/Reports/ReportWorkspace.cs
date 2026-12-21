@@ -28,7 +28,7 @@ internal sealed class ReportWorkspace : INotifyPropertyChanged, IDisposable
     private static readonly Brush[] Colors =
     [
         MakeBrush("#2878B5"), MakeBrush("#F28E2B"), MakeBrush("#2CA02C"),
-        MakeBrush("#D62728"), MakeBrush("#9467BD")
+        MakeBrush("#D62728"), MakeBrush("#9467BD"), MakeBrush("#526171")
     ];
 
     public ReportWorkspace(DailyReportStore store)

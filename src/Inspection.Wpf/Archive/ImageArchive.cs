@@ -2,6 +2,7 @@ using System.Globalization;
 using System.ComponentModel;
 using System.IO;
 using Inspection.Wpf.Equipment;
+using Inspection.Wpf.Settings;
 using Inspection.Wpf.Vision;
 using OpenCvSharp;
 
@@ -34,7 +35,7 @@ internal sealed class ImageArchive(string root)
         bool enabled = category switch
         {
             ImageCategory.OK => settings.SaveGood,
-            ImageCategory.NG => settings.SaveBad,
+            ImageCategory.NG => settings.SaveBad || defects?.Contains(DefectType.ContourNotFound) == true,
             ImageCategory.Duplicate => settings.SaveDuplicate,
             _ => false
         };
@@ -50,7 +51,7 @@ internal sealed class ImageArchive(string root)
         {
             ImageCategory.Duplicate => "Duplicate",
             ImageCategory.OK => "OK",
-            _ => string.Join("-", defects?.Select(DefectName) ?? [])
+            _ => string.Join("-", defects?.Select(EnumHelper.Description) ?? [])
         };
         string filename = Path.Combine(folder, $"{prefix}_{defectTag}_{Guid.NewGuid():N}.png");
 
@@ -68,16 +69,6 @@ internal sealed class ImageArchive(string root)
         }
         return filename;
     }
-
-    private static string DefectName(DefectType type) => type switch
-    {
-        DefectType.Ovality => "Овальность",
-        DefectType.Inclusion => "Вкрапления",
-        DefectType.Paint => "Непрокрас",
-        DefectType.Obloy => "Облой",
-        DefectType.Underfill => "Недолив",
-        _ => type.ToString()
-    };
 
     private static DateTime GetCycleStart(LocalConfig settings, DateTimeOffset capturedAt)
     {

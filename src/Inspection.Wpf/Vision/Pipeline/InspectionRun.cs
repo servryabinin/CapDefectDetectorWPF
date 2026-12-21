@@ -56,29 +56,38 @@ internal sealed class InspectionRun : IAsyncDisposable
                 byte[]? rendered = null;
                 var frameTimer = System.Diagnostics.Stopwatch.StartNew();
                 var frameSettings = getSettings();
-                var defects = InspectionProcessor.Inspect(image, recipe, frameSettings, enabled,
-                    annotated => rendered = CopyBgr(annotated), detectorTiming: (type, duration) => elapsed[type] = duration.TotalMilliseconds);
+                var defects = InspectionProcessor.TryInspect(image, recipe, frameSettings, enabled,
+                    annotated => rendered = CopyBgr(annotated), detectorTiming: (type, duration) => elapsed[type] = duration.TotalMilliseconds)
+                    ?? [DefectType.ContourNotFound];
                 frameTimer.Stop();
+                bool good = defects.Count == 0;
+                bool missingContour = !duplicate && defects.Contains(DefectType.ContourNotFound);
                 if (!duplicate)
                 {
                     recordReport(DateTimeOffset.Now, defects);
-                    SystemLog.Info("Контроль качества", defects.Count == 0
+                    SystemLog.Info("Контроль качества", good
                         ? $"Крышка классифицирована как OK. Время обработки: {frameTimer.Elapsed.TotalMilliseconds:F2} мс"
                         : $"Крышка классифицирована как NG. Дефекты: {string.Join(", ", defects.Select(EnumHelper.Description))}. Время обработки: {frameTimer.Elapsed.TotalMilliseconds:F2} мс");
-                    try { await reportQuality(defects.Count == 0).ConfigureAwait(false); }
+                    try { await reportQuality(good).ConfigureAwait(false); }
                     catch (Exception ex)
                     {
                         throw new InvalidOperationException(
                             $"Не подтверждена запись качества для кадра №{info.Number} в ПР205. Анализ остановлен. {ex.Message}", ex);
                     }
                 }
-                var category = duplicate ? ImageCategory.Duplicate : defects.Count == 0 ? ImageCategory.OK : ImageCategory.NG;
+                var category = duplicate ? ImageCategory.Duplicate : good ? ImageCategory.OK : ImageCategory.NG;
                 if (duplicate)
                     SystemLog.Warning("Контроль качества", $"Обнаружен повторный кадр №{info.Number}");
-                var savedPath = archive.Save(image, category, archiveOptions(), defects);
-                if (savedPath is not null)
-                    SystemLog.Info("Сохранение изображений", $"Кадр сохранён: {savedPath}");
-                var good = defects.Count == 0;
+                try
+                {
+                    var savedPath = archive.Save(image, category, archiveOptions(), defects);
+                    if (savedPath is not null)
+                        SystemLog.Info("Сохранение изображений", $"Кадр сохранён: {savedPath}");
+                }
+                catch (Exception ex) when (missingContour && ex is System.IO.IOException or UnauthorizedAccessException)
+                {
+                    SystemLog.Error("Сохранение изображений", $"Не удалось сохранить кадр №{info.Number} без контура", ex);
+                }
                 Volatile.Write(ref latestResult, new InspectionFrameResult(Interlocked.Increment(ref resultSequence),
                     rendered ?? CopyBgr(image), image.Width, image.Height,
                     category, defects.ToArray()));
@@ -87,6 +96,7 @@ internal sealed class InspectionRun : IAsyncDisposable
                 {
                     Total = previous.Total + (duplicate ? 0 : 1), Good = previous.Good + (!duplicate && good ? 1 : 0),
                     Bad = previous.Bad + (!duplicate && !good ? 1 : 0),
+                    ContourNotFound = previous.ContourNotFound + (missingContour ? 1 : 0),
                     Duplicates = previous.Duplicates + (duplicate ? 1 : 0),
                     Ovality = previous.Ovality + (!duplicate && defects.Contains(DefectType.Ovality) ? 1 : 0),
                     Inclusion = previous.Inclusion + (!duplicate && defects.Contains(DefectType.Inclusion) ? 1 : 0),
