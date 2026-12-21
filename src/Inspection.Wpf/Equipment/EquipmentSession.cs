@@ -321,24 +321,26 @@ internal sealed class EquipmentSession : IAsyncDisposable
         try
         {
             await Controller.WriteLiveAsync(map.CaptureActiveRegister, 2, testMode: false).ConfigureAwait(false);
-            var paused = await Controller.WaitForPhaseAsync(StartPhase.Paused).ConfigureAwait(false);
-            await router.DrainPreviewAsync(paused.Photos, TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+            await Controller.WaitForPhaseAsync(StartPhase.Paused).ConfigureAwait(false);
+            long photos = await Controller.ReadCapturePhotosAsync().ConfigureAwait(false);
+            await router.DrainPreviewAsync(photos, TimeSpan.FromSeconds(2)).ConfigureAwait(false);
             CheckSession();
             await Controller.WriteLiveAsync(map.StartRecognizeProcessingRegister, 1, testMode: false).ConfigureAwait(false);
-            var armed = await Controller.WaitForPhaseAsync(StartPhase.Armed).ConfigureAwait(false);
-            if (armed.Photos != paused.Photos)
+            await Controller.WaitForPhaseAsync(StartPhase.Armed).ConfigureAwait(false);
+            if (await Controller.ReadCapturePhotosAsync().ConfigureAwait(false) != photos)
                 throw new InvalidOperationException("ПР205 выдал импульс фото во время паузы. Запуск анализа отменён.");
             CheckSession();
-            Pr205Start? running = null;
-            await router.StartSynchronizedAsync(writer, armed.Photos, async () =>
+            ushort skipped = 0;
+            await router.StartSynchronizedAsync(writer, photos, async () =>
             {
                 await Controller.WriteLiveAsync(map.CaptureActiveRegister, 1, testMode: false).ConfigureAwait(false);
-                running = await Controller.WaitForPhaseAsync(StartPhase.Running).ConfigureAwait(false);
+                await Controller.WaitForPhaseAsync(StartPhase.Running).ConfigureAwait(false);
+                skipped = await Controller.ReadStartSkippedAsync().ConfigureAwait(false);
                 CheckSession();
             }).ConfigureAwait(false);
             SystemLog.Info("ПР205", $"Запуск подтверждён за {Stopwatch.GetElapsedTime(start).TotalMilliseconds:F1} мс. "
-                + $"До анализа импульсов и уникальных кадров — {armed.Photos}. Пропущено при запуске — {running!.Skipped}.");
-            return running;
+                + $"До анализа импульсов и уникальных кадров — {photos}. Пропущено при запуске — {skipped}.");
+            return new(StartPhase.Running, TrackingFault.None, photos, skipped);
         }
         catch (Exception failure)
         {
@@ -390,16 +392,11 @@ internal sealed class EquipmentSession : IAsyncDisposable
             registers.QualitySignalRegister, registers.CameraToleranceRegister, registers.BreakerToleranceRegister,
             registers.SensorStatusRegister, registers.EncoderStatusRegister, registers.RedLightRegister,
             registers.OrangeLightRegister, registers.GreenLightRegister, registers.BuzzerRegister,
-            registers.CaptureActiveRegister, registers.CaptureActiveRegister + 1,
-            registers.TrackingStatusRegister, registers.TrackingStatusRegister + 1,
-            registers.TestModeRegister, registers.TestModeRegister + 1,
-            registers.GeometryHoldRegister, registers.GeometryHoldRegister + 1,
-            registers.StartPhaseRegister, registers.StartPhaseRegister + 1,
-            registers.FaultReasonRegister, registers.FaultReasonRegister + 1,
-            registers.CapturePhotosRegister, registers.CapturePhotosRegister + 1,
-            registers.StartSkippedRegister, registers.StartSkippedRegister + 1];
+            registers.CaptureActiveRegister, registers.TrackingStatusRegister, registers.TestModeRegister,
+            registers.GeometryHoldRegister, registers.StartPhaseRegister, registers.FaultReasonRegister,
+            registers.CapturePhotosRegister, registers.StartSkippedRegister];
         if (values.Any(value => value is < 0 or > ushort.MaxValue) || values.Distinct().Count() != values.Length)
-            throw new ArgumentException("Проверьте адреса ПР205 (0–65535). Регистры не должны пересекаться. Каждая переменная UDINT занимает два соседних адреса.");
+            throw new ArgumentException("Адреса регистров ПР205 должны быть уникальными числами от 0 до 65535.");
     }
 
     public static IPAddress ParseAddress(string value)

@@ -15,7 +15,7 @@ internal sealed class InspectionFrameRouter
     private FrameInfo? lastPreview;
     private long activeSince;
     private FrameSequenceMonitor stream = new(null);
-    private uint received;
+    private long received;
     private FrameInfo? lastReceived;
     private bool freeRunning;
     private bool synchronized;
@@ -46,7 +46,7 @@ internal sealed class InspectionFrameRouter
 
     // The PLC holds K7 low. A preview frame may still be in the camera, on
     // the network or being converted. Silence alone is not an acknowledgement.
-    public async Task DrainPreviewAsync(uint photos, TimeSpan timeout)
+    public async Task DrainPreviewAsync(long photos, TimeSpan timeout)
     {
         long start = Stopwatch.GetTimestamp();
         while (true)
@@ -62,11 +62,11 @@ internal sealed class InspectionFrameRouter
         }
     }
 
-    private InvalidOperationException CounterMismatch(uint photos) => new(
+    private InvalidOperationException CounterMismatch(long photos) => new(
         $"Не удалось синхронизировать захват. Импульсов ПР205 за сеанс — {photos}, уникальных кадров — {received}. "
         + "Проверьте внешний триггер камеры и передачу кадров. Остановите и заново запустите получение изображений.");
 
-    public async Task StartSynchronizedAsync(ChannelWriter<InspectionFrame> writer, uint photos, Func<Task> releaseAndConfirm)
+    public async Task StartSynchronizedAsync(ChannelWriter<InspectionFrame> writer, long photos, Func<Task> releaseAndConfirm)
     {
         lock (gate)
         {
@@ -109,7 +109,7 @@ internal sealed class InspectionFrameRouter
         {
             if (stream.ObserveDistinct(frame.Info))
             {
-                received = unchecked(received + 1);
+                received++;
                 lastReceived = frame.Info;
             }
             freeRunning |= !frame.Triggered;

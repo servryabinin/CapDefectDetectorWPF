@@ -14,6 +14,57 @@ namespace Inspection.Tests;
 public sealed class Pr205MonitorTests
 {
     [Fact]
+    public async Task DelayedMonitorReplyCannotCreateASecondWrapAndOnlyCaptureStopResetsTotal()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var token = timeout.Token;
+        var writes = new ConcurrentQueue<(int Address, int Value)>();
+        int raw = 65534;
+        var server = Pr205CaptureTests.ServeAsync(listener, writes, token, startup: (capture, _) =>
+            new(capture == 2 ? StartPhase.Paused : StartPhase.Preview, TrackingFault.None, Volatile.Read(ref raw), 0));
+        await using (var controller = new Pr205Session())
+        {
+            await controller.ConnectAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port);
+            async Task AssertCount(int sample, long expected)
+            {
+                Volatile.Write(ref raw, sample);
+                await controller.WaitForPhaseAsync(StartPhase.Preview).WaitAsync(token);
+                Assert.Equal(expected, await controller.ReadCapturePhotosAsync().WaitAsync(token));
+            }
+
+            await controller.WriteRegisterAsync(16700, 1);
+            await AssertCount(65534, 65534);
+            using var monitor = await listener.AcceptTcpClientAsync(token);
+            await ReadBlock(monitor, token, 16403, 0);
+            await ReadBlock(monitor, token, 16410, 0, 0, 1, 0, 0, 0);
+            await ReadBlock(monitor, token, 16702, 0);
+            await ReadBlock(monitor, token, 16718, 1);
+            await ReadBlock(monitor, token, 16720, 0);
+            var delayed = await Request(monitor, token, 16722, 1);
+            await AssertCount(1, 65537);
+            await Reply(monitor, token, delayed, 65535);
+            await ReadBlock(monitor, token, 16724, 0);
+            while (controller.LineStatus.Start is null) await Task.Delay(5, token);
+            Assert.Equal(65537, controller.LineStatus.Start.Photos);
+
+            await AssertCount(2, 65538);
+            await AssertCount(45000, 110536);
+            await AssertCount(65535, 131071);
+            await controller.WriteRegisterAsync(16700, 2);
+            await controller.WriteRegisterAsync(16700, 1);
+            await AssertCount(0, 131072);
+            await AssertCount(0, 131072);
+            await controller.WriteRegisterAsync(16700, 0);
+            await controller.WriteRegisterAsync(16700, 1);
+            await AssertCount(3, 3);
+            Assert.Equal([(16700, 1), (16700, 2), (16700, 1), (16700, 0), (16700, 1)], writes.ToArray());
+        }
+        await server.WaitAsync(token);
+    }
+
+    [Fact]
     public async Task MonitorTimeoutDoesNotBlockQualityOrResetCaptureAndReadChannelRecovers()
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
@@ -47,7 +98,11 @@ public sealed class Pr205MonitorTests
 
             using var stalled = await listener.AcceptTcpClientAsync(token);
             await ReadBlock(stalled, token, 16403, 0);
-            await Request(stalled, token, 16410, 6); // do not respond
+            await ReadBlock(stalled, token, 16410, 1, 0, 0, 1, 0, 1);
+            await ReadBlock(stalled, token, 16702, 0);
+            await ReadBlock(stalled, token, 16718, 4);
+            await ReadBlock(stalled, token, 16720, 0);
+            await Request(stalled, token, 16722, 1); // no reply while the quality FIFO runs
             int[] expected = [1, 2, 2, 1, 1, 2, 1, 2];
             for (int i = 0; i < expected.Length; i++)
             {
@@ -63,14 +118,17 @@ public sealed class Pr205MonitorTests
 
             using var restored = await listener.AcceptTcpClientAsync(token);
             Assert.Contains(logs, e => e.Source == "ПР205 · мониторинг" && e.Message.Contains($":{port}, FC03")
-                && e.Message.Contains("16410–16415") && e.Message.Contains("таймаут") && e.Message.Contains("мс"));
+                && e.Message.Contains("16722") && e.Message.Contains("таймаут") && e.Message.Contains("мс"));
             Assert.True(equipment.Controller.IsConnected);
             Assert.True(equipment.CaptureActive);
             Assert.Equal(LineEquipmentState.Unknown, equipment.Controller.LineStatus.Sensor);
             await ReadBlock(restored, token, 16403, 0);
             await ReadBlock(restored, token, 16410, 1, 0, 0, 1, 0, 1);
             await ReadBlock(restored, token, 16702, 0);
-            await ReadBlock(restored, token, 16718, 4, 0, 0, 0, 8, 0, 0, 0);
+            await ReadBlock(restored, token, 16718, 4);
+            await ReadBlock(restored, token, 16720, 0);
+            await ReadBlock(restored, token, 16722, 8);
+            await ReadBlock(restored, token, 16724, 0);
             while (equipment.Controller.LineStatus.TrackingStatus != 0) await Task.Delay(5, token);
             Assert.Equal(new LineStatus(LineEquipmentState.Healthy, LineEquipmentState.Fault, true, false, false, true, 0,
                 new(StartPhase.Running, TrackingFault.None, 8, 0)),
@@ -103,7 +161,8 @@ public sealed class Pr205MonitorTests
             await controller.ConnectAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port, 600);
             controller.ConfigureLineRegisters(new(ConnectTestRegister: 600, RedLightRegister: 103, OrangeLightRegister: 102,
                 GreenLightRegister: 100, BuzzerRegister: 101, SensorStatusRegister: 301, EncoderStatusRegister: 300,
-                TrackingStatusRegister: 65535), false);
+                TrackingStatusRegister: 65535, StartPhaseRegister: 407, FaultReasonRegister: 800,
+                CapturePhotosRegister: 409, StartSkippedRegister: 410), false);
             using var monitor = await listener.AcceptTcpClientAsync(token);
             await ReadBlock(monitor, token, 600, 0);
             await ReadBlock(monitor, token, 100, 1, 0, 0, 1);
@@ -111,10 +170,13 @@ public sealed class Pr205MonitorTests
             await ReadBlock(monitor, token, 300, 1);
             await RejectRead(monitor, token, 301, 1);
             await ReadBlock(monitor, token, 65535, 1);
-            await ReadBlock(monitor, token, 16718, 0, 0, 2, 0, 5, 1, 2, 0);
+            await ReadBlock(monitor, token, 407, 0);
+            await ReadBlock(monitor, token, 800, 2);
+            await ReadBlock(monitor, token, 409, 65005);
+            await ReadBlock(monitor, token, 410, 2);
             while (controller.LineStatus.TrackingStatus != 1) await Task.Delay(5, token);
             Assert.Equal(new LineStatus(LineEquipmentState.Unknown, LineEquipmentState.Fault, true, false, true, false, 1,
-                new(StartPhase.Idle, TrackingFault.QualityTimeout, 65541, 2)),
+                new(StartPhase.Idle, TrackingFault.QualityTimeout, 65005, 2)),
                 controller.LineStatus);
             Assert.True(controller.IsConnected);
             Assert.Empty(writes);
@@ -203,6 +265,11 @@ public sealed class Pr205MonitorTests
     private static async Task ReadBlock(TcpClient socket, CancellationToken token, int address, params ushort[] values)
     {
         var request = await Request(socket, token, address, values.Length);
+        await Reply(socket, token, request, values);
+    }
+
+    private static async Task Reply(TcpClient socket, CancellationToken token, byte[] request, params ushort[] values)
+    {
         byte[] reply = new byte[9 + 2 * values.Length];
         request.AsSpan(0, 8).CopyTo(reply);
         reply[5] = (byte)(reply.Length - 6);

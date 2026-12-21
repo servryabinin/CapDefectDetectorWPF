@@ -114,27 +114,42 @@ internal sealed class Pr205Session : IAsyncDisposable
         link?.WriteRegisterAsync(checked((ushort)register), checked((ushort)value), requireCapture: !testMode)
         ?? Task.FromException(new InvalidOperationException("ПР205 не подключён."));
 
-    public async Task<Pr205Start> WaitForPhaseAsync(StartPhase phase)
+    private Link Current => link ?? throw new InvalidOperationException("ПР205 не подключён.");
+
+    public Task<long> ReadCapturePhotosAsync() => Current.ReadCapturePhotosAsync();
+    public Task<ushort> ReadStartSkippedAsync() => Current.ReadStartWordAsync(m => m.StartSkippedRegister);
+
+    public async Task WaitForPhaseAsync(StartPhase phase)
     {
-        var current = link ?? throw new InvalidOperationException("ПР205 не подключён.");
+        var current = Current;
         long start = Environment.TickCount64;
-        Pr205Start status;
+        StartPhase actual;
         do
         {
-            try { status = await current.ReadStartAsync().ConfigureAwait(false); }
+            try
+            {
+                // Verify all four addresses before pausing K7. During the transition
+                // poll only the phase and fetch the fault code only when needed.
+                var preflight = phase == StartPhase.Preview ? await current.ReadStartAsync().ConfigureAwait(false) : null;
+                actual = preflight?.Phase ?? (StartPhase)await current.ReadStartWordAsync(m => m.StartPhaseRegister).ConfigureAwait(false);
+                if (actual == phase)
+                    return;
+                if (actual == StartPhase.Idle)
+                {
+                    var fault = preflight?.Fault ?? (TrackingFault)await current.ReadStartWordAsync(m => m.FaultReasonRegister).ConfigureAwait(false);
+                    if (fault != TrackingFault.None)
+                        throw new InvalidOperationException(Pr205Start.DescribeFault(fault));
+                }
+            }
             catch (ModbusRegisterException ex)
             {
-                throw new InvalidOperationException("Нет регистров согласованного запуска. Проверьте схему ПР205 и адреса 16718–16725.", ex);
+                throw new InvalidOperationException($"Не удалось подтвердить этап «{EnumHelper.Description(phase)}». {ex.Message}", ex);
             }
-            if (status.Phase == phase)
-                return status;
-            if (status.Phase == StartPhase.Idle && status.Fault != TrackingFault.None)
-                throw new InvalidOperationException(Pr205Start.DescribeFault(status.Fault));
             await Task.Delay(10).ConfigureAwait(false);
         } while (Environment.TickCount64 - start < 1500);
 
         throw new InvalidOperationException($"ПР205 не подтвердил этап «{EnumHelper.Description(phase)}». "
-            + $"Текущий этап — {EnumHelper.Description(status.Phase)}. Проверьте схему согласованного запуска и адреса 16718–16725.");
+            + $"Текущий этап — {EnumHelper.Description(actual)}. Проверьте схему и адреса регистров согласованного запуска.");
     }
 
     public async Task SetGeometryHoldAsync(Pr205RegisterMap map, bool hold)
@@ -238,8 +253,8 @@ internal sealed class Pr205Session : IAsyncDisposable
         private static readonly LineStatus Unknown = new(LineEquipmentState.Unknown, LineEquipmentState.Unknown);
         private Pr205Connection client;
         private volatile bool connected = true;
-        private volatile bool captureActive;
-        public bool CaptureActive => captureActive;
+        private volatile CapturePhotoCounter? capture;
+        public bool CaptureActive => capture is not null;
         private readonly CancellationTokenSource stop = new();
         private readonly SemaphoreSlim io = new(1, 1);
         private volatile LineConfiguration configuration = new(new(), false);
@@ -288,14 +303,21 @@ internal sealed class Pr205Session : IAsyncDisposable
                 1, ControlLog, token).ConfigureAwait(false))[0], requireCapture: true);
 
         public Task<Pr205Start> ReadStartAsync() =>
-            ExchangeAsync(token => Pr205Start.ReadAsync(client, configuration.Registers, ControlLog, token), requireCapture: true);
+            ExchangeAsync(token => Pr205Start.ReadAsync(client, configuration.Registers, capture!, ControlLog, token), requireCapture: true);
+
+        public Task<ushort> ReadStartWordAsync(Func<Pr205RegisterMap, int> address) =>
+            ExchangeAsync(token => client.ReadWordAsync(address(configuration.Registers), ControlLog, token), requireCapture: true);
+
+        public Task<long> ReadCapturePhotosAsync() =>
+            ExchangeAsync(token => capture!.ReadAsync(client, configuration.Registers.CapturePhotosRegister, ControlLog, token),
+                requireCapture: true);
 
         public Task WriteRegisterAsync(ushort register, ushort value, bool requireCapture = false, string source = ControlLog) =>
             ExchangeAsync(async token =>
             {
                 await client.WriteAsync(register, value, source, token).ConfigureAwait(false);
                 if (register == configuration.Registers.CaptureActiveRegister)
-                    captureActive = value is 1 or 2;
+                    capture = value is 1 or 2 ? capture ?? new CapturePhotoCounter() : null;
                 return value;
             }, requireCapture);
 
@@ -307,7 +329,7 @@ internal sealed class Pr205Session : IAsyncDisposable
             {
                 // Check after taking the lock. A request queued before a disconnect
                 // must never use a disposed client or migrate to its replacement.
-                if (!connected || !ReferenceEquals(expected, client) || (requireCapture && !captureActive))
+                if (!connected || !ReferenceEquals(expected, client) || (requireCapture && !CaptureActive))
                     throw new InvalidOperationException("Сеанс связи с ПР205 прерван. Запрос отменён.");
                 try
                 {
@@ -333,7 +355,7 @@ internal sealed class Pr205Session : IAsyncDisposable
         {
             Error = error.Message;
             connected = false;
-            captureActive = false;
+            capture = null;
             lineStatus = Unknown;
             client.Dispose();
         }
@@ -392,20 +414,22 @@ internal sealed class Pr205Session : IAsyncDisposable
                     await CheckControlAsync(false).ConfigureAwait(false);
                     if (!connected) continue;
                     var snapshot = configuration;
+                    var session = capture;
                     try
                     {
                         monitor ??= await Pr205Connection.OpenAsync(Address, Port, MonitorLog, stop.Token).ConfigureAwait(false);
                         var status = await snapshot.ReadAsync(monitor, ConnectTestRegister, stop.Token).ConfigureAwait(false);
-                        if (captureActive || status.TrackingStatus is 1 or 2)
+                        if (session is not null || status.TrackingStatus is 1 or 2)
                         {
                             try
                             {
-                                var diagnostics = await Pr205Start.ReadAsync(monitor, snapshot.Registers, MonitorLog, stop.Token).ConfigureAwait(false);
+                                var diagnostics = await Pr205Start.ReadAsync(monitor, snapshot.Registers,
+                                    session ?? new CapturePhotoCounter(), MonitorLog, stop.Token).ConfigureAwait(false);
                                 status = status with { Start = diagnostics };
                             }
                             catch (ModbusRegisterException) { } // Preview can run with an older PLC drawing.
                         }
-                        if (connected && ReferenceEquals(snapshot, configuration))
+                        if (connected && ReferenceEquals(snapshot, configuration) && ReferenceEquals(session, capture))
                             lineStatus = status;
                         if (failed)
                             SystemLog.Info(MonitorLog, $"Опрос {Address}:{Port} восстановлен.");
@@ -451,7 +475,7 @@ internal sealed class Pr205Session : IAsyncDisposable
                         await candidate.WriteAsync(checked((ushort)registers.TestModeRegister), 1, ControlLog, stop.Token).ConfigureAwait(false);
                     }
                     if (!ReferenceEquals(snapshot, configuration)) return;
-                    captureActive = false;
+                    capture = null;
                     var previous = client;
                     client = candidate;
                     candidate = null;
@@ -484,7 +508,7 @@ internal sealed class Pr205Session : IAsyncDisposable
             try
             {
                 connected = false;
-                captureActive = false;
+                capture = null;
                 client.Dispose();
             }
             finally

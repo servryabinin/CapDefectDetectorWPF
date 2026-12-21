@@ -22,7 +22,32 @@ internal enum TrackingFault : uint
     [Description("Порядок запуска")] StartOrder = 6
 }
 
-internal sealed record Pr205Start(StartPhase Phase, TrackingFault Fault, uint Photos, uint Skipped)
+// One instance per capture, retained across preview, pause and analysis.
+// The PLC exposes only the low 16 bits of its cumulative photo count.
+internal sealed class CapturePhotoCounter
+{
+    private long total;
+
+    public async Task<long> ReadAsync(Pr205Connection connection, int register, string source, CancellationToken token)
+    {
+        // A monitor read can complete after a newer command-channel read.
+        // Take the baseline before issuing FC03, never after receiving a delayed reply.
+        long baseline = Interlocked.Read(ref total);
+        ushort sample = await connection.ReadWordAsync(register, source, token).ConfigureAwait(false);
+        // At least one sample per 65536 pulses is necessary to observe every wrap.
+        long next = baseline + unchecked((ushort)(sample - baseline));
+        long observed = baseline;
+        while (next > observed)
+        {
+            long previous = Interlocked.CompareExchange(ref total, next, observed);
+            if (previous == observed) return next;
+            observed = previous;
+        }
+        return Interlocked.Read(ref total);
+    }
+}
+
+internal sealed record Pr205Start(StartPhase Phase, TrackingFault Fault, long Photos, ushort Skipped)
 {
     public static string DescribeFault(TrackingFault fault)
     {
@@ -39,25 +64,15 @@ internal sealed record Pr205Start(StartPhase Phase, TrackingFault Fault, uint Ph
         return $"ПР205, код {(uint)fault}. {reason}";
     }
 
-    // The existing PR205 project maps the low word of an UDINT at its base address.
+    // Each configured OWEN integer is one network register. The odd addresses
+    // between the defaults are unassigned and cannot be part of an FC03 block.
     public static async Task<Pr205Start> ReadAsync(Pr205Connection connection, Pr205RegisterMap map,
-        string source, CancellationToken token)
+        CapturePhotoCounter counter, string source, CancellationToken token)
     {
-        int first = map.StartPhaseRegister;
-        static uint Value(ushort[] words, int i = 0) => words[i] | ((uint)words[i + 1] << 16);
-        if (map.FaultReasonRegister == first + 2 && map.CapturePhotosRegister == first + 4
-            && map.StartSkippedRegister == first + 6)
-        {
-            var words = await connection.ReadAsync(checked((ushort)first), 8, source, token).ConfigureAwait(false);
-            return new((StartPhase)Value(words), (TrackingFault)Value(words, 2), Value(words, 4), Value(words, 6));
-        }
-
-        // Custom maps can have gaps. Do not query unrelated registers.
-        async Task<uint> Read(int address) =>
-            Value(await connection.ReadAsync(checked((ushort)address), 2, source, token).ConfigureAwait(false));
-        return new((StartPhase)await Read(first).ConfigureAwait(false),
-            (TrackingFault)await Read(map.FaultReasonRegister).ConfigureAwait(false),
-            await Read(map.CapturePhotosRegister).ConfigureAwait(false),
-            await Read(map.StartSkippedRegister).ConfigureAwait(false));
+        var phase = (StartPhase)await connection.ReadWordAsync(map.StartPhaseRegister, source, token).ConfigureAwait(false);
+        var fault = (TrackingFault)await connection.ReadWordAsync(map.FaultReasonRegister, source, token).ConfigureAwait(false);
+        long photos = await counter.ReadAsync(connection, map.CapturePhotosRegister, source, token).ConfigureAwait(false);
+        ushort skipped = await connection.ReadWordAsync(map.StartSkippedRegister, source, token).ConfigureAwait(false);
+        return new(phase, fault, photos, skipped);
     }
 }

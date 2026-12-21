@@ -66,6 +66,9 @@ internal sealed class Pr205Connection : IDisposable
         return values;
     }
 
+    public async Task<ushort> ReadWordAsync(int register, string source, CancellationToken token) =>
+        (await ReadAsync(checked((ushort)register), 1, source, token).ConfigureAwait(false))[0];
+
     public Task WriteAsync(ushort register, ushort value, string source, CancellationToken token) =>
         ExchangeAsync(WriteSingleRegister, register, value, source, token);
 
@@ -103,9 +106,9 @@ internal sealed class Pr205Connection : IDisposable
         }
         catch (Exception ex) when (!token.IsCancellationRequested)
         {
-            string operation = read
-                ? $"FC03, регистры {register}–{register + argument - 1}"
-                : $"FC06, регистр {register}, значение {argument}";
+            string operation = !read ? $"FC06, регистр {register}, значение {argument}"
+                : argument == 1 ? $"FC03, регистр {register}"
+                : $"FC03, регистры {register}–{register + argument - 1}";
             LogFailure(source, operation, start, ex);
             if (ex is OperationCanceledException)
                 throw new TimeoutException($"ПР205 не ответил за 2 секунды. {operation}.", ex);

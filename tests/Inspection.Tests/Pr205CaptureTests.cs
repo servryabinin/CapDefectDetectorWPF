@@ -45,9 +45,7 @@ public sealed class Pr205CaptureTests
             {
                 await Assert.ThrowsAsync<ArgumentException>(() =>
                     equipment.ApplyModuleAsync(new(TestMode: true, Registers: new(TestModeRegister: 16720))));
-                await Assert.ThrowsAsync<ArgumentException>(() =>
-                    equipment.ApplyModuleAsync(new(TestMode: true, Registers: new(TestModeRegister: 16723))));
-                var test = new ModuleOptions(TestMode: true, Registers: new(TestModeRegister: 16720, FaultReasonRegister: 16726));
+                var test = new ModuleOptions(TestMode: true, Registers: new(TestModeRegister: 16720, FaultReasonRegister: 16721));
                 await equipment.ApplyModuleAsync(test);
                 Assert.True(equipment.TestModeActive);
                 Assert.False(equipment.Controller.IsConnected);
@@ -58,7 +56,7 @@ public sealed class Pr205CaptureTests
             await using var loaded = new EquipmentSession(new CameraSession(device), path);
             Assert.True(loaded.TestModeActive);
             Assert.Equal(16720, loaded.ModuleSettings.Registers!.TestModeRegister);
-            Assert.Equal(16726, loaded.ModuleSettings.Registers.FaultReasonRegister);
+            Assert.Equal(16721, loaded.ModuleSettings.Registers.FaultReasonRegister);
             await loaded.SetCaptureActiveAsync(true);
             Assert.Null(await StartAsync(loaded));
             await loaded.SendQualitySignalAsync(true);
@@ -472,6 +470,8 @@ public sealed class Pr205CaptureTests
     [InlineData("extra")]
     [InlineData("aborted")]
     [InlineData("fault")]
+    [InlineData("wrap")]
+    [InlineData("missing")]
     public async Task StartOnMovingLine(string scenario)
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
@@ -483,23 +483,26 @@ public sealed class Pr205CaptureTests
         var queue = Channel.CreateBounded<InspectionFrame>(16);
         static CameraFrame Shot(ulong n) => new(new(n, 1, 1, "Bgr24", n, 0, (uint)n, 0), default, null) { Triggered = true };
         int polls = 0;
+        int preview = scenario switch { "wrap" => 65535, "extra" => 0, _ => 1 };
+        int atPause = scenario == "extra" ? 0 : preview + 1;
+        ulong first = scenario == "wrap" ? 65537UL : 103UL;
         var paused = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var server = ServeAsync(listener, writes, token, startup: (capture, analysis) =>
+        var server = ServeAsync(listener, writes, token, rejectRead: scenario == "missing" ? 16722 : null, startup: (capture, analysis) =>
         {
             if (scenario == "old") return new(StartPhase.Idle, TrackingFault.None, 0, 0);
             if (capture == 2 && analysis == 0)
             {
-                if (polls++ == 0) return new(StartPhase.Preview, TrackingFault.None, 1, 0);
+                if (polls++ == 0) return new(StartPhase.Preview, TrackingFault.None, preview, 0);
                 paused.TrySetResult();
-                return new(StartPhase.Paused, TrackingFault.None, scenario == "extra" ? 0u : 2u, 0);
+                return new(StartPhase.Paused, TrackingFault.None, atPause, 0);
             }
-            if (capture == 2) return new(StartPhase.Armed, TrackingFault.None, 2, 0);
-            if (analysis == 0) return new(StartPhase.Preview, TrackingFault.None, 2, 0);
-            Assert.True(router.TryRouteToInspection(Shot(103)));
-            Assert.True(router.TryRouteToInspection(Shot(104)));
+            if (capture == 2) return new(StartPhase.Armed, TrackingFault.None, atPause, 0);
+            if (analysis == 0) return new(StartPhase.Preview, TrackingFault.None, polls == 0 ? preview : atPause, 0);
+            Assert.True(router.TryRouteToInspection(Shot(first)));
+            Assert.True(router.TryRouteToInspection(Shot(first + 1)));
             Assert.False(queue.Reader.TryRead(out _));
             if (scenario == "fault") return new(StartPhase.Idle, TrackingFault.UnexpectedQuality, 4, 0);
-            return new(StartPhase.Running, TrackingFault.None, 4, 1);
+            return new(StartPhase.Running, TrackingFault.None, atPause + 2, 1);
         });
         var temp = Directory.CreateTempSubdirectory("pr205-sync-");
         try
@@ -513,28 +516,32 @@ public sealed class Pr205CaptureTests
             await camera.StartAsync();
             await equipment.SetCaptureActiveAsync(true);
             writes.Clear();
-            Assert.False(router.TryRouteToInspection(Shot(101)));
-            Assert.False(router.TryRouteToInspection(Shot(101))); // duplicate
+            if (scenario == "wrap")
+                for (ulong n = 1; n < first - 2; n++)
+                    router.TryRouteToInspection(Shot(n));
+            Assert.False(router.TryRouteToInspection(Shot(first - 2)));
+            Assert.False(router.TryRouteToInspection(Shot(first - 2))); // duplicate
             bool closing = false;
             var start = equipment.StartAnalysisAsync(router, queue.Writer, () => closing);
-            if (scenario is not ("old" or "extra"))
+            if (scenario is not ("old" or "extra" or "missing"))
             {
                 await paused.Task.WaitAsync(token);
                 await Task.Delay(20, token);
                 Assert.DoesNotContain((16400, 1), writes);
                 closing = scenario == "aborted";
-                Assert.False(router.TryRouteToInspection(Shot(102)));
+                Assert.False(router.TryRouteToInspection(Shot(first - 1)));
             }
-            if (scenario == "normal")
+            if (scenario is "normal" or "wrap")
             {
                 var result = await start.WaitAsync(token);
-                Assert.Equal(1u, result!.Skipped);
-                Assert.True(router.TryRouteToInspection(Shot(105)));
-                foreach (ulong n in new ulong[] { 103, 104, 105 })
+                Assert.Equal(1, result!.Skipped);
+                Assert.Equal(atPause, result.Photos);
+                Assert.True(router.TryRouteToInspection(Shot(first + 2)));
+                for (ulong n = first; n <= first + 2; n++)
                 {
                     var item = await queue.Reader.ReadAsync(token);
                     Assert.Equal(n, item.Frame.Info.Number);
-                    await equipment.SendQualitySignalAsync(n != 104);
+                    await equipment.SendQualitySignalAsync(n != first + 1);
                 }
                 Assert.Equal([(16700, 2), (16400, 1), (16700, 1), (16465, 1), (16465, 2), (16465, 1)], writes.ToArray());
                 router.Stop();
@@ -544,7 +551,12 @@ public sealed class Pr205CaptureTests
             {
                 var error = await Assert.ThrowsAsync<InvalidOperationException>(() => start.WaitAsync(token));
                 if (scenario == "fault") Assert.Contains("код 1", error.Message);
-                if (scenario == "old") Assert.Empty(writes);
+                if (scenario == "missing")
+                {
+                    Assert.Contains("16722", error.Message);
+                    Assert.Contains("0x02", error.Message);
+                }
+                if (scenario is "old" or "missing") Assert.Empty(writes);
                 else Assert.Equal([(16400, 0), (16700, 1)], writes.TakeLast(2).ToArray());
                 Assert.DoesNotContain(writes, w => w.Address == 16465);
                 Assert.False(router.TryRouteToInspection(Shot(106)));
@@ -560,13 +572,14 @@ public sealed class Pr205CaptureTests
     // Echo FC06 and emulate consecutive FC03 registers on loopback only.
     internal static async Task ServeAsync(TcpListener listener, ConcurrentQueue<(int, int)> writes, CancellationToken token,
         bool breakAfterCapture = false, bool ignoreTestMode = false, Task? holdAck = null, (int, int)? rejectWrite = null,
-        Func<Task>? disconnectBeforeQualityReply = null, Func<int, int, Pr205Start>? startup = null)
+        Func<Task>? disconnectBeforeQualityReply = null, Func<int, int, Pr205Start>? startup = null, int? rejectRead = null)
     {
         using var socket = await listener.AcceptTcpClientAsync(token);
         var stream = socket.GetStream();
         var frame = new byte[12];
         byte trackingStatus = 0;
         int capture = 0, analysis = 0;
+        Pr205Start state = new(StartPhase.Idle, TrackingFault.None, 0, 0);
         while (await stream.ReadAsync(frame.AsMemory(0, 1), token) != 0)
         {
             await stream.ReadExactlyAsync(frame.AsMemory(1), token);
@@ -606,19 +619,33 @@ public sealed class Pr205CaptureTests
                 frame.AsSpan(0, 8).CopyTo(response);
                 response[5] = (byte)(3 + 2 * count);
                 response[8] = (byte)(2 * count);
-                if (address == 16718)
+                if (address is >= 16718 and <= 16725 || address == rejectRead)
                 {
-                    Assert.Equal(8, count);
-                    var phase = (capture, analysis) switch
+                    if (count != 1 || address % 2 != 0 || address == rejectRead)
                     {
-                        (1, 0) => StartPhase.Preview, (2, 0) => StartPhase.Paused,
-                        (2, 1) => StartPhase.Armed, (1, 1) => StartPhase.Running, _ => StartPhase.Idle
-                    };
-                    var state = startup?.Invoke(capture, analysis) ?? new(phase, TrackingFault.None, 0, 0);
-                    response[10] = (byte)state.Phase;
-                    response[14] = (byte)state.Fault;
-                    response[18] = (byte)state.Photos;
-                    response[22] = (byte)state.Skipped;
+                        response[5] = 3;
+                        response[7] = 0x83;
+                        response[8] = 2;
+                        await stream.WriteAsync(response.AsMemory(0, 9), token);
+                        continue;
+                    }
+                    if (address == 16718)
+                    {
+                        var phase = (capture, analysis) switch
+                        {
+                            (1, 0) => StartPhase.Preview, (2, 0) => StartPhase.Paused,
+                            (2, 1) => StartPhase.Armed, (1, 1) => StartPhase.Running, _ => StartPhase.Idle
+                        };
+                        state = startup?.Invoke(capture, analysis) ?? new(phase, TrackingFault.None, 0, 0);
+                    }
+                    BinaryPrimitives.WriteUInt16BigEndian(response.AsSpan(9), address switch
+                    {
+                        16718 => (ushort)state.Phase,
+                        16720 => (ushort)state.Fault,
+                        16722 => unchecked((ushort)state.Photos),
+                        16724 => state.Skipped,
+                        _ => throw new InvalidOperationException()
+                    });
                 }
                 if (address <= 16702 && 16702 < address + count && !(trackingStatus == 5 && holdAck is { IsCompleted: false }))
                     response[10 + 2 * (16702 - address)] = trackingStatus;
