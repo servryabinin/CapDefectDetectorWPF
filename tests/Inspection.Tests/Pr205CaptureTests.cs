@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
+using System.Threading.Channels;
 using Inspection.Camera;
 using Inspection.Wpf.Equipment;
 using Inspection.Wpf.Reports;
@@ -14,6 +15,9 @@ namespace Inspection.Tests;
 
 public sealed class Pr205CaptureTests
 {
+    private static Task<Pr205Start?> StartAsync(EquipmentSession equipment) =>
+        equipment.StartAnalysisAsync(new InspectionFrameRouter(), Channel.CreateBounded<InspectionFrame>(16).Writer, () => false);
+
     [Fact]
     public void ExistingProfilesGetCaptureAndTrackingRegisters()
     {
@@ -21,6 +25,11 @@ public sealed class Pr205CaptureTests
         Assert.Equal(16700, map.CaptureActiveRegister);
         Assert.Equal(16702, map.TrackingStatusRegister);
         Assert.Equal(16714, map.TestModeRegister);
+        Assert.Equal(16716, map.GeometryHoldRegister);
+        Assert.Equal(16718, map.StartPhaseRegister);
+        Assert.Equal(16720, map.FaultReasonRegister);
+        Assert.Equal(16722, map.CapturePhotosRegister);
+        Assert.Equal(16724, map.StartSkippedRegister);
         Assert.False(JsonSerializer.Deserialize<ModuleOptions>("{}")!.TestMode);
     }
 
@@ -34,7 +43,11 @@ public sealed class Pr205CaptureTests
             using var device = new InspectionFrameTests.WaitingCamera();
             await using (var equipment = new EquipmentSession(new CameraSession(device), path))
             {
-                var test = new ModuleOptions(TestMode: true, Registers: new(TestModeRegister: 16720));
+                await Assert.ThrowsAsync<ArgumentException>(() =>
+                    equipment.ApplyModuleAsync(new(TestMode: true, Registers: new(TestModeRegister: 16720))));
+                await Assert.ThrowsAsync<ArgumentException>(() =>
+                    equipment.ApplyModuleAsync(new(TestMode: true, Registers: new(TestModeRegister: 16723))));
+                var test = new ModuleOptions(TestMode: true, Registers: new(TestModeRegister: 16720, FaultReasonRegister: 16726));
                 await equipment.ApplyModuleAsync(test);
                 Assert.True(equipment.TestModeActive);
                 Assert.False(equipment.Controller.IsConnected);
@@ -45,8 +58,9 @@ public sealed class Pr205CaptureTests
             await using var loaded = new EquipmentSession(new CameraSession(device), path);
             Assert.True(loaded.TestModeActive);
             Assert.Equal(16720, loaded.ModuleSettings.Registers!.TestModeRegister);
+            Assert.Equal(16726, loaded.ModuleSettings.Registers.FaultReasonRegister);
             await loaded.SetCaptureActiveAsync(true);
-            await loaded.SetAnalysisActiveAsync(true);
+            Assert.Null(await StartAsync(loaded));
             await loaded.SendQualitySignalAsync(true);
             await loaded.SendQualitySignalAsync(false);
             Assert.False(loaded.CaptureActive);
@@ -84,8 +98,10 @@ public sealed class Pr205CaptureTests
             await camera.ConnectAsync(device.Info);
             await camera.StartAsync();
             await equipment.SetCaptureActiveAsync(true);
-            await equipment.SetAnalysisActiveAsync(true);
             Assert.False(equipment.CaptureActive);
+            await equipment.ApplyModuleAsync(production with { TestMode = true, PulseMs = 0, RejectOffset = 0 });
+            Assert.DoesNotContain(writes, w => w.Address is 16700 or 16400 or 16465 or 16714 or 16716 or 16401);
+            writes.Clear();
             await Assert.ThrowsAsync<InvalidOperationException>(() => equipment.ApplyModuleAsync(production));
             equipment.SelectModuleProfile("По умолчанию", production);
             Assert.True(equipment.TestModeActive);
@@ -95,7 +111,7 @@ public sealed class Pr205CaptureTests
             var run = new InspectionRun(new() { CapType = CapType.Dark }, () => new(), () => [DefectType.Ovality],
                 new(temp.FullName), () => new(SaveBad: false, SaveDuplicate: false),
                 equipment.SendQualitySignalAsync, new(), (_, _) => reports++);
-            router.StartLocal(run.Input);
+            Assert.Null(await equipment.StartAnalysisAsync(router, run.Input, () => false));
             for (ulong n = 1; n <= 3; n++)
                 Assert.True(router.TryRouteToInspection(new CameraFrame(
                     new FrameInfo(n, InspectionFrameTests.CapSize, InspectionFrameTests.CapSize, "Bgr24", n, 0, (uint)n, 0),
@@ -109,7 +125,7 @@ public sealed class Pr205CaptureTests
             Assert.Equal(1, run.Counts.ContourNotFound);
             Assert.Equal(1, run.Counts.Bad);
             await equipment.SendQualitySignalAsync(false);
-            await equipment.SetAnalysisActiveAsync(false);
+            await equipment.StopAnalysisAsync();
             await equipment.SetCaptureActiveAsync(false);
             await camera.StopAsync();
             Assert.Empty(writes);
@@ -121,9 +137,9 @@ public sealed class Pr205CaptureTests
             Assert.Contains((16401, 1), writes);
             await camera.StartAsync();
             await equipment.SetCaptureActiveAsync(true);
-            await equipment.SetAnalysisActiveAsync(true);
+            await StartAsync(equipment);
             await equipment.SendQualitySignalAsync(false);
-            Assert.Equal([(16700, 1), (16400, 1), (16465, 2)], writes.TakeLast(3).ToArray());
+            Assert.Equal([(16700, 1), (16700, 2), (16400, 1), (16700, 1), (16465, 2)], writes.TakeLast(5).ToArray());
         }
         finally
         {
@@ -185,7 +201,7 @@ public sealed class Pr205CaptureTests
                 var run = new InspectionRun(new() { CapType = CapType.Dark }, () => new(), () => [DefectType.Ovality],
                     new(temp.FullName), () => new(SaveBad: false, SaveDuplicate: false),
                     equipment.SendQualitySignalAsync, new(), store.Record);
-                await router.StartAsync(run.Input, () => equipment.SetAnalysisActiveAsync(true));
+                await equipment.StartAnalysisAsync(router, run.Input, () => false);
                 writes.Clear();
                 const int size = InspectionFrameTests.CapSize;
                 var good = InspectionFrameTests.CapPixels();
@@ -205,7 +221,7 @@ public sealed class Pr205CaptureTests
                 Assert.Equal(0, run.Counts.Ovality);
                 Assert.Empty(run.LatestResult!.Defects);
             }
-            await equipment.SetAnalysisActiveAsync(false);
+            await equipment.StopAnalysisAsync();
             await equipment.SetCaptureActiveAsync(false);
             await camera.StopAsync();
 
@@ -249,21 +265,21 @@ public sealed class Pr205CaptureTests
             await equipment.OpenControllerAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port);
             Assert.Equal([(16700, 0), (16400, 0)], writes.Take(2).ToArray());
             await Assert.ThrowsAsync<InvalidOperationException>(() => equipment.SetCaptureActiveAsync(true));
-            await Assert.ThrowsAsync<InvalidOperationException>(() => equipment.SetAnalysisActiveAsync(true));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => StartAsync(equipment));
             await camera.ConnectAsync(device.Info);
             await camera.StartAsync();
             await equipment.SetCaptureActiveAsync(true);
             Assert.True(equipment.CaptureActive);
-            await equipment.SetAnalysisActiveAsync(true);
+            await StartAsync(equipment);
             await equipment.SendQualitySignalAsync(false);
-            await equipment.SetAnalysisActiveAsync(false);
+            await equipment.StopAnalysisAsync();
             Assert.True(equipment.CaptureActive);
             await equipment.SetCaptureActiveAsync(false);
             await camera.StopAsync();
             Assert.False(equipment.CaptureActive);
             await Assert.ThrowsAsync<InvalidOperationException>(() => equipment.SendQualitySignalAsync(true));
-            Assert.Equal([(16400, 0), (16700, 1), (16400, 1), (16465, 2), (16400, 0), (16700, 0)],
-                writes.TakeLast(6).ToArray());
+            Assert.Equal([(16400, 0), (16700, 1), (16700, 2), (16400, 1), (16700, 1), (16465, 2), (16400, 0), (16700, 0)],
+                writes.TakeLast(8).ToArray());
             await equipment.Controller.TestAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port);
             Assert.Equal((ushort)0, equipment.Controller.LineStatus.TrackingStatus);
         }
@@ -303,23 +319,281 @@ public sealed class Pr205CaptureTests
         await second.WaitAsync(timeout.Token);
     }
 
-    // Echo FC06 and emulate one holding register per FC03 read on loopback only.
-    private static async Task ServeAsync(TcpListener listener, ConcurrentQueue<(int, int)> writes, CancellationToken token,
-        bool breakAfterCapture = false, bool ignoreTestMode = false)
+    [Fact]
+    public async Task LiveApplyPreservesCaptureAndQualityAndAcceptsZeroSettings()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var writes = new ConcurrentQueue<(int Address, int Value)>();
+        var acknowledge = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var server = ServeAsync(listener, writes, timeout.Token, holdAck: acknowledge.Task);
+        var temp = Directory.CreateTempSubdirectory("pr205-live-");
+        try
+        {
+            using var device = new InspectionFrameTests.WaitingCamera();
+            var camera = new CameraSession(device);
+            await using var equipment = new EquipmentSession(camera, Path.Combine(temp.FullName, "Settings", "config.json"));
+            await equipment.OpenControllerAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port);
+            var profile = equipment.ModuleSettings with
+            {
+                RejectEnabled = true, PulseMs = 0, CameraOffset = 358, RejectOffset = 1349,
+                CameraTolerance = 20, RejectTolerance = 20
+            };
+            await equipment.ApplyModuleAsync(profile);
+            Assert.Contains((16466, 0), writes);
+            Assert.DoesNotContain((16401, 1), writes);
+            await camera.ConnectAsync(device.Info);
+            await camera.StartAsync();
+            await equipment.SetCaptureActiveAsync(true);
+            writes.Clear();
+            await equipment.ApplyModuleAsync(profile with { PulseMs = 12 });
+            Assert.Equal([(16466, 12), (16401, 1)], writes.ToArray());
+            await StartAsync(equipment);
+            writes.Clear();
+            var changed = profile with { CameraOffset = 1400, RejectOffset = 2400, PulseMs = 12, SoundEnabled = true };
+            equipment.SelectModuleProfile("Стенд", changed);
+            await equipment.SendQualitySignalAsync(true);
+            var update = equipment.ApplyModuleAsync(changed);
+            while (!writes.Contains((16716, 1)))
+                await Task.Delay(1, timeout.Token);
+            await equipment.SendQualitySignalAsync(false).WaitAsync(timeout.Token);
+            Assert.Equal([(16465, 1), (16716, 1), (16465, 2)], writes.ToArray());
+            acknowledge.SetResult();
+            await update.WaitAsync(timeout.Token);
+            await equipment.SendQualitySignalAsync(true);
+            Assert.Equal([(16465, 1), (16716, 1), (16465, 2), (16402, 1400), (16404, 2400),
+                (16409, 20), (16464, 20), (16716, 0), (16408, 1), (16465, 1)], writes.ToArray());
+            writes.Clear();
+            await equipment.ApplyModuleAsync(changed with
+            {
+                PulseMs = 0, CameraOffset = 0, RejectOffset = 0, CameraTolerance = 0, RejectTolerance = 0
+            });
+            Assert.Equal([(16401, 0), (16716, 1), (16402, 0), (16404, 0), (16409, 0), (16464, 0),
+                (16716, 0), (16466, 0)], writes.ToArray());
+            Assert.True(equipment.CaptureActive);
+            Assert.True(equipment.ApplicationActive);
+            Assert.Equal("Good", equipment.LastQualitySignal);
+            writes.Clear();
+            await Assert.ThrowsAsync<InvalidOperationException>(() => equipment.ApplyModuleAsync(changed with { TestMode = true }));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => equipment.ApplyModuleAsync(changed with
+            {
+                Registers = new(QualitySignalRegister: 16800)
+            }));
+            await Assert.ThrowsAsync<ArgumentException>(() => equipment.ApplyModuleAsync(changed with { RejectOffset = 1399 }));
+            Assert.Empty(writes);
+            await equipment.SendQualitySignalAsync(false);
+            Assert.Equal([(16465, 2)], writes.ToArray());
+            await equipment.StopAnalysisAsync();
+            await equipment.SetCaptureActiveAsync(false);
+            await camera.StopAsync();
+        }
+        finally { temp.Delete(recursive: true); }
+        await server.WaitAsync(timeout.Token);
+    }
+
+    [Fact]
+    public async Task RejectedLiveWriteDoesNotCommitMixedGeometryAndRetryCanRestoreOldValues()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var writes = new ConcurrentQueue<(int Address, int Value)>();
+        var server = ServeAsync(listener, writes, timeout.Token, rejectWrite: (16404, 200));
+        var temp = Directory.CreateTempSubdirectory("pr205-retry-");
+        try
+        {
+            using var device = new InspectionFrameTests.WaitingCamera();
+            var camera = new CameraSession(device);
+            await using var equipment = new EquipmentSession(camera, Path.Combine(temp.FullName, "Settings", "config.json"));
+            await equipment.OpenControllerAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port);
+            var original = equipment.ModuleSettings with { CameraOffset = 10, RejectOffset = 30 };
+            await equipment.ApplyModuleAsync(original);
+            await camera.ConnectAsync(device.Info);
+            await camera.StartAsync();
+            await equipment.SetCaptureActiveAsync(true);
+            await StartAsync(equipment);
+            writes.Clear();
+            await Assert.ThrowsAnyAsync<IOException>(() => equipment.ApplyModuleAsync(original with { CameraOffset = 100, RejectOffset = 200 }));
+            Assert.Equal([(16716, 1), (16402, 100), (16404, 200)], writes.ToArray());
+            Assert.Equal(original, equipment.ModuleSettings);
+            await equipment.SendQualitySignalAsync(true);
+            writes.Clear();
+            await equipment.ApplyModuleAsync(original);
+            Assert.Contains((16402, 10), writes);
+            Assert.Contains((16404, 30), writes);
+            Assert.Contains((16716, 0), writes);
+            Assert.DoesNotContain(writes, w => w.Address is 16400 or 16700 or 16465 or 16714);
+            Assert.True(equipment.CaptureActive);
+            await equipment.StopAnalysisAsync();
+            await equipment.SetCaptureActiveAsync(false);
+            await camera.StopAsync();
+        }
+        finally { temp.Delete(recursive: true); }
+        await server.WaitAsync(timeout.Token);
+    }
+
+    [Fact]
+    public async Task OldFirmwareEchoCannotStartLiveGeometryWrites()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var writes = new ConcurrentQueue<(int Address, int Value)>();
+        var server = ServeAsync(listener, writes, timeout.Token, holdAck: Task.Delay(Timeout.Infinite, timeout.Token));
+        var temp = Directory.CreateTempSubdirectory("pr205-old-");
+        try
+        {
+            using var device = new InspectionFrameTests.WaitingCamera();
+            var camera = new CameraSession(device);
+            await using var equipment = new EquipmentSession(camera, Path.Combine(temp.FullName, "Settings", "config.json"));
+            await equipment.OpenControllerAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port);
+            await camera.ConnectAsync(device.Info);
+            await camera.StartAsync();
+            await equipment.SetCaptureActiveAsync(true);
+            await StartAsync(equipment);
+            writes.Clear();
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                equipment.ApplyModuleAsync(equipment.ModuleSettings with { CameraOffset = 10, RejectOffset = 30 }));
+            Assert.Contains("16716", error.Message);
+            await equipment.SendQualitySignalAsync(false);
+            Assert.Equal([(16716, 1), (16465, 2)], writes.ToArray());
+            await equipment.StopAnalysisAsync();
+            await equipment.SetCaptureActiveAsync(false);
+            await camera.StopAsync();
+        }
+        finally { temp.Delete(recursive: true); }
+        await server.WaitAsync(timeout.Token);
+    }
+
+    [Theory]
+    [InlineData("normal")]
+    [InlineData("old")]
+    [InlineData("extra")]
+    [InlineData("aborted")]
+    [InlineData("fault")]
+    public async Task StartOnMovingLine(string scenario)
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+        var token = timeout.Token;
+        var writes = new ConcurrentQueue<(int Address, int Value)>();
+        var router = new InspectionFrameRouter();
+        var queue = Channel.CreateBounded<InspectionFrame>(16);
+        static CameraFrame Shot(ulong n) => new(new(n, 1, 1, "Bgr24", n, 0, (uint)n, 0), default, null) { Triggered = true };
+        int polls = 0;
+        var paused = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var server = ServeAsync(listener, writes, token, startup: (capture, analysis) =>
+        {
+            if (scenario == "old") return new(StartPhase.Idle, TrackingFault.None, 0, 0);
+            if (capture == 2 && analysis == 0)
+            {
+                if (polls++ == 0) return new(StartPhase.Preview, TrackingFault.None, 1, 0);
+                paused.TrySetResult();
+                return new(StartPhase.Paused, TrackingFault.None, scenario == "extra" ? 0u : 2u, 0);
+            }
+            if (capture == 2) return new(StartPhase.Armed, TrackingFault.None, 2, 0);
+            if (analysis == 0) return new(StartPhase.Preview, TrackingFault.None, 2, 0);
+            Assert.True(router.TryRouteToInspection(Shot(103)));
+            Assert.True(router.TryRouteToInspection(Shot(104)));
+            Assert.False(queue.Reader.TryRead(out _));
+            if (scenario == "fault") return new(StartPhase.Idle, TrackingFault.UnexpectedQuality, 4, 0);
+            return new(StartPhase.Running, TrackingFault.None, 4, 1);
+        });
+        var temp = Directory.CreateTempSubdirectory("pr205-sync-");
+        try
+        {
+            using var device = new InspectionFrameTests.WaitingCamera();
+            var camera = new CameraSession(device);
+            await using var equipment = new EquipmentSession(camera, Path.Combine(temp.FullName, "Settings", "config.json"));
+            await equipment.OpenControllerAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port);
+            await camera.ConnectAsync(device.Info);
+            router.ResetStream();
+            await camera.StartAsync();
+            await equipment.SetCaptureActiveAsync(true);
+            writes.Clear();
+            Assert.False(router.TryRouteToInspection(Shot(101)));
+            Assert.False(router.TryRouteToInspection(Shot(101))); // duplicate
+            bool closing = false;
+            var start = equipment.StartAnalysisAsync(router, queue.Writer, () => closing);
+            if (scenario is not ("old" or "extra"))
+            {
+                await paused.Task.WaitAsync(token);
+                await Task.Delay(20, token);
+                Assert.DoesNotContain((16400, 1), writes);
+                closing = scenario == "aborted";
+                Assert.False(router.TryRouteToInspection(Shot(102)));
+            }
+            if (scenario == "normal")
+            {
+                var result = await start.WaitAsync(token);
+                Assert.Equal(1u, result!.Skipped);
+                Assert.True(router.TryRouteToInspection(Shot(105)));
+                foreach (ulong n in new ulong[] { 103, 104, 105 })
+                {
+                    var item = await queue.Reader.ReadAsync(token);
+                    Assert.Equal(n, item.Frame.Info.Number);
+                    await equipment.SendQualitySignalAsync(n != 104);
+                }
+                Assert.Equal([(16700, 2), (16400, 1), (16700, 1), (16465, 1), (16465, 2), (16465, 1)], writes.ToArray());
+                router.Stop();
+                await equipment.StopAnalysisAsync();
+            }
+            else
+            {
+                var error = await Assert.ThrowsAsync<InvalidOperationException>(() => start.WaitAsync(token));
+                if (scenario == "fault") Assert.Contains("код 1", error.Message);
+                if (scenario == "old") Assert.Empty(writes);
+                else Assert.Equal([(16400, 0), (16700, 1)], writes.TakeLast(2).ToArray());
+                Assert.DoesNotContain(writes, w => w.Address == 16465);
+                Assert.False(router.TryRouteToInspection(Shot(106)));
+                Assert.False(queue.Reader.TryRead(out _));
+            }
+            await equipment.SetCaptureActiveAsync(false);
+            await camera.StopAsync();
+        }
+        finally { temp.Delete(recursive: true); }
+        await server.WaitAsync(token);
+    }
+
+    // Echo FC06 and emulate consecutive FC03 registers on loopback only.
+    internal static async Task ServeAsync(TcpListener listener, ConcurrentQueue<(int, int)> writes, CancellationToken token,
+        bool breakAfterCapture = false, bool ignoreTestMode = false, Task? holdAck = null, (int, int)? rejectWrite = null,
+        Func<Task>? disconnectBeforeQualityReply = null, Func<int, int, Pr205Start>? startup = null)
     {
         using var socket = await listener.AcceptTcpClientAsync(token);
         var stream = socket.GetStream();
         var frame = new byte[12];
         byte trackingStatus = 0;
+        int capture = 0, analysis = 0;
         while (await stream.ReadAsync(frame.AsMemory(0, 1), token) != 0)
         {
             await stream.ReadExactlyAsync(frame.AsMemory(1), token);
             int address = BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(8));
             if (frame[7] == 6)
             {
-                writes.Enqueue((address, BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(10))));
+                int value = BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(10));
+                writes.Enqueue((address, value));
+                if (disconnectBeforeQualityReply != null && address == 16465)
+                {
+                    await disconnectBeforeQualityReply().WaitAsync(token);
+                    return;
+                }
+                if (rejectWrite == (address, value))
+                {
+                    frame[5] = 3;
+                    frame[7] = 0x86;
+                    frame[8] = 3;
+                    await stream.WriteAsync(frame.AsMemory(0, 9), token);
+                    continue;
+                }
                 if (address == 16714 && !ignoreTestMode)
                     trackingStatus = frame[11] == 1 ? (byte)3 : (byte)0;
+                if (address == 16716)
+                    trackingStatus = value == 1 ? (byte)5 : (byte)0;
+                if (address == 16700) capture = value;
+                if (address == 16400) analysis = value;
                 await stream.WriteAsync(frame, token);
                 if (breakAfterCapture && address == 16700)
                     return;
@@ -327,11 +601,28 @@ public sealed class Pr205CaptureTests
             else
             {
                 Assert.Equal(3, frame[7]);
-                frame[5] = 5;
-                frame[8] = 2;
-                frame[9] = 0;
-                frame[10] = address == 16702 ? trackingStatus : (byte)0;
-                await stream.WriteAsync(frame.AsMemory(0, 11), token);
+                int count = BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(10));
+                var response = new byte[9 + 2 * count];
+                frame.AsSpan(0, 8).CopyTo(response);
+                response[5] = (byte)(3 + 2 * count);
+                response[8] = (byte)(2 * count);
+                if (address == 16718)
+                {
+                    Assert.Equal(8, count);
+                    var phase = (capture, analysis) switch
+                    {
+                        (1, 0) => StartPhase.Preview, (2, 0) => StartPhase.Paused,
+                        (2, 1) => StartPhase.Armed, (1, 1) => StartPhase.Running, _ => StartPhase.Idle
+                    };
+                    var state = startup?.Invoke(capture, analysis) ?? new(phase, TrackingFault.None, 0, 0);
+                    response[10] = (byte)state.Phase;
+                    response[14] = (byte)state.Fault;
+                    response[18] = (byte)state.Photos;
+                    response[22] = (byte)state.Skipped;
+                }
+                if (address <= 16702 && 16702 < address + count && !(trackingStatus == 5 && holdAck is { IsCompleted: false }))
+                    response[10 + 2 * (16702 - address)] = trackingStatus;
+                await stream.WriteAsync(response, token);
             }
         }
     }

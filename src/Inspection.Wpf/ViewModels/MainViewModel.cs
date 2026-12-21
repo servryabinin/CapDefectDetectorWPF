@@ -172,6 +172,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             _ => Brushes.Black
         });
     public string Feedback { get; private set; } = "";
+    public string? CaptureWarning { get; private set; }
     public string FrameDetails { get; private set; } = "";
     public ImageSource? Preview { get; private set; }
     public string CameraAddress => session.ConnectedCamera?.Address ?? equipment.CameraSettings.Address;
@@ -372,28 +373,18 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             var prepared = Vision.PrepareInspection(Counts, reportStore.Record);
             try
             {
-                if (equipment.TestModeActive)
-                    frameRouter.StartLocal(prepared.Input);
-                else
+                CaptureWarning = null;
+                var start = await equipment.StartAnalysisAsync(frameRouter, prepared.Input, () => closing);
+                if (start is { Skipped: > 0 })
                 {
-                    await frameRouter.StartAsync(prepared.Input, async () =>
-                    {
-                        await equipment.SetAnalysisActiveAsync(true).ConfigureAwait(false);
-                        if (closing || session.Completion is not { IsCompleted: false })
-                            throw new InvalidOperationException("Запуск анализа прерван. Получение кадров остановлено.");
-                    });
+                    CaptureWarning = $"Крышек без проверки при запуске — {start.Skipped}. Они прошли окно съёмки во время паузы.";
+                    SystemLog.Warning("ПР205", CaptureWarning);
                 }
             }
-            catch (Exception startError)
+            catch
             {
                 frameRouter.Stop();
                 await prepared.DisposeAsync();
-                try { await equipment.SetAnalysisActiveAsync(false); }
-                catch (Exception resetError)
-                {
-                    throw new InvalidOperationException(
-                        $"{startError.Message} Не удалось подтвердить отключение анализа на ПР205: {resetError.Message}", startError);
-                }
                 throw;
             }
             inspection = prepared;
@@ -402,7 +393,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             displayedInspectionMode = "";
             SystemLog.Info("Анализ", equipment.TestModeActive
                 ? "Тестовый анализ запущен. Статистика и отчёты ведутся, качество в ПР205 не отправляется."
-                : "ПР205 подтвердил запись команды запуска. Приём кадров для анализа включён.");
+                : "ПР205 подтвердил запуск анализа. Кадры предпросмотра исключены из обработки.");
         }
         else
         {
@@ -423,7 +414,8 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         {
             Counts = current.Counts;
             Vision.SetAnalyzing(false);
-            await equipment.SetAnalysisActiveAsync(false);
+            CaptureWarning = null;
+            await equipment.StopAnalysisAsync();
         }
     }
 
@@ -445,11 +437,13 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         try { Vision.EnsureImageCycleFolder(DateTimeOffset.Now); }
         catch (Exception ex) { System.Diagnostics.Trace.TraceWarning(ex.ToString()); }
         var lineStatus = equipment.Controller.LineStatus;
-        if (lineStatus != lastLineStatus)
+        // A changing exposure counter by itself is not a change of line status.
+        var previousStatus = lastLineStatus;
+        lastLineStatus = lineStatus;
+        if (lineStatus != previousStatus && (lineStatus with { Start = previousStatus.Start }) != previousStatus)
         {
-            bool trackingChanged = lineStatus.TrackingStatus != lastLineStatus.TrackingStatus;
+            bool trackingChanged = lineStatus.TrackingStatus != previousStatus.TrackingStatus;
             SystemLog.Info("Аппаратура на линии", $"Статус изменён: датчик — {EnumHelper.Description(lineStatus.Sensor)}, энкодер — {EnumHelper.Description(lineStatus.Encoder)}, светофор — красный {lineStatus.Red}, оранжевый {lineStatus.Orange}, зелёный {lineStatus.Green}, звук {lineStatus.Buzzer}");
-            lastLineStatus = lineStatus;
             PropertyChanged?.Invoke(this, new(nameof(LineStatuses)));
             PropertyChanged?.Invoke(this, new(nameof(TrafficStatus)));
             if (trackingChanged)
@@ -457,9 +451,17 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             if (trackingChanged && !equipment.TestModeActive && lineStatus.TrackingStatus is 1 or 2)
             {
                 string message = lineStatus.TrackingStatus == 1
-                    ? "ПР205 потерял синхронизацию крышек. Новые результаты не принимаются. Остановите подачу, проверьте линию и после её очистки перезапустите анализ."
-                    : "ПР205 заблокировал съёмку. Проверьте расстояния, допуски и время сдува в настройках модуля.";
-                SystemLog.Warning("ПР205", message);
+                    ? Pr205Start.DescribeFault(lineStatus.Start?.Fault ?? TrackingFault.None)
+                        + " Новые результаты не принимаются. Остановите подачу, проверьте линию и после её очистки перезапустите анализ."
+                    : Pr205Start.DescribeFault(TrackingFault.Geometry) + " Съёмка заблокирована.";
+                var details = lineStatus.Start is { } diag
+                    ? $" Импульсов за сеанс — {diag.Photos}, пропущено при запуске — {diag.Skipped}." : "";
+                SystemLog.Warning("ПР205", message + details);
+                if (inspection is not null)
+                {
+                    CaptureWarning = message;
+                    PropertyChanged?.Invoke(this, new(nameof(CaptureWarning)));
+                }
                 if (!closing && running)
                     System.Windows.MessageBox.Show(message, "Контроль крышек", System.Windows.MessageBoxButton.OK,
                         System.Windows.MessageBoxImage.Warning);

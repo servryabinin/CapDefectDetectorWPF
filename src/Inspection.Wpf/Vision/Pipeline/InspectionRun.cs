@@ -12,7 +12,7 @@ namespace Inspection.Wpf.Vision;
 internal sealed class InspectionRun : IAsyncDisposable
 {
     // At most one PR205 queue's worth of frames may wait for processing.
-    private const int MaxPendingFrames = 16;
+    internal const int MaxPendingFrames = 16;
     private readonly Channel<InspectionFrame> input =
         Channel.CreateBounded<InspectionFrame>(new BoundedChannelOptions(MaxPendingFrames)
         {

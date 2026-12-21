@@ -13,16 +13,24 @@ internal sealed class InspectionFrameRouter
     private ChannelWriter<InspectionFrame>? destination;
     private FrameSequenceMonitor? sequence;
     private FrameInfo? lastPreview;
-    private long lastTriggeredAt;
-    private long requestedAt;
     private long activeSince;
+    private FrameSequenceMonitor stream = new(null);
+    private uint received;
+    private FrameInfo? lastReceived;
+    private bool freeRunning;
+    private bool synchronized;
+    private List<InspectionFrame>? starting;
+    private Exception? startError;
 
     public void ResetStream()
     {
         lock (gate)
         {
             lastPreview = null;
-            lastTriggeredAt = 0;
+            stream = new(null);
+            received = 0;
+            lastReceived = null;
+            freeRunning = false;
         }
     }
 
@@ -31,24 +39,67 @@ internal sealed class InspectionFrameRouter
         lock (gate)
         {
             // There is no PLC request window during a local test.
-            requestedAt = activeSince = Stopwatch.GetTimestamp();
+            activeSince = Stopwatch.GetTimestamp();
             destination = writer;
         }
     }
 
-    public async Task StartAsync(ChannelWriter<InspectionFrame> writer, Func<Task> enableAnalysis)
+    // The PLC holds K7 low. A preview frame may still be in the camera, on
+    // the network or being converted. Silence alone is not an acknowledgement.
+    public async Task DrainPreviewAsync(uint photos, TimeSpan timeout)
     {
         long start = Stopwatch.GetTimestamp();
-        await enableAnalysis().ConfigureAwait(false);
+        while (true)
+        {
+            lock (gate)
+            {
+                if (received == photos && !freeRunning)
+                    return;
+                if (freeRunning || received > photos || Stopwatch.GetElapsedTime(start) >= timeout)
+                    throw CounterMismatch(photos);
+            }
+            await Task.Delay(5).ConfigureAwait(false);
+        }
+    }
+
+    private InvalidOperationException CounterMismatch(uint photos) => new(
+        $"Не удалось синхронизировать захват. Импульсов ПР205 за сеанс — {photos}, уникальных кадров — {received}. "
+        + "Проверьте внешний триггер камеры и передачу кадров. Остановите и заново запустите получение изображений.");
+
+    public async Task StartSynchronizedAsync(ChannelWriter<InspectionFrame> writer, uint photos, Func<Task> releaseAndConfirm)
+    {
         lock (gate)
         {
-            // We cannot assign a triggered frame received during the Modbus exchange to
-            // either side of the start command without a shared trigger ID.
-            if (lastTriggeredAt >= start)
-                throw AmbiguousStart();
-            requestedAt = start;
+            if (received != photos || freeRunning)
+                throw CounterMismatch(photos);
+            sequence = new FrameSequenceMonitor(lastReceived);
             activeSince = Stopwatch.GetTimestamp();
+            startError = null;
+            starting = [];
+            synchronized = true;
             destination = writer;
+        }
+        try
+        {
+            // The first production frame can beat the network reply. Only release
+            // staged frames to the single consumer after the PLC confirms phase 4.
+            await releaseAndConfirm().ConfigureAwait(false);
+            lock (gate)
+            {
+                if (startError is not null)
+                    throw startError;
+                if (destination != writer || starting is null)
+                    throw new InvalidOperationException("Запуск анализа отменён.");
+                foreach (var item in starting)
+                    if (!writer.TryWrite(item))
+                        throw new InvalidOperationException("Не удалось передать начальные кадры в очередь анализа.");
+                starting = null;
+            }
+        }
+        catch
+        {
+            Stop();
+            throw;
         }
     }
 
@@ -56,16 +107,20 @@ internal sealed class InspectionFrameRouter
     {
         lock (gate)
         {
+            if (stream.ObserveDistinct(frame.Info))
+            {
+                received = unchecked(received + 1);
+                lastReceived = frame.Info;
+            }
+            freeRunning |= !frame.Triggered;
+            if (destination is not null && synchronized && (frame.ReceivedAt < activeSince || !frame.Triggered))
+            {
+                Fail(new InvalidOperationException("Кадр вне согласованного запуска ПР205. Проверьте внешний триггер камеры."));
+                return false;
+            }
             if (destination is null || frame.ReceivedAt < activeSince)
             {
                 lastPreview = frame.Info;
-                if (frame.Triggered)
-                {
-                    lastTriggeredAt = frame.ReceivedAt;
-                    // Conversion to BGR can finish after the start acknowledgement.
-                    if (destination is not null && frame.ReceivedAt >= requestedAt)
-                        Fail(AmbiguousStart());
-                }
                 return false;
             }
 
@@ -73,7 +128,13 @@ internal sealed class InspectionFrameRouter
             {
                 sequence ??= new FrameSequenceMonitor(lastPreview);
                 bool duplicate = sequence.IsDuplicateOrThrow(frame.Info);
-                if (!destination.TryWrite(new(frame, duplicate)))
+                if (starting is not null)
+                {
+                    if (starting.Count >= InspectionRun.MaxPendingFrames)
+                        throw new InvalidOperationException("Очередь кадров заполнена до подтверждения запуска ПР205.");
+                    starting.Add(new(frame, duplicate));
+                }
+                else if (!destination.TryWrite(new(frame, duplicate)))
                     Fail(new InvalidOperationException("Очередь кадров заполнена. Анализ остановлен."));
             }
             catch (InvalidOperationException ex)
@@ -87,7 +148,10 @@ internal sealed class InspectionFrameRouter
     private void Fail(Exception error)
     {
         // Only frames queued before the discontinuity can still produce quality signals.
-        destination!.TryComplete(error);
+        if (starting is not null)
+            startError = error;
+        else
+            destination!.TryComplete(error);
         destination = null;
     }
 
@@ -97,11 +161,9 @@ internal sealed class InspectionFrameRouter
         {
             destination = null;
             sequence = null;
+            starting = null;
+            synchronized = false;
             lastPreview = null;
         }
     }
-
-    private static InvalidOperationException AmbiguousStart() => new(
-        "Во время запуска анализа получен кадр по триггеру. Синхронизация с ПР205 не подтверждена. "
-        + "Повторите запуск без подачи крышек.");
 }

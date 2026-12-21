@@ -1,13 +1,14 @@
-using System.Buffers.Binary;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using Inspection.Wpf.Logging;
+using Inspection.Wpf.Settings;
 
 namespace Inspection.Wpf.Equipment;
 
 internal sealed record LineStatus(LineEquipmentState Sensor, LineEquipmentState Encoder,
     bool? Red = null, bool? Orange = null, bool? Green = null, bool? Buzzer = null,
-    ushort? TrackingStatus = null);
+    ushort? TrackingStatus = null, Pr205Start? Start = null);
 
 internal sealed class Pr205Session : IAsyncDisposable
 {
@@ -26,9 +27,13 @@ internal sealed class Pr205Session : IAsyncDisposable
         long start = Environment.TickCount64;
         do
         {
-            await current.TestAsync();
-            if (testMode ? current.LineStatus.TrackingStatus == 3 : current.LineStatus.TrackingStatus == 0)
+            var status = await current.TestAsync();
+            if (testMode ? status.TrackingStatus == 3 : status.TrackingStatus == 0)
                 return;
+            // Both run commands have already been cleared. Recover an interrupted
+            // geometry transfer before writing the complete stopped configuration.
+            if (!testMode && status.TrackingStatus == 5)
+                await current.ClearGeometryHoldAsync();
             await Task.Delay(80);
         } while (Environment.TickCount64 - start < 2000);
 
@@ -47,6 +52,7 @@ internal sealed class Pr205Session : IAsyncDisposable
         _ = checked((ushort)registers.BuzzerRegister);
         _ = checked((ushort)registers.TrackingStatusRegister);
         _ = checked((ushort)registers.TestModeRegister);
+        _ = checked((ushort)registers.GeometryHoldRegister);
         link?.ConfigureLineRegisters(registers, testMode);
     }
 
@@ -56,8 +62,16 @@ internal sealed class Pr205Session : IAsyncDisposable
             return;
 
         var client = await OpenAsync(address, port, connectTestRegister);
-        await DisposeAsync();
-        link = new Link(client, address, port, connectTestRegister);
+        try
+        {
+            await DisposeAsync();
+            link = new Link(client, address, port, connectTestRegister);
+        }
+        catch
+        {
+            client.Dispose();
+            throw;
+        }
     }
 
     public async Task TestAsync(IPAddress address, int port, ushort connectTestRegister = 16403)
@@ -73,33 +87,18 @@ internal sealed class Pr205Session : IAsyncDisposable
         using var client = await OpenAsync(address, port, connectTestRegister);
     }
 
-    private static async Task<TcpClient> OpenAsync(IPAddress address, int port, ushort connectTestRegister,
-        CancellationToken cancellationToken = default)
+    private const string MonitorLog = "ПР205 · мониторинг";
+    private const string ControlLog = "ПР205 · команды";
+    private const string QualityLog = "ПР205 · качество";
+
+    private static async Task<Pr205Connection> OpenAsync(IPAddress address, int port, ushort connectTestRegister,
+        CancellationToken token = default)
     {
-        var client = new TcpClient(address.AddressFamily) { NoDelay = true };
-        bool tcpConnected = false;
+        var client = await Pr205Connection.OpenAsync(address, port, ControlLog, token).ConfigureAwait(false);
         try
         {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(TimeSpan.FromSeconds(2));
-            await client.ConnectAsync(address, port, timeout.Token);
-            tcpConnected = true;
-            await ReadStatusAsync(client, 1, connectTestRegister, timeout.Token);
+            await client.ReadAsync(connectTestRegister, 1, ControlLog, token).ConfigureAwait(false);
             return client;
-        }
-        catch (OperationCanceledException)
-        {
-            client.Dispose();
-            if (cancellationToken.IsCancellationRequested)
-                throw;
-            throw new TimeoutException(tcpConnected
-                ? $"TCP подключён, но ПР205 не ответил на чтение регистра {connectTestRegister} за 2 секунды."
-                : $"Нет TCP-ответа от {address}:{port} за 2 секунды.");
-        }
-        catch (SocketException ex)
-        {
-            client.Dispose();
-            throw new IOException($"Не удалось подключиться к {address}:{port}: {ex.Message}", ex);
         }
         catch
         {
@@ -108,40 +107,59 @@ internal sealed class Pr205Session : IAsyncDisposable
         }
     }
 
-    // Same holding register and Unit ID as the WinForms project.
-    private const byte UnitId = 1;
-    private const byte ReadHoldingRegisters = 3;
-    private const byte WriteSingleRegister = 6;
-
     public Task WriteRegisterAsync(ushort register, ushort value) =>
         link?.WriteRegisterAsync(register, value) ?? Task.FromException(new InvalidOperationException("ПР205 не подключён."));
 
-    private sealed class ModbusRegisterException(string message) : IOException(message);
+    public Task WriteLiveAsync(int register, int value, bool testMode) =>
+        link?.WriteRegisterAsync(checked((ushort)register), checked((ushort)value), requireCapture: !testMode)
+        ?? Task.FromException(new InvalidOperationException("ПР205 не подключён."));
 
-    private static async Task<ushort> ReadStatusAsync(TcpClient client, ushort transaction, ushort statusRegister, CancellationToken token)
+    public async Task<Pr205Start> WaitForPhaseAsync(StartPhase phase)
     {
-        byte[] request = [0, 0, 0, 0, 0, 6, UnitId, ReadHoldingRegisters, 0, 0, 0, 1];
-        BinaryPrimitives.WriteUInt16BigEndian(request, transaction);
-        BinaryPrimitives.WriteUInt16BigEndian(request.AsSpan(8), statusRegister);
-        var stream = client.GetStream();
-        await stream.WriteAsync(request, token);
+        var current = link ?? throw new InvalidOperationException("ПР205 не подключён.");
+        long start = Environment.TickCount64;
+        Pr205Start status;
+        do
+        {
+            try { status = await current.ReadStartAsync().ConfigureAwait(false); }
+            catch (ModbusRegisterException ex)
+            {
+                throw new InvalidOperationException("Нет регистров согласованного запуска. Проверьте схему ПР205 и адреса 16718–16725.", ex);
+            }
+            if (status.Phase == phase)
+                return status;
+            if (status.Phase == StartPhase.Idle && status.Fault != TrackingFault.None)
+                throw new InvalidOperationException(Pr205Start.DescribeFault(status.Fault));
+            await Task.Delay(10).ConfigureAwait(false);
+        } while (Environment.TickCount64 - start < 1500);
 
-        byte[] header = new byte[7];
-        await stream.ReadExactlyAsync(header, token);
-        int length = BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(4, 2));
-        if (BinaryPrimitives.ReadUInt16BigEndian(header) != transaction
-            || BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(2, 2)) != 0
-            || header[6] != UnitId || length is not (3 or 5))
-            throw new IOException("Некорректный заголовок ответа Modbus TCP.");
-
-        byte[] response = new byte[length - 1];
-        await stream.ReadExactlyAsync(response, token);
-        if (length == 3 && response[0] == (ReadHoldingRegisters | 0x80))
-            throw new ModbusRegisterException($"ПР205 отклонил чтение регистра {statusRegister} (Modbus 0x{response[1]:X2}).");
-        if (length != 5 || response[0] != ReadHoldingRegisters || response[1] != 2)
-            throw new IOException("Некорректный ответ Modbus TCP на чтение регистра.");
-        return BinaryPrimitives.ReadUInt16BigEndian(response.AsSpan(2));
+        throw new InvalidOperationException($"ПР205 не подтвердил этап «{EnumHelper.Description(phase)}». "
+            + $"Текущий этап — {EnumHelper.Description(status.Phase)}. Проверьте схему согласованного запуска и адреса 16718–16725.");
     }
+
+    public async Task SetGeometryHoldAsync(Pr205RegisterMap map, bool hold)
+    {
+        var current = link ?? throw new InvalidOperationException("ПР205 не подключён.");
+        await WriteLiveAsync(map.GeometryHoldRegister, hold ? 1 : 0, testMode: false);
+        // An FC06 echo alone does not mean the PLC has run cap_tracking. Release
+        // the socket between status reads so the quality FIFO keeps flowing.
+        long start = Environment.TickCount64;
+        do
+        {
+            var status = await current.ReadTrackingAsync();
+            if (status == (hold ? 5 : 0))
+                return;
+            if (status is 1 or 2 or 3 or 4)
+                throw new InvalidOperationException($"ПР205 не подтвердил обновление расстояний. Статус очереди {status}.");
+            await Task.Delay(15);
+        } while (Environment.TickCount64 - start < 1000);
+        throw new InvalidOperationException("ПР205 не подтвердил обновление расстояний на ходу. Проверьте версию схемы и регистр " + map.GeometryHoldRegister + ".");
+    }
+
+    public Task WriteQualityAsync(int register, bool good) =>
+        link?.WriteRegisterAsync(checked((ushort)register), good ? (ushort)1 : (ushort)2,
+            requireCapture: true, source: QualityLog)
+        ?? Task.FromException(new InvalidOperationException("ПР205 не подключён."));
 
     public async ValueTask DisposeAsync()
     {
@@ -151,27 +169,91 @@ internal sealed class Pr205Session : IAsyncDisposable
             await previous.DisposeAsync();
     }
 
+    private sealed class LineConfiguration(Pr205RegisterMap registers, bool testMode)
+    {
+        public Pr205RegisterMap Registers { get; } = registers;
+        public bool TestMode { get; } = testMode;
+
+        // Only group consecutive configured addresses. Never read unassigned gaps.
+        private readonly (ushort Start, int Count)[] blocks = BuildBlocks(registers);
+
+        private static (ushort, int)[] BuildBlocks(Pr205RegisterMap map)
+        {
+            int[] addresses = [map.SensorStatusRegister, map.EncoderStatusRegister, map.RedLightRegister,
+                map.OrangeLightRegister, map.GreenLightRegister, map.BuzzerRegister, map.TrackingStatusRegister];
+            Array.Sort(addresses);
+            List<(ushort, int)> result = [];
+            for (int i = 0; i < addresses.Length;)
+            {
+                int start = i++;
+                while (i < addresses.Length && addresses[i] == addresses[i - 1] + 1) i++;
+                result.Add((checked((ushort)addresses[start]), i - start));
+            }
+            return result.ToArray();
+        }
+
+        public async Task<LineStatus> ReadAsync(Pr205Connection connection, ushort probe, CancellationToken token)
+        {
+            await connection.ReadAsync(probe, 1, MonitorLog, token).ConfigureAwait(false);
+            Dictionary<int, ushort> values = new(7);
+            foreach (var (address, count) in blocks)
+            {
+                try
+                {
+                    var block = await connection.ReadAsync(address, count, MonitorLog, token).ConfigureAwait(false);
+                    for (int i = 0; i < block.Length; i++)
+                        values[address + i] = block[i];
+                }
+                catch (ModbusRegisterException)
+                {
+                    // A valid exception response leaves the stream aligned. Degrade
+                    // only unsupported inputs, never retry a write or a broken stream.
+                    if (count == 1) continue;
+                    for (int i = 0; i < count; i++)
+                    {
+                        try
+                        {
+                            var single = await connection.ReadAsync((ushort)(address + i), 1, MonitorLog, token).ConfigureAwait(false);
+                            values[address + i] = single[0];
+                        }
+                        catch (ModbusRegisterException) { }
+                    }
+                }
+            }
+
+            ushort? Value(int address) => values.TryGetValue(address, out var value) ? value : null;
+            LineEquipmentState Device(int address) => Value(address) switch
+            {
+                0 => LineEquipmentState.Healthy, 1 => LineEquipmentState.Fault, _ => LineEquipmentState.Unknown
+            };
+            bool? Light(int address) => Value(address) switch { 0 => false, 1 => true, _ => null };
+            return new(Device(Registers.SensorStatusRegister), Device(Registers.EncoderStatusRegister),
+                Light(Registers.RedLightRegister), Light(Registers.OrangeLightRegister),
+                Light(Registers.GreenLightRegister), Light(Registers.BuzzerRegister), Value(Registers.TrackingStatusRegister));
+        }
+    }
+
     private sealed class Link : IAsyncDisposable
     {
-        private TcpClient client;
+        private static readonly LineStatus Unknown = new(LineEquipmentState.Unknown, LineEquipmentState.Unknown);
+        private Pr205Connection client;
         private volatile bool connected = true;
         private volatile bool captureActive;
         public bool CaptureActive => captureActive;
         private readonly CancellationTokenSource stop = new();
         private readonly SemaphoreSlim io = new(1, 1);
-        private ushort transaction = 1;
-        private sealed record LineConfiguration(Pr205RegisterMap Registers, bool TestMode);
         private volatile LineConfiguration configuration = new(new(), false);
-        private volatile LineStatus lineStatus = new(LineEquipmentState.Unknown, LineEquipmentState.Unknown);
+        private volatile LineStatus lineStatus = Unknown;
+        private long lastControlSuccess = Environment.TickCount64;
         public LineStatus LineStatus => lineStatus;
 
         public void ConfigureLineRegisters(Pr205RegisterMap registers, bool testMode)
         {
             configuration = new(registers, testMode);
-            lineStatus = new(LineEquipmentState.Unknown, LineEquipmentState.Unknown);
+            lineStatus = Unknown;
         }
 
-        public Link(TcpClient client, IPAddress address, int port, ushort connectTestRegister)
+        public Link(Pr205Connection client, IPAddress address, int port, ushort connectTestRegister)
         {
             this.client = client;
             Address = address;
@@ -187,144 +269,168 @@ internal sealed class Pr205Session : IAsyncDisposable
         public bool Connected => connected;
         public string? Error { get; private set; }
 
-        public async Task TestAsync()
+        // Explicit startup/configuration checks use the command connection, so
+        // a background snapshot can never acknowledge a change interlock.
+        public Task<LineStatus> TestAsync() => ExchangeAsync(async token =>
         {
-            await io.WaitAsync(stop.Token).ConfigureAwait(false);
-            try
-            {
-                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
-                timeout.CancelAfter(TimeSpan.FromSeconds(2));
-                await ReadStatusAsync(client, unchecked(++transaction), ConnectTestRegister, timeout.Token).ConfigureAwait(false);
-                var snapshot = configuration;
-                var registers = snapshot.Registers;
-                async Task<ushort?> ReadLineAsync(int register)
-                {
-                    try
-                    {
-                        return await ReadStatusAsync(client, unchecked(++transaction), checked((ushort)register), timeout.Token).ConfigureAwait(false);
-                    }
-                    catch (ModbusRegisterException) { return null; }
-                }
-                static LineEquipmentState EquipmentState(ushort? value) => value switch
-                {
-                    0 => LineEquipmentState.Healthy, 1 => LineEquipmentState.Fault, _ => LineEquipmentState.Unknown
-                };
-                static bool? LightState(ushort? value) => value switch { 0 => false, 1 => true, _ => null };
-                var sensor = EquipmentState(await ReadLineAsync(registers.SensorStatusRegister).ConfigureAwait(false));
-                var encoder = EquipmentState(await ReadLineAsync(registers.EncoderStatusRegister).ConfigureAwait(false));
-                var red = LightState(await ReadLineAsync(registers.RedLightRegister).ConfigureAwait(false));
-                var orange = LightState(await ReadLineAsync(registers.OrangeLightRegister).ConfigureAwait(false));
-                var green = LightState(await ReadLineAsync(registers.GreenLightRegister).ConfigureAwait(false));
-                var buzzer = LightState(await ReadLineAsync(registers.BuzzerRegister).ConfigureAwait(false));
-                var tracking = await ReadLineAsync(registers.TrackingStatusRegister).ConfigureAwait(false);
-                if (ReferenceEquals(snapshot, configuration))
-                    lineStatus = new(sensor, encoder, red, orange, green, buzzer, tracking);
-            }
-            catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or InvalidOperationException)
-            {
-                Error = ex is OperationCanceledException ? "ПР205 не ответил за 2 секунды." : ex.Message;
-                connected = false;
-                lineStatus = new(LineEquipmentState.Unknown, LineEquipmentState.Unknown);
-                client.Dispose();
-                if (ex is OperationCanceledException && !stop.IsCancellationRequested)
-                    throw new TimeoutException(Error, ex);
-                throw;
-            }
-            finally
-            {
-                io.Release();
-            }
-        }
+            var snapshot = configuration;
+            var status = await snapshot.ReadAsync(client, ConnectTestRegister, token).ConfigureAwait(false);
+            if (ReferenceEquals(snapshot, configuration))
+                lineStatus = status;
+            return status;
+        });
 
-        // The caller holds io, including while a replacement socket is being initialized.
-        private async Task WriteCoreAsync(TcpClient target, ushort register, ushort value, CancellationToken token)
-        {
-            byte[] request = [0, 0, 0, 0, 0, 6, UnitId, WriteSingleRegister, 0, 0, 0, 0];
-            BinaryPrimitives.WriteUInt16BigEndian(request, unchecked(++transaction));
-            BinaryPrimitives.WriteUInt16BigEndian(request.AsSpan(8), register);
-            BinaryPrimitives.WriteUInt16BigEndian(request.AsSpan(10), value);
-            var stream = target.GetStream();
-            await stream.WriteAsync(request, token).ConfigureAwait(false);
-            byte[] header = new byte[7];
-            await stream.ReadExactlyAsync(header, token).ConfigureAwait(false);
-            int length = BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(4, 2));
-            if (BinaryPrimitives.ReadUInt16BigEndian(header) != transaction
-                || BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(2, 2)) != 0
-                || header[6] != UnitId || length is not (3 or 6))
-                throw new IOException("Некорректный заголовок ответа Modbus TCP на запись.");
-            byte[] response = new byte[length - 1];
-            await stream.ReadExactlyAsync(response, token).ConfigureAwait(false);
-            if (length == 3 && response[0] == (WriteSingleRegister | 0x80))
-                throw new ModbusRegisterException($"ПР205 отклонил запись регистра {register} (Modbus 0x{response[1]:X2}).");
-            if (length != 6 || !response.AsSpan().SequenceEqual(request.AsSpan(7)))
-                throw new IOException($"ПР205 вернул некорректное подтверждение записи регистра {register}.");
-        }
+        public Task ClearGeometryHoldAsync() =>
+            WriteRegisterAsync(checked((ushort)configuration.Registers.GeometryHoldRegister), 0);
 
-        public async Task WriteRegisterAsync(ushort register, ushort value)
-        {
-            await io.WaitAsync(stop.Token).ConfigureAwait(false);
-            try
+        public Task<ushort> ReadTrackingAsync() =>
+            ExchangeAsync(async token => (await client.ReadAsync(checked((ushort)configuration.Registers.TrackingStatusRegister),
+                1, ControlLog, token).ConfigureAwait(false))[0], requireCapture: true);
+
+        public Task<Pr205Start> ReadStartAsync() =>
+            ExchangeAsync(token => Pr205Start.ReadAsync(client, configuration.Registers, ControlLog, token), requireCapture: true);
+
+        public Task WriteRegisterAsync(ushort register, ushort value, bool requireCapture = false, string source = ControlLog) =>
+            ExchangeAsync(async token =>
             {
-                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
-                timeout.CancelAfter(TimeSpan.FromSeconds(2));
-                await WriteCoreAsync(client, register, value, timeout.Token).ConfigureAwait(false);
+                await client.WriteAsync(register, value, source, token).ConfigureAwait(false);
                 if (register == configuration.Registers.CaptureActiveRegister)
-                    captureActive = value == 1;
+                    captureActive = value is 1 or 2;
+                return value;
+            }, requireCapture);
+
+        private async Task<T> ExchangeAsync<T>(Func<CancellationToken, Task<T>> exchange, bool requireCapture = false)
+        {
+            var expected = client;
+            await io.WaitAsync(stop.Token).ConfigureAwait(false);
+            try
+            {
+                // Check after taking the lock. A request queued before a disconnect
+                // must never use a disposed client or migrate to its replacement.
+                if (!connected || !ReferenceEquals(expected, client) || (requireCapture && !captureActive))
+                    throw new InvalidOperationException("Сеанс связи с ПР205 прерван. Запрос отменён.");
+                try
+                {
+                    var result = await exchange(stop.Token).ConfigureAwait(false);
+                    lastControlSuccess = Environment.TickCount64;
+                    return result;
+                }
+                catch (ModbusRegisterException) { throw; }
+                catch (Exception ex) when (IsConnectionError(ex))
+                {
+                    Disconnect(ex);
+                    throw;
+                }
+            }
+            finally { io.Release(); }
+        }
+
+        private static bool IsConnectionError(Exception ex) =>
+            ex is IOException or SocketException or OperationCanceledException or InvalidOperationException or TimeoutException;
+
+        // Only called while holding io.
+        private void Disconnect(Exception error)
+        {
+            Error = error.Message;
+            connected = false;
+            captureActive = false;
+            lineStatus = Unknown;
+            client.Dispose();
+        }
+
+        private async Task CheckControlAsync(bool monitorFailed)
+        {
+            // No read on the command channel during healthy background polling.
+            // If monitoring alone failed, recent successful writes already prove
+            // connectivity. Probe an idle channel only if there is no such evidence.
+            if (!await io.WaitAsync(0, stop.Token).ConfigureAwait(false)) return;
+            try
+            {
+                if (!connected) return;
+                if (client.PeerClosed)
+                {
+                    var error = new EndOfStreamException($"ПР205 {Address}:{Port} закрыл канал команд TCP.");
+                    SystemLog.Warning(ControlLog, error.Message);
+                    Disconnect(error);
+                    return;
+                }
+                if (monitorFailed && Environment.TickCount64 - lastControlSuccess >= 2000)
+                {
+                    await client.ReadAsync(ConnectTestRegister, 1, ControlLog, stop.Token).ConfigureAwait(false);
+                    lastControlSuccess = Environment.TickCount64;
+                }
             }
             catch (ModbusRegisterException)
             {
-                throw;
+                // An exception reply to the probe also proves the peer is alive.
+                lastControlSuccess = Environment.TickCount64;
             }
-            catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or InvalidOperationException)
+            catch (Exception ex) when (IsConnectionError(ex))
             {
-                Error = ex is OperationCanceledException ? "ПР205 не ответил за 2 секунды." : ex.Message;
-                connected = false;
-                lineStatus = new(LineEquipmentState.Unknown, LineEquipmentState.Unknown);
-                client.Dispose();
-                if (ex is OperationCanceledException && !stop.IsCancellationRequested)
-                    throw new TimeoutException(Error, ex);
-                throw;
+                Disconnect(ex);
             }
-            finally
-            {
-                io.Release();
-            }
+            finally { io.Release(); }
         }
 
         private async Task PollAsync()
         {
+            Pr205Connection? monitor = null;
+            bool failed = false;
             try
             {
                 while (!stop.IsCancellationRequested)
                 {
+                    await Task.Delay(TimeSpan.FromSeconds(1), stop.Token).ConfigureAwait(false);
                     if (!connected)
                     {
-                        await Task.Delay(TimeSpan.FromSeconds(1), stop.Token).ConfigureAwait(false);
+                        monitor?.Dispose();
+                        monitor = null;
                         await ReconnectAsync().ConfigureAwait(false);
                         continue;
                     }
 
-                    try { await TestAsync().ConfigureAwait(false); }
-                    catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or InvalidOperationException or TimeoutException)
+                    await CheckControlAsync(false).ConfigureAwait(false);
+                    if (!connected) continue;
+                    var snapshot = configuration;
+                    try
                     {
-                        if (stop.IsCancellationRequested)
-                            break;
+                        monitor ??= await Pr205Connection.OpenAsync(Address, Port, MonitorLog, stop.Token).ConfigureAwait(false);
+                        var status = await snapshot.ReadAsync(monitor, ConnectTestRegister, stop.Token).ConfigureAwait(false);
+                        if (captureActive || status.TrackingStatus is 1 or 2)
+                        {
+                            try
+                            {
+                                var diagnostics = await Pr205Start.ReadAsync(monitor, snapshot.Registers, MonitorLog, stop.Token).ConfigureAwait(false);
+                                status = status with { Start = diagnostics };
+                            }
+                            catch (ModbusRegisterException) { } // Preview can run with an older PLC drawing.
+                        }
+                        if (connected && ReferenceEquals(snapshot, configuration))
+                            lineStatus = status;
+                        if (failed)
+                            SystemLog.Info(MonitorLog, $"Опрос {Address}:{Port} восстановлен.");
+                        failed = false;
                     }
-                    await Task.Delay(TimeSpan.FromSeconds(1), stop.Token).ConfigureAwait(false);
+                    catch (Exception ex) when (IsConnectionError(ex))
+                    {
+                        if (stop.IsCancellationRequested) break;
+                        monitor?.Dispose();
+                        monitor = null;
+                        failed = true;
+                        if (ReferenceEquals(snapshot, configuration))
+                            lineStatus = Unknown;
+                        // Never reset the PLC queue solely because a status read failed.
+                        await CheckControlAsync(true).ConfigureAwait(false);
+                    }
                 }
             }
-            catch (OperationCanceledException) when (stop.IsCancellationRequested)
-            {
-            }
-            finally
-            {
-                client.Dispose();
-            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+            finally { monitor?.Dispose(); }
         }
 
         private async Task ReconnectAsync()
         {
-            TcpClient? candidate = null;
+            Pr205Connection? candidate = null;
             try
             {
                 candidate = await OpenAsync(Address, Port, ConnectTestRegister, stop.Token).ConfigureAwait(false);
@@ -335,16 +441,14 @@ internal sealed class Pr205Session : IAsyncDisposable
                         return;
                     // Never resume the old FIFO after a broken connection. The operator
                     // starts a fresh stream after the stops have been acknowledged.
-                    using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
-                    timeout.CancelAfter(TimeSpan.FromSeconds(2));
                     var snapshot = configuration;
                     var registers = snapshot.Registers;
-                    await WriteCoreAsync(candidate, checked((ushort)registers.CaptureActiveRegister), 0, timeout.Token).ConfigureAwait(false);
-                    await WriteCoreAsync(candidate, checked((ushort)registers.StartRecognizeProcessingRegister), 0, timeout.Token).ConfigureAwait(false);
+                    await candidate.WriteAsync(checked((ushort)registers.CaptureActiveRegister), 0, ControlLog, stop.Token).ConfigureAwait(false);
+                    await candidate.WriteAsync(checked((ushort)registers.StartRecognizeProcessingRegister), 0, ControlLog, stop.Token).ConfigureAwait(false);
                     if (snapshot.TestMode)
                     {
-                        await WriteCoreAsync(candidate, checked((ushort)registers.BreakerAllowRegister), 0, timeout.Token).ConfigureAwait(false);
-                        await WriteCoreAsync(candidate, checked((ushort)registers.TestModeRegister), 1, timeout.Token).ConfigureAwait(false);
+                        await candidate.WriteAsync(checked((ushort)registers.BreakerAllowRegister), 0, ControlLog, stop.Token).ConfigureAwait(false);
+                        await candidate.WriteAsync(checked((ushort)registers.TestModeRegister), 1, ControlLog, stop.Token).ConfigureAwait(false);
                     }
                     if (!ReferenceEquals(snapshot, configuration)) return;
                     captureActive = false;
@@ -353,6 +457,7 @@ internal sealed class Pr205Session : IAsyncDisposable
                     candidate = null;
                     previous.Dispose();
                     Error = null;
+                    lastControlSuccess = Environment.TickCount64;
                     connected = true;
                 }
                 finally
@@ -360,7 +465,7 @@ internal sealed class Pr205Session : IAsyncDisposable
                     io.Release();
                 }
             }
-            catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or InvalidOperationException or TimeoutException)
+            catch (Exception ex) when (IsConnectionError(ex))
             {
                 if (!stop.IsCancellationRequested)
                     Error = ex is OperationCanceledException ? "ПР205 не ответил за 2 секунды." : ex.Message;
@@ -373,10 +478,21 @@ internal sealed class Pr205Session : IAsyncDisposable
 
         public async ValueTask DisposeAsync()
         {
-            await stop.CancelAsync();
-            await Poll;
-            io.Dispose();
-            stop.Dispose();
+            await stop.CancelAsync().ConfigureAwait(false);
+            await Poll.ConfigureAwait(false);
+            await io.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                connected = false;
+                captureActive = false;
+                client.Dispose();
+            }
+            finally
+            {
+                io.Release();
+                io.Dispose();
+                stop.Dispose();
+            }
         }
     }
 }

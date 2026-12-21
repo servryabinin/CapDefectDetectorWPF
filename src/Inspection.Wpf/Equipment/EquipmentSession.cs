@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading.Channels;
 using Inspection.Camera;
 using Inspection.Wpf.Settings;
 using Inspection.Wpf.Security;
@@ -79,6 +80,8 @@ internal sealed class EquipmentSession : IAsyncDisposable
     // Saving a profile can change ModuleSettings before the session has ended.
     // Stop commands must still go to the registers used by the running controller.
     private Pr205RegisterMap? activeRegisters;
+    // Saving a profile is independent of writing the running PLC.
+    private ModuleOptions? appliedModule;
     public string LastQualitySignal { get; private set; } = "Ожидание";
 
     public Task OpenSavedCameraAsync() =>
@@ -138,6 +141,8 @@ internal sealed class EquipmentSession : IAsyncDisposable
 
     public async Task OpenControllerAsync(IPAddress address, int port)
     {
+        if (Camera.Completion is not null || CaptureActive)
+            throw new InvalidOperationException("Перед сменой подключения ПР205 остановите получение изображений.");
         var module = ModuleSettings;
         var registers = module.Registers ?? new Pr205RegisterMap();
         ValidateRegisterMap(registers);
@@ -157,22 +162,31 @@ internal sealed class EquipmentSession : IAsyncDisposable
 
     public async Task ApplyModuleAsync(ModuleOptions module)
     {
-        if (Camera.Completion is not null || CaptureActive)
-            throw new InvalidOperationException("Перед изменением настроек модуля остановите получение изображений.");
         if (module.PulseMs is < 0 or > 65535 || module.CameraOffset is < 0 or > 65535 || module.RejectOffset is < 0 or > 65535
             || module.CameraTolerance is < 0 or > 65535 || module.RejectTolerance is < 0 or > 65535)
             throw new ArgumentOutOfRangeException(nameof(module), "Значения ПР205 должны быть от 0 до 65535.");
+        if (!module.TestMode && module.CameraOffset > 0 && module.CameraTolerance > module.CameraOffset)
+            throw new ArgumentException("Допуск фотографирования превышает расстояние до камеры.");
+        if (!module.TestMode && module.RejectOffset > 0 && module.RejectOffset - module.CameraOffset <= module.RejectTolerance)
+            throw new ArgumentException("Окно отбраковки должно начинаться после позиции камеры.");
 
         var registers = module.Registers ?? new Pr205RegisterMap();
         SystemLog.Info("Модуль", "Применяются параметры ПР205");
         ValidateRegisterMap(registers);
+        module = module with { Registers = registers };
+        if (Camera.Completion is not null || CaptureActive)
+        {
+            await ApplyRunningModuleAsync(module, registers);
+            return;
+        }
+
         ApplicationActive = false;
         Controller.ConfigureLineRegisters(registers, module.TestMode);
         activeRegisters = registers;
         if (module.TestMode && !Controller.IsConnected)
         {
             TestModeActive = true;
-            ModuleSettings = module with { Registers = registers };
+            ModuleSettings = appliedModule = module;
             LastQualitySignal = "Тестовый режим";
             SystemLog.Warning("Модуль", "Тестовый режим включён локально. ПР205 недоступен, состояние физических выходов не подтверждено.");
             return;
@@ -185,22 +199,73 @@ internal sealed class EquipmentSession : IAsyncDisposable
         await Controller.WriteRegisterAsync((ushort)registers.TestModeRegister, module.TestMode ? (ushort)1 : (ushort)0);
         // After a restart the controller may still be in the previous session's mode.
         await Controller.ConfirmTestModeAsync(module.TestMode);
-        await Controller.WriteRegisterAsync((ushort)registers.CameraOffsetRegister, (ushort)module.CameraOffset);
-        await Controller.WriteRegisterAsync((ushort)registers.BreakerOffsetRegister, (ushort)module.RejectOffset);
-        await Controller.WriteRegisterAsync((ushort)registers.CameraToleranceRegister, (ushort)module.CameraTolerance);
-        await Controller.WriteRegisterAsync((ushort)registers.BreakerToleranceRegister, (ushort)module.RejectTolerance);
+        await WriteGeometryAsync(module, registers, live: false);
         await Controller.WriteRegisterAsync((ushort)registers.BreakingTimeRegister, (ushort)module.PulseMs);
-        if (module.RejectEnabled && !module.TestMode)
+        if (module.BlowEnabled)
             await Controller.WriteRegisterAsync((ushort)registers.BreakerAllowRegister, 1);
         await Controller.WriteRegisterAsync((ushort)registers.SoundSignalAllowRegister, module.SoundEnabled ? (ushort)1 : (ushort)0);
         await Controller.WriteRegisterAsync((ushort)registers.IsApplicationActiveRegister, 1);
         ApplicationActive = true;
         TestModeActive = module.TestMode;
         LastQualitySignal = TestModeActive ? "Тестовый режим" : "Ожидание";
-        ModuleSettings = module with { Registers = registers };
+        ModuleSettings = appliedModule = module;
         SystemLog.Info("Модуль", TestModeActive
             ? "Тестовый режим. Захват и анализ выполняются на ПК, сигналы качества и команды сдува отключены."
             : "Параметры ПР205 применены. Рабочий режим.");
+    }
+
+    private async Task ApplyRunningModuleAsync(ModuleOptions module, Pr205RegisterMap registers)
+    {
+        if (module.TestMode != TestModeActive || (activeRegisters ?? ModuleSettings.Registers ?? new()) != registers)
+            throw new InvalidOperationException("Для смены тестового режима или адресов регистров остановите получение изображений.");
+        if (TestModeActive && !Controller.IsConnected)
+        {
+            ModuleSettings = appliedModule = module;
+            SystemLog.Warning("Модуль", "Настройки тестового режима применены локально. ПР205 недоступен.");
+            return;
+        }
+        if (!ApplicationActive || !Controller.IsConnected || (!TestModeActive && !CaptureActive))
+            throw new InvalidOperationException("ПР205 не подтвердил текущий сеанс. Проверьте подключение модуля.");
+
+        var previous = appliedModule;
+        bool geometryChanged = previous is null || module.CameraOffset != previous.CameraOffset
+            || module.RejectOffset != previous.RejectOffset || module.CameraTolerance != previous.CameraTolerance
+            || module.RejectTolerance != previous.RejectTolerance;
+
+        // A failed FC06 can leave a partly written batch. Retry the full set
+        // even if the user reverts the fields to the last successful profile.
+        appliedModule = null;
+        // Never clear capture/analysis or touch the quality register. Disable the
+        // valve before removing its pulse/station and enable it only after setup.
+        if (!module.BlowEnabled && previous?.BlowEnabled != false)
+            await Controller.WriteLiveAsync(registers.BreakerAllowRegister, 0, TestModeActive);
+        if (geometryChanged)
+        {
+            if (!TestModeActive)
+                await Controller.SetGeometryHoldAsync(registers, true);
+            await WriteGeometryAsync(module, registers, live: true);
+            if (!TestModeActive)
+                await Controller.SetGeometryHoldAsync(registers, false);
+        }
+        if (previous?.PulseMs != module.PulseMs)
+            await Controller.WriteLiveAsync(registers.BreakingTimeRegister, module.PulseMs, TestModeActive);
+        if (previous?.SoundEnabled != module.SoundEnabled)
+            await Controller.WriteLiveAsync(registers.SoundSignalAllowRegister, module.SoundEnabled ? 1 : 0, TestModeActive);
+        if (module.BlowEnabled && previous?.BlowEnabled != true)
+            await Controller.WriteLiveAsync(registers.BreakerAllowRegister, 1, TestModeActive);
+        ModuleSettings = appliedModule = module;
+        SystemLog.Info("Модуль", $"Настройки применены без остановки захвата. Камера {module.CameraOffset} шагов (допуск {module.CameraTolerance}), отбраковщик {module.RejectOffset} шагов (допуск {module.RejectTolerance}), сдув {(module.BlowEnabled ? module.PulseMs : 0)} мс.");
+    }
+
+    private async Task WriteGeometryAsync(ModuleOptions module, Pr205RegisterMap registers, bool live)
+    {
+        Task Write(int register, int value) => live
+            ? Controller.WriteLiveAsync(register, value, module.TestMode)
+            : Controller.WriteRegisterAsync((ushort)register, (ushort)value);
+        await Write(registers.CameraOffsetRegister, module.CameraOffset);
+        await Write(registers.BreakerOffsetRegister, module.RejectOffset);
+        await Write(registers.CameraToleranceRegister, module.CameraTolerance);
+        await Write(registers.BreakerToleranceRegister, module.RejectTolerance);
     }
 
     public void SelectCameraProfile(string name, CameraProfileOptions profile)
@@ -222,24 +287,89 @@ internal sealed class EquipmentSession : IAsyncDisposable
         var map = activeRegisters ?? throw new InvalidOperationException("ПР205 не настроен.");
         if (active)
         {
-            if (!ApplicationActive || Controller.LineStatus.TrackingStatus is 3 or 4)
+            if (!ApplicationActive || appliedModule is null || Controller.LineStatus.TrackingStatus is 3 or 4)
                 throw new InvalidOperationException("ПР205 не готов к рабочему режиму. Проверьте применение настроек модуля.");
             if (Camera.Completion is not { IsCompleted: false })
                 throw new InvalidOperationException("Сначала запустите получение кадров с камеры.");
             // A previous connection may have ended without a stop acknowledgement.
-            await SetAnalysisActiveAsync(false);
+            await StopAnalysisAsync();
         }
         await Controller.WriteRegisterAsync(checked((ushort)map.CaptureActiveRegister), active ? (ushort)1 : (ushort)0);
         SystemLog.Info("ПР205", $"Захват изображений {(active ? "разрешён" : "отключён")} (регистр {map.CaptureActiveRegister})");
     }
 
-    public Task SetAnalysisActiveAsync(bool active)
+    public async Task<Pr205Start?> StartAnalysisAsync(InspectionFrameRouter router,
+        ChannelWriter<InspectionFrame> writer, Func<bool> stopping)
+    {
+        if (TestModeActive)
+        {
+            router.StartLocal(writer);
+            return null;
+        }
+        var map = activeRegisters ?? throw new InvalidOperationException("ПР205 не настроен.");
+        void CheckSession()
+        {
+            if (stopping() || TestModeActive || !CaptureActive || Camera.Completion is not { IsCompleted: false })
+                throw new InvalidOperationException("Запуск анализа прерван. Проверьте захват камеры и подключение ПР205.");
+        }
+
+        CheckSession();
+        // Never send the new pause command until this PLC confirms preview mode.
+        await Controller.WaitForPhaseAsync(StartPhase.Preview).ConfigureAwait(false);
+        CheckSession();
+        long start = Stopwatch.GetTimestamp();
+        try
+        {
+            await Controller.WriteLiveAsync(map.CaptureActiveRegister, 2, testMode: false).ConfigureAwait(false);
+            var paused = await Controller.WaitForPhaseAsync(StartPhase.Paused).ConfigureAwait(false);
+            await router.DrainPreviewAsync(paused.Photos, TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+            CheckSession();
+            await Controller.WriteLiveAsync(map.StartRecognizeProcessingRegister, 1, testMode: false).ConfigureAwait(false);
+            var armed = await Controller.WaitForPhaseAsync(StartPhase.Armed).ConfigureAwait(false);
+            if (armed.Photos != paused.Photos)
+                throw new InvalidOperationException("ПР205 выдал импульс фото во время паузы. Запуск анализа отменён.");
+            CheckSession();
+            Pr205Start? running = null;
+            await router.StartSynchronizedAsync(writer, armed.Photos, async () =>
+            {
+                await Controller.WriteLiveAsync(map.CaptureActiveRegister, 1, testMode: false).ConfigureAwait(false);
+                running = await Controller.WaitForPhaseAsync(StartPhase.Running).ConfigureAwait(false);
+                CheckSession();
+            }).ConfigureAwait(false);
+            SystemLog.Info("ПР205", $"Запуск подтверждён за {Stopwatch.GetElapsedTime(start).TotalMilliseconds:F1} мс. "
+                + $"До анализа импульсов и уникальных кадров — {armed.Photos}. Пропущено при запуске — {running!.Skipped}.");
+            return running;
+        }
+        catch (Exception failure)
+        {
+            router.Stop();
+            if (CaptureActive)
+            {
+                try
+                {
+                    // Clear analysis before releasing the pause. A reconnect
+                    // invalidates capture, so no command is replayed on a new link.
+                    await Controller.WriteLiveAsync(map.StartRecognizeProcessingRegister, 0, testMode: false).ConfigureAwait(false);
+                    await Controller.WriteLiveAsync(map.CaptureActiveRegister, 1, testMode: false).ConfigureAwait(false);
+                    await Controller.WaitForPhaseAsync(StartPhase.Preview).ConfigureAwait(false);
+                }
+                catch (Exception reset)
+                {
+                    throw new InvalidOperationException($"{failure.Message} Возврат к просмотру не подтверждён. {reset.Message}", failure);
+                }
+            }
+            throw;
+        }
+    }
+
+    public Task StopAnalysisAsync()
     {
         if (TestModeActive) return Task.CompletedTask;
+        // Reconnect clears both run commands before publishing the replacement.
+        // Do not write to the failed session while unwinding the inspection loop.
+        if (!Controller.IsConnected) return Task.CompletedTask;
         var map = activeRegisters ?? throw new InvalidOperationException("ПР205 не настроен.");
-        if (active && !CaptureActive)
-            throw new InvalidOperationException("ПР205 не подтвердил захват. Остановите и заново запустите получение изображений.");
-        return Controller.WriteRegisterAsync(checked((ushort)map.StartRecognizeProcessingRegister), active ? (ushort)1 : (ushort)0);
+        return Controller.WriteRegisterAsync(checked((ushort)map.StartRecognizeProcessingRegister), 0);
     }
 
     public async Task SendQualitySignalAsync(bool isGood)
@@ -248,7 +378,7 @@ internal sealed class EquipmentSession : IAsyncDisposable
         var map = activeRegisters ?? throw new InvalidOperationException("ПР205 не настроен.");
         if (!CaptureActive)
             throw new InvalidOperationException("Сеанс захвата на ПР205 прерван. Отправка качества остановлена.");
-        await Controller.WriteRegisterAsync(checked((ushort)map.QualitySignalRegister), isGood ? (ushort)1 : (ushort)2);
+        await Controller.WriteQualityAsync(map.QualitySignalRegister, isGood);
         LastQualitySignal = isGood ? "Good" : "Bad";
     }
 
@@ -260,9 +390,16 @@ internal sealed class EquipmentSession : IAsyncDisposable
             registers.QualitySignalRegister, registers.CameraToleranceRegister, registers.BreakerToleranceRegister,
             registers.SensorStatusRegister, registers.EncoderStatusRegister, registers.RedLightRegister,
             registers.OrangeLightRegister, registers.GreenLightRegister, registers.BuzzerRegister,
-            registers.CaptureActiveRegister, registers.TrackingStatusRegister, registers.TestModeRegister];
+            registers.CaptureActiveRegister, registers.CaptureActiveRegister + 1,
+            registers.TrackingStatusRegister, registers.TrackingStatusRegister + 1,
+            registers.TestModeRegister, registers.TestModeRegister + 1,
+            registers.GeometryHoldRegister, registers.GeometryHoldRegister + 1,
+            registers.StartPhaseRegister, registers.StartPhaseRegister + 1,
+            registers.FaultReasonRegister, registers.FaultReasonRegister + 1,
+            registers.CapturePhotosRegister, registers.CapturePhotosRegister + 1,
+            registers.StartSkippedRegister, registers.StartSkippedRegister + 1];
         if (values.Any(value => value is < 0 or > ushort.MaxValue) || values.Distinct().Count() != values.Length)
-            throw new ArgumentException("Адреса регистров ПР205 должны быть уникальными числами от 0 до 65535.");
+            throw new ArgumentException("Проверьте адреса ПР205 (0–65535). Регистры не должны пересекаться. Каждая переменная UDINT занимает два соседних адреса.");
     }
 
     public static IPAddress ParseAddress(string value)
@@ -354,7 +491,10 @@ internal sealed record LocalConfig(
 internal sealed record ModuleOptions(bool RejectEnabled = false, bool SoundEnabled = false,
     int PulseMs = 0, int CameraOffset = 0, int RejectOffset = 0, EncoderCalibration? Calibration = null,
     Pr205RegisterMap? Registers = null, string Address = "10.10.69.38", int Port = 502,
-    int CameraTolerance = 0, int RejectTolerance = 0, bool TestMode = false);
+    int CameraTolerance = 0, int RejectTolerance = 0, bool TestMode = false)
+{
+    [JsonIgnore] public bool BlowEnabled => RejectEnabled && !TestMode && PulseMs > 0 && RejectOffset > 0;
+}
 
 internal sealed record CameraProfileOptions(CameraOptions Frame, string Serial, string Address,
     Dictionary<string, string>? Parameters = null);

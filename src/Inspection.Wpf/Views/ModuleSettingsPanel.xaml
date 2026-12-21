@@ -43,7 +43,7 @@
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="34"/>
             </Grid.RowDefinitions>
-            <DataGrid ItemsSource="{Binding ModuleRegisterRows}"
+            <DataGrid ItemsSource="{Binding ModuleRegisterRows}" IsEnabled="{Binding Idle}"
                       RowHeight="34" ColumnHeaderHeight="30"
                       AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
                       CanUserReorderColumns="False" CanUserResizeRows="False" HeadersVisibility="Column"
@@ -98,7 +98,9 @@
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <Grid>
-                                    <controls:NumericInput FontWeight="Normal" x:Name="RegisterInput" Text="{Binding Register, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Maximum="65535" Increment="1" Margin="2" VerticalContentAlignment="Center"/>
+                                    <controls:NumericInput FontWeight="Normal" x:Name="RegisterInput" Text="{Binding Register, UpdateSourceTrigger=PropertyChanged}"
+                                        IsEnabled="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                        Minimum="0" Maximum="65535" Increment="1" Margin="2" VerticalContentAlignment="Center"/>
                                 </Grid>
                                 <DataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding IsCategory}" Value="True">

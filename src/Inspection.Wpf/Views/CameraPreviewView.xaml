@@ -13,6 +13,18 @@
                 <controls:FrameImage Source="{Binding Preview}" Stretch="Uniform" ToolTip="{Binding FrameDetails}"/>
             </Grid>
             <StackPanel Grid.Row="1" Margin="0,10,0,4">
+                <TextBlock Text="{Binding CaptureWarning}" Foreground="#A32B0A" FontWeight="SemiBold"
+                           TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,4">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding CaptureWarning}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
                 <TextBlock Text="Кадр контроля дефектов" Foreground="#0455BF"
                            FontWeight="SemiBold" HorizontalAlignment="Center"/>
                 <TextBlock Foreground="#667085" HorizontalAlignment="Center" Margin="0,4,0,0" TextWrapping="Wrap">

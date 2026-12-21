@@ -46,7 +46,7 @@ public sealed class InspectionFrameTests
         {
             await camera.Waiting.Task.WaitAsync(TimeSpan.FromSeconds(2));
             var setup = session.CaptureSetupFrameAsync();
-            await router.StartAsync(queue.Writer, () => Task.CompletedTask);
+            router.StartLocal(queue.Writer);
             camera.Deliver.Set();
             var first = await queue.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
             Assert.Same(first.Frame, await setup);
@@ -60,66 +60,68 @@ public sealed class InspectionFrameTests
     }
 
     [Fact]
-    public async Task OnlyFramesReceivedAfterConfirmationReachAnalysis()
+    public async Task PreviewDrainFailsOnMissingOrFreeRunningFrames()
     {
-        var ack = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Assert.False(router.TryRouteToInspection(Frame(7)));
-        var start = router.StartAsync(queue.Writer, () => ack.Task);
-        Assert.False(router.TryRouteToInspection(Frame(8)));
-        var stillConverting = Frame(9);
-        ack.SetResult();
-        await start;
-        Assert.False(router.TryRouteToInspection(stillConverting));
-        Assert.True(router.TryRouteToInspection(Frame(10)));
-        Assert.True(queue.Reader.TryRead(out var result));
-        Assert.Equal(10UL, result.Frame.Info.Number);
-        Assert.False(queue.Reader.TryRead(out _));
-        router.Stop();
-        Assert.False(router.TryRouteToInspection(Frame(11)));
+        router.TryRouteToInspection(Frame(7, triggered: true));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => router.DrainPreviewAsync(2, TimeSpan.Zero));
+        router.ResetStream();
+        router.TryRouteToInspection(Frame(8));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => router.DrainPreviewAsync(1, TimeSpan.Zero));
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task TriggerDuringStartIsNeverAssignedToTheNextCap(bool conversionDelayed)
+    public async Task LatePreviewCannotBecomeProductionFrame(bool conversionDelayed)
     {
-        var ack = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var start = router.StartAsync(queue.Writer, () => ack.Task);
-        var ambiguous = Frame(5, triggered: true);
-        if (!conversionDelayed)
-            router.TryRouteToInspection(ambiguous);
-        ack.SetResult();
-        if (conversionDelayed)
+        var old = Frame(5, triggered: true);
+        await router.DrainPreviewAsync(0, TimeSpan.FromSeconds(1));
+        if (!conversionDelayed) router.TryRouteToInspection(old);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => router.StartSynchronizedAsync(queue.Writer, 0, () =>
         {
-            await start;
-            router.TryRouteToInspection(ambiguous);
-            await Assert.ThrowsAsync<InvalidOperationException>(() => queue.Reader.Completion.WaitAsync(TimeSpan.FromSeconds(2)));
-        }
-        else
-            await Assert.ThrowsAsync<InvalidOperationException>(() => start);
-
+            if (conversionDelayed) router.TryRouteToInspection(old);
+            return Task.CompletedTask;
+        }));
         Assert.False(router.TryRouteToInspection(Frame(6, triggered: true)));
+        Assert.False(queue.Reader.TryRead(out _));
+    }
+
+    [Fact]
+    public async Task TooManyFramesBeforeRunningConfirmationAbortWithoutPublishingAny()
+    {
+        await Assert.ThrowsAsync<InvalidOperationException>(() => router.StartSynchronizedAsync(queue.Writer, 0, () =>
+        {
+            for (ulong i = 1; i <= 17; i++)
+                router.TryRouteToInspection(Frame(i, triggered: true));
+            return Task.CompletedTask;
+        }));
         Assert.False(queue.Reader.TryRead(out _));
     }
 
     [Fact]
     public async Task FailedStartKeepsPreviewAndAllowsRetry()
     {
-        await Assert.ThrowsAsync<TimeoutException>(() => router.StartAsync(queue.Writer,
+        await Assert.ThrowsAsync<TimeoutException>(() => router.StartSynchronizedAsync(queue.Writer, 0,
             () => Task.FromException(new TimeoutException())));
-        Assert.False(router.TryRouteToInspection(Frame(80)));
-        await router.StartAsync(queue.Writer, () => Task.CompletedTask);
-        Assert.True(router.TryRouteToInspection(Frame(81)));
+        Assert.False(router.TryRouteToInspection(Frame(80, triggered: true)));
+        await router.StartSynchronizedAsync(queue.Writer, 1, () => Task.CompletedTask);
+        Assert.True(router.TryRouteToInspection(Frame(81, triggered: true)));
         Assert.True(queue.Reader.TryRead(out var result));
         Assert.Equal(81UL, result.Frame.Info.Number);
+        router.Stop();
+        await router.DrainPreviewAsync(2, TimeSpan.Zero);
+        await router.StartSynchronizedAsync(queue.Writer, 2, () => Task.CompletedTask);
+        Assert.True(router.TryRouteToInspection(Frame(82, triggered: true)));
+        Assert.True(queue.Reader.TryRead(out var next));
+        Assert.Equal(82UL, next.Frame.Info.Number);
     }
 
     [Fact]
     public async Task FirstAnalysisFrameIsCheckedAgainstLastPreview()
     {
-        router.TryRouteToInspection(Frame(100));
-        await router.StartAsync(queue.Writer, () => Task.CompletedTask);
-        router.TryRouteToInspection(Frame(102));
+        router.TryRouteToInspection(Frame(100, triggered: true));
+        await router.StartSynchronizedAsync(queue.Writer, 1, () => Task.CompletedTask);
+        router.TryRouteToInspection(Frame(102, triggered: true));
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => queue.Reader.Completion.WaitAsync(TimeSpan.FromSeconds(2)));
         Assert.Contains("№101", error.Message);
         Assert.Contains("№102", error.Message);
@@ -153,7 +155,7 @@ public sealed class InspectionFrameTests
     public async Task OverflowEndsRunWithoutOverwritingOlderFramesAndCanRestart()
     {
         var small = Channel.CreateBounded<InspectionFrame>(1);
-        await router.StartAsync(small.Writer, () => Task.CompletedTask);
+        router.StartLocal(small.Writer);
         router.TryRouteToInspection(Frame(7));
         router.TryRouteToInspection(Frame(8));
         Assert.False(router.TryRouteToInspection(Frame(9)));
@@ -162,7 +164,7 @@ public sealed class InspectionFrameTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => small.Reader.Completion.WaitAsync(TimeSpan.FromSeconds(2)));
         router.Stop();
         router.ResetStream();
-        await router.StartAsync(queue.Writer, () => Task.CompletedTask);
+        router.StartLocal(queue.Writer);
         router.TryRouteToInspection(Frame(1));
         Assert.True(queue.Reader.TryRead(out var next));
         Assert.Equal(1UL, next.Frame.Info.Number);
@@ -236,7 +238,7 @@ public sealed class InspectionFrameTests
                 signals++;
                 return failWrite && signals == 2 ? Task.FromException(new TimeoutException()) : Task.CompletedTask;
             }, new(), (_, _) => { });
-        await router.StartAsync(run.Input, () => Task.CompletedTask);
+        router.StartLocal(run.Input);
         foreach (ulong number in new ulong[] { 105, 106, 106, 107, 109, 110 })
             router.TryRouteToInspection(Frame(number) with { PreviewBgr24 = pixels });
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => run.Completion.WaitAsync(TimeSpan.FromSeconds(10)));

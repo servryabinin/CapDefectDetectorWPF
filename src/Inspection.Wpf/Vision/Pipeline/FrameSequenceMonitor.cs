@@ -47,6 +47,14 @@ internal sealed class FrameSequenceMonitor
         return false;
     }
 
+    public bool ObserveDistinct(FrameInfo frame)
+    {
+        if (recent.Contains((frame.Number, frame.DeviceTimestamp)))
+            return false;
+        Remember(frame);
+        return true;
+    }
+
     private void Remember(FrameInfo frame)
     {
         previous = frame;
