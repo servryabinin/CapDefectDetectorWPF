@@ -1,3 +1,4 @@
+using Inspection.Wpf.Vision.Contours;
 using OpenCvSharp;
 using System.Diagnostics;
 
@@ -8,8 +9,7 @@ internal static class InspectionProcessor
     public static string PreviewContour(Mat image, CapRecipe recipe, Action<Mat> preview)
     {
         Validate(recipe);
-        var contours = new CapContourUtils(recipe);
-        using var result = contours.GetCapContour(image);
+        using var result = CapContourFinder.Create(recipe).Find(image);
         if (result?.Contour is not { Length: >= 5 } points)
             return "Контур не найден";
         using var output = ImageDrawingService.DrawContour(image, points);
@@ -23,9 +23,8 @@ internal static class InspectionProcessor
     {
         Validate(recipe);
         Validate(settings, enabled);
-        var contours = new CapContourUtils(recipe);
         using var gray = image.CvtColor(ColorConversionCodes.BGR2GRAY);
-        using var contour = contours.GetCapContour(image);
+        using var contour = CapContourFinder.Create(recipe).Find(image);
         if (contour?.Contour is not { Length: >= 5 } points)
             throw new InvalidOperationException("Контур крышки не найден. Проверьте изображение и параметры рецепта.");
 

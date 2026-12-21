@@ -1,4 +1,5 @@
 using System.Numerics;
+using Inspection.Wpf.Vision.Contours.Helpers;
 using MathNet.Numerics.IntegralTransforms;
 using OpenCvSharp;
 using Point = OpenCvSharp.Point;
@@ -52,11 +53,7 @@ namespace Inspection.Wpf.Vision
         {
             try
             {
-                Mat result = image.Clone();
-
-                CapContourUtils.NonlinearBackgroundDecolorization(result, _capsColor, _capType, _contrast);
-
-                return result;
+                return CapColorCorrection.Apply(image, _capsColor, _capType, _contrast);
             }
             catch (Exception ex)
             {

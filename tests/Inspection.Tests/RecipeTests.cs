@@ -1,6 +1,7 @@
 using Inspection.Wpf.Settings;
 using Inspection.Wpf.ViewModels;
 using Inspection.Wpf.Vision;
+using Inspection.Wpf.Vision.Contours;
 using OpenCvSharp;
 using Xunit;
 
@@ -93,20 +94,32 @@ public sealed class RecipeTests
         finally { File.Delete(path); }
     }
 
+    [Theory]
+    [InlineData(CapType.Colorless, typeof(ColorOrColorlessCapContourFinder))]
+    [InlineData(CapType.Colored, typeof(ColorOrColorlessCapContourFinder))]
+    [InlineData(CapType.Dark, typeof(BlackCapContourFinder))]
+    public void RecipeChoosesContourFinder(CapType type, Type expected)
+    {
+        var finder = CapContourFinder.Create(new CapRecipe { CapType = type });
+        Assert.IsType(expected, finder);
+        using var empty = new Mat();
+        Assert.Null(finder.Find(empty));
+    }
+
     [Fact]
     public void DarkBranchReturnsStudioSilhouetteAndNoFallbackForMissingInsert()
     {
         using var img = new Mat(InspectionFrameTests.CapSize, InspectionFrameTests.CapSize,
             MatType.CV_8UC3, InspectionFrameTests.CapPixels());
         var recipe = new CapRecipe { CapType = CapType.Dark };
-        using var expected = CapSegmenter.Segment(img, recipe.Dark);
-        using var result = new CapContourUtils(recipe).GetCapContour(img);
+        using var expected = new BlackCapContourFinder(recipe.Dark).Analyze(img);
+        using var result = CapContourFinder.Create(recipe).Find(img);
         Assert.NotNull(result);
         Assert.Equal(expected.Outline, result.Contour);
         Assert.Equal(0, Cv2.Norm(expected.Mask, result.Mask, NormTypes.L2));
         Assert.Equal(MatType.CV_8UC1, result.Mask.Type());
         using var empty = new Mat(img.Size(), img.Type(), Scalar.Black);
-        Assert.Null(new CapContourUtils(recipe).GetCapContour(empty));
+        Assert.Null(CapContourFinder.Create(recipe).Find(empty));
         Assert.Throws<InvalidOperationException>(() =>
             InspectionProcessor.Inspect(empty, recipe, new(), [DefectType.Ovality], _ => { }));
     }
@@ -118,8 +131,9 @@ public sealed class RecipeTests
         Cv2.Circle(img, new Point(180, 170), 100, Scalar.LimeGreen, -1);
         var recipe = new CapRecipe { CapType = CapType.Colored, Contrast = CapContrast.High, CapsColor = 1 };
         var stages = new List<ContourStage>();
-        using var first = new CapContourUtils(recipe).GetCapContour(img, (stage, _) => stages.Add(stage));
-        using var second = new CapContourUtils(recipe with { CapsColor = 255 }).GetCapContour(img);
+        var finder = new ColorOrColorlessCapContourFinder(recipe, (stage, _) => stages.Add(stage));
+        using var first = finder.Find(img);
+        using var second = CapContourFinder.Create(recipe with { CapsColor = 255 }).Find(img);
         Assert.NotNull(first?.Contour);
         Assert.Equal(first.Contour, second?.Contour);
         Assert.Equal(Enum.GetValues<ContourStage>().Where(x => x != ContourStage.Corrected), stages);

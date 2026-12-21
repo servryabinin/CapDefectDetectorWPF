@@ -1,40 +1,104 @@
-using System.Runtime.InteropServices;
+using Inspection.Wpf.Vision.Contours.Helpers;
 using OpenCvSharp;
+using static Inspection.Wpf.Vision.Contours.Helpers.ContourGeometry;
 
-namespace Inspection.Wpf.Vision;
+namespace Inspection.Wpf.Vision.Contours;
 
-/// <summary>Крышка открытой стороной к камере, со светлой вставкой на тёмной ленте.</summary>
-internal static partial class CapSegmenter
+/// <summary>Чёрные крышки. По светлой вставке находим обод и строим силуэт с учётом облоя.</summary>
+internal sealed class BlackCapContourFinder(DarkContourSettings settings) : CapContourFinder
 {
-    private const int Rays = 360;
-    private static readonly double[] Cos = Enumerable.Range(0, Rays).Select(i => Math.Cos(i * Math.PI / 180)).ToArray();
-    private static readonly double[] Sin = Enumerable.Range(0, Rays).Select(i => Math.Sin(i * Math.PI / 180)).ToArray();
-    private static int Round(double v) => (int)Math.Round(v);
-    private static double Sq(double x) => x * x;
-    private static double Radius(RotatedRect e) => (e.Size.Width + e.Size.Height) * 0.25;
-    private static Point Pixel(Point2f c, double r, int a) => new(Round(c.X + r * Cos[a]), Round(c.Y + r * Sin[a]));
-    private static double Q(List<double> vs, double fraction)
+    protected override CapContourResult? FindCore(Mat image)
     {
-        vs.Sort();
-        return vs[Round((vs.Count - 1) * fraction)];
-    }
-
-    private sealed class Samples(Mat g)
-    {
-        public readonly int W = g.Width, H = g.Height;
-        public readonly byte[] Data = Flatten(g);
-        private static byte[] Flatten(Mat g)
+        using var analysis = Analyze(image);
+        if (analysis.Failure != null) return null;
+        return new CapContourResult
         {
-            byte[] data = new byte[g.Width * g.Height];
-            Marshal.Copy(g.Data, data, 0, data.Length);
-            return data;
-        }
-        public bool Inside(Point p) => (uint)p.X < W && (uint)p.Y < H;
-        public int At(Point p) => Data[p.Y * W + p.X];
+            Contour = analysis.Outline,
+            Mask = analysis.Mask.Clone(),
+            Clipped = analysis.Clipped
+        };
     }
 
-    // The light insert remains visible even if a large piece of flash hides part of the rim.
-    private static RotatedRect? FindInsert(Mat g, Samples s, DarkContourSettings cfg, ContourAnalysis result)
+    // Окно настройки отображает пройденные этапы, даже если итоговый контур не найден.
+    public BlackCapAnalysis Analyze(Mat bgr)
+    {
+        var result = new BlackCapAnalysis();
+        try
+        {
+            Process(bgr, settings, result);
+            return result;
+        }
+        catch
+        {
+            result.Dispose();
+            throw;
+        }
+    }
+
+    private static void Process(Mat bgr, DarkContourSettings cfg, BlackCapAnalysis result)
+    {
+        if (bgr.Empty() || bgr.Type() != MatType.CV_8UC3 || Math.Min(bgr.Width, bgr.Height) < 200)
+            throw new ArgumentException("Ожидается исходный кадр BGR, 8 бит на канал, от 200 пикселей по каждой оси.");
+        var g = result.Smoothed;
+        Cv2.CvtColor(bgr, g, ColorConversionCodes.BGR2GRAY);
+        int size = 2 * cfg.BlurRadius + 1;
+        if (size > 1) Cv2.GaussianBlur(g, g, new Size(size, size), cfg.Sigma);
+        var s = new GraySamples(g);
+        result.Insert = FindInsert(g, s, cfg, result);
+        if (result.Insert is not { } insert)
+        {
+            result.Failure = "Вставка не найдена. Проверьте её радиус и сдвиг порогов на этапе 03.";
+            return;
+        }
+        var profile = BlackCapColorModel.MeasureColor(bgr, insert, cfg);
+        result.Contrast = Round(profile.Delta);
+        // Внутри алгоритма чёрных крышек выбираем признак, по которому пластик
+        // лучше отделяется от ленты. Выбранный в рецепте алгоритм при этом сохраняется.
+        bool useColorSignal = profile.Delta >= 11;
+        using var signal = new Mat();
+        using var edge = new Mat();
+        if (useColorSignal)
+        {
+            result.Channel = profile.Label;
+            BlackCapColorModel.MakeSignal(bgr, signal, edge, profile, cfg, size);
+            result.ColorThreshold = Math.Clamp(Round(Math.Clamp(profile.Delta * .42, 10, 52)) - cfg.ThresholdBias, 3, 240);
+        }
+        int edgeThreshold = edge.Empty() ? result.ColorThreshold :
+            Math.Max(6, result.ColorThreshold + Round(.42 * .55 * profile.LowDifference));
+        var rimSamples = useColorSignal ? new GraySamples(edge.Empty() ? signal : edge) : s;
+        if (FitRim(rimSamples, insert, cfg, useColorSignal ? edgeThreshold : null) is not { } fit)
+        {
+            result.Failure = "Обод не найден. Проверьте отношение радиусов и контраст на этапе 04.";
+            return;
+        }
+        var rim = fit.rim;
+        result.Rim = rim;
+        result.Support = fit.support;
+        var c = new Point(Round(rim.Center.X), Round(rim.Center.Y));
+        double r = Radius(rim);
+        var (dark, light) = useColorSignal ? (0, 0) : Thresholds(s, rim);
+        double hole = cfg.HolePercent / 100 * r;
+        var holes = cfg.ExcludeHoles
+            ? DetectHoles(s, rim, useColorSignal ? 14 : dark + 2, hole, useColorSignal && profile.Weight == 0)
+            : [];
+        result.HoleRadius = Round(hole + (useColorSignal ? .035 : .02) * r);
+        result.BeltHoles = holes;
+        using var roi = new Mat(g.Size(), MatType.CV_8UC1, Scalar.Black);
+        Cv2.Circle(roi, c, Round(r * 1.61), Scalar.White, -1);
+        foreach (var p in holes) Cv2.Circle(roi, p, result.HoleRadius, Scalar.Black, -1);
+        if (useColorSignal)
+        {
+            // Камера видит пластик поверх отверстия. Ограничиваем вычитание внешней стороной обода.
+            Cv2.Ellipse(roi, new RotatedRect(rim.Center, new Size2f(rim.Size.Width+3, rim.Size.Height+3),rim.Angle),Scalar.White,-1);
+            BlackCapColorModel.ColorMaterial(g, signal, roi, cfg, result, rim);
+            ThinFlashRecovery.Recover(bgr, profile, rim, cfg, result);
+        }
+        else DarkMaterial(bgr, g, s, roi, cfg, result, rim, dark, light, profile);
+        Finish(s, cfg, result, rim, useColorSignal);
+    }
+
+    // Светлая вставка видна даже тогда, когда крупный облой перекрывает часть обода.
+    private static RotatedRect? FindInsert(Mat g, GraySamples s, DarkContourSettings cfg, BlackCapAnalysis result)
     {
         double scale = Math.Min(s.W, s.H);
         double target = cfg.InsertPercent / 100;
@@ -62,7 +126,7 @@ internal static partial class CapSegmenter
                 if (r / (scale * ratio) is < .145 or > .212 || e.Size.Width < .79 * e.Size.Height) continue;
                 var residuals = new List<double>(c.Length);
                 foreach (var p in c) residuals.Add(Math.Abs(Math.Sqrt(Sq(p.X - e.Center.X) + Sq(p.Y - e.Center.Y)) - r));
-                double score = Q(residuals, .80) + .15 * Math.Abs(target * scale - r);
+                double score = Quantile(residuals, .80) + .15 * Math.Abs(target * scale - r);
                 if (score >= best || score > scale * .014) continue;
                 best = score;
                 anchor = e;
@@ -72,16 +136,8 @@ internal static partial class CapSegmenter
         return anchor;
     }
 
-    private static double Error(RotatedRect e, Point p)
-    {
-        double a = e.Angle * Math.PI / 180, ca = Math.Cos(a), sa = Math.Sin(a);
-        double x = p.X - e.Center.X, y = p.Y - e.Center.Y;
-        return Radius(e) * (Math.Sqrt(Sq((ca * x + sa * y) * 2 / e.Size.Width) + Sq((-sa * x + ca * y) * 2 / e.Size.Height)) - 1);
-    }
-
-    // Fit only the narrow, bright rim supported over many directions. Trim outliers
-    // repeatedly so highlights on the flash cannot drag the estimated rim outward.
-    private static (RotatedRect rim, double support)? FitRim(Samples s, RotatedRect insert, DarkContourSettings cfg, int? colorThreshold)
+    // Блики на облое могут смещать обод наружу. Уточняем положение по нескольким направлениям.
+    private static (RotatedRect rim, double support)? FitRim(GraySamples s, RotatedRect insert, DarkContourSettings cfg, int? colorThreshold)
     {
         var c = insert.Center;
         double r = Radius(insert);
@@ -114,21 +170,21 @@ internal static partial class CapSegmenter
             distances.Add(pick);
         }
         if (hits.Count < .40 * Rays) return null;
-        double median = Q(distances, .5);
+        double median = Quantile(distances, .5);
         var rim = new RotatedRect(c, new Size2f((float)(2 * median), (float)(2 * median)), 0);
         foreach (double tolerance in new[] { .139, .093, .062, .047, .039 })
         {
-            var inliers = hits.Where(p => Math.Abs(Error(rim, p)) <= r * tolerance).ToArray();
+            var inliers = hits.Where(p => Math.Abs(RimDistance(rim, p)) <= r * tolerance).ToArray();
             if (inliers.Length < .32 * Rays) return null;
             rim = Cv2.FitEllipse(inliers);
         }
-        double support = hits.Count(p => Math.Abs(Error(rim, p)) <= .04 * r) / (double)Rays;
+        double support = hits.Count(p => Math.Abs(RimDistance(rim, p)) <= .04 * r) / (double)Rays;
         if (support < .39 || Radius(rim) / r < cfg.RimRatio - .16 || Radius(rim) / r > cfg.RimRatio + .18 || rim.Size.Width < .84 * rim.Size.Height
            || Sq(c.X - rim.Center.X) + Sq(c.Y - rim.Center.Y) > Sq(.18 * r)) return null;
         return (rim, support);
     }
 
-    private static (int dark, int light) Thresholds(Samples s, RotatedRect rim)
+    private static (int dark, int light) Thresholds(GraySamples s, RotatedRect rim)
     {
         var plastic = new List<double>();
         var belt = new List<double>();
@@ -145,13 +201,12 @@ internal static partial class CapSegmenter
                 if (s.Inside(p)) belt.Add(s.At(p));
             }
         }
-        double black = Q(plastic, .25), background = Q(belt, .55);
-        return (Round(black + Math.Clamp((background - black) * .12, 1, 2)), Round(Math.Max(39, Math.Min(95, Q(belt, .90) * 1.48))));
+        double black = Quantile(plastic, .25), background = Quantile(belt, .55);
+        return (Round(black + Math.Clamp((background - black) * .12, 1, 2)), Round(Math.Max(39, Math.Min(95, Quantile(belt, .90) * 1.48))));
     }
 
-    // The belt has a central row of circular holes. A hole can touch the cap.
-    // Match its visible arc and a uniformly dark core before joining components.
-    private static Point[] DetectHoles(Samples s, RotatedRect rim, int dark, double hole, bool reflective)
+    // Отверстие ленты может касаться крышки. Проверяем видимую дугу и тёмную сердцевину.
+    private static Point[] DetectHoles(GraySamples s, RotatedRect rim, int dark, double hole, bool reflective)
     {
         double r = Radius(rim);
         var found = new List<(Point p, double score)>();
@@ -206,80 +261,8 @@ internal static partial class CapSegmenter
         return keep.ToArray();
     }
 
-    public static ContourAnalysis Segment(Mat bgr, DarkContourSettings cfg)
-    {
-        var result = new ContourAnalysis();
-        try
-        {
-            Process(bgr, cfg, result);
-            return result;
-        }
-        catch
-        {
-            result.Dispose();
-            throw;
-        }
-    }
-
-    private static void Process(Mat bgr, DarkContourSettings cfg, ContourAnalysis result)
-    {
-        if (bgr.Empty() || bgr.Type() != MatType.CV_8UC3 || Math.Min(bgr.Width, bgr.Height) < 200)
-            throw new ArgumentException("Ожидается исходный кадр BGR, 8 бит на канал, от 200 пикселей по каждой оси.");
-        var g = result.Smoothed;
-        Cv2.CvtColor(bgr, g, ColorConversionCodes.BGR2GRAY);
-        int size = 2 * cfg.BlurRadius + 1;
-        if (size > 1) Cv2.GaussianBlur(g, g, new Size(size, size), cfg.Sigma);
-        var s = new Samples(g);
-        result.Insert = FindInsert(g, s, cfg, result);
-        if (result.Insert is not { } insert)
-        {
-            result.Failure = "Вставка не найдена. Проверьте её радиус и сдвиг порогов на этапе 03.";
-            return;
-        }
-        var profile = MeasureColor(bgr, insert, cfg);
-        result.Contrast = Round(profile.Delta);
-        bool color = profile.Delta >= 11;
-        using var signal = new Mat();
-        using var edge = new Mat();
-        if (color)
-        {
-            result.Channel = profile.Label;
-            MakeSignal(bgr, signal, edge, profile, cfg, size);
-            result.ColorThreshold = Math.Clamp(Round(Math.Clamp(profile.Delta * .42, 10, 52)) - cfg.ThresholdBias, 3, 240);
-        }
-        int edgeThreshold = edge.Empty() ? result.ColorThreshold :
-            Math.Max(6, result.ColorThreshold + Round(.42 * .55 * profile.LowDifference));
-        if (FitRim(color ? new Samples(edge.Empty() ? signal : edge) : s, insert, cfg, color ? edgeThreshold : null) is not { } fit)
-        {
-            result.Failure = "Обод не найден. Проверьте отношение радиусов и контраст на этапе 04.";
-            return;
-        }
-        var rim = fit.rim;
-        result.Rim = rim;
-        result.Support = fit.support;
-        var c = new Point(Round(rim.Center.X), Round(rim.Center.Y));
-        double r = Radius(rim);
-        var (dark, light) = color ? (0, 0) : Thresholds(s, rim);
-        double hole = cfg.HolePercent / 100 * r;
-        var holes = cfg.ExcludeHoles ? DetectHoles(s, rim, color ? 14 : dark + 2, hole, color && profile.Weight == 0) : [];
-        result.HoleRadius = Round(hole + (color ? .035 : .02) * r);
-        result.BeltHoles = holes;
-        using var roi = new Mat(g.Size(), MatType.CV_8UC1, Scalar.Black);
-        Cv2.Circle(roi, c, Round(r * 1.61), Scalar.White, -1);
-        foreach (var p in holes) Cv2.Circle(roi, p, result.HoleRadius, Scalar.Black, -1);
-        if (color)
-        {
-            // Камера видит пластик поверх отверстия. Ограничиваем вычитание внешней стороной обода.
-            Cv2.Ellipse(roi, new RotatedRect(rim.Center, new Size2f(rim.Size.Width+3, rim.Size.Height+3),rim.Angle),Scalar.White,-1);
-            ColorMaterial(g, signal, roi, cfg, result, rim);
-            RecoverThinFlash(bgr, profile, rim, cfg, result);
-        }
-        else DarkMaterial(bgr, g, s, roi, cfg, result, rim, dark, light, profile);
-        Finish(s, cfg, result, rim, color);
-    }
-
-    private static void DarkMaterial(Mat bgr, Mat g, Samples s, Mat roi, DarkContourSettings cfg, ContourAnalysis result, RotatedRect rim,
-        int dark, int light, Profile profile)
+    private static void DarkMaterial(Mat bgr, Mat g, GraySamples s, Mat roi, DarkContourSettings cfg, BlackCapAnalysis result, RotatedRect rim,
+        int dark, int light, CapColorProfile profile)
     {
         double r = Radius(rim);
         dark = Math.Clamp(Math.Min(dark, 11) + cfg.ThresholdBias, 0, 252);
@@ -288,7 +271,7 @@ internal static partial class CapSegmenter
         using var ink = new Mat();
         using var glints = new Mat();
         Cv2.Threshold(g, ink, dark, 255, ThresholdTypes.BinaryInv);
-        AddDarkColor(bgr, g, ink, profile, rim, cfg);
+        BlackCapColorModel.AddDarkColor(bgr, g, ink, profile, rim, cfg);
         // A textured bright area of the conveyor can exceed the global light
         // threshold. A true specular highlight also rises over its local mean.
         using var local = new Mat();
@@ -332,7 +315,7 @@ internal static partial class CapSegmenter
         Cv2.Ellipse(result.Material, body, Scalar.White, -1);
     }
 
-    private static void Finish(Samples s, DarkContourSettings cfg, ContourAnalysis result, RotatedRect rim, bool color)
+    private static void Finish(GraySamples s, DarkContourSettings cfg, BlackCapAnalysis result, RotatedRect rim, bool useColorSignal)
     {
         double r = Radius(rim);
         var c = new Point(Round(rim.Center.X), Round(rim.Center.Y));
@@ -342,7 +325,7 @@ internal static partial class CapSegmenter
         if (result.ThinFlashRegions > 0) CloseWithMargin(result.Material, ink, close);
         else Cv2.MorphologyEx(result.Material, ink, MorphTypes.Close, close);
         Cv2.MorphologyEx(ink, ink, MorphTypes.Open, open);
-        if (!color)
+        if (!useColorSignal)
         {
             var body = new RotatedRect(rim.Center, new Size2f(rim.Size.Width + 4, rim.Size.Height + 4), rim.Angle);
             foreach (var p in result.BeltHoles) BridgeHole(ink, p, body, Round((cfg.HolePercent / 100 + .044) * Radius(body)));
@@ -377,8 +360,8 @@ internal static partial class CapSegmenter
         result.Clipped = clipped;
         result.Outline = outline;
     }
-    // Infer where an occluded belt hole meets the part from the two neighbouring
-    // columns of the silhouette. Do not cut a full circular bite out of the flash.
+
+    // Восстанавливаем силуэт у отверстия по высоте соседних столбцов маски.
     private static void BridgeHole(Mat ink, Point hole, RotatedRect body, int d)
     {
         int sign = hole.Y > body.Center.Y ? 1 : -1;
@@ -404,10 +387,5 @@ internal static partial class CapSegmenter
                 if ((uint)y < ink.Height) ink.Set(y, hole.X + i, (byte)255);
             }
         }
-    }
-    private static Mat Disk(double radius)
-    {
-        int n = radius <= 0 ? 1 : Math.Max(1, Round(radius)) * 2 + 1;
-        return Cv2.GetStructuringElement(MorphShapes.Ellipse, new Size(n, n));
     }
 }

@@ -1,12 +1,13 @@
 using OpenCvSharp;
+using static Inspection.Wpf.Vision.Contours.Helpers.ContourGeometry;
 
-namespace Inspection.Wpf.Vision;
+namespace Inspection.Wpf.Vision.Contours.Helpers;
 
-internal static partial class CapSegmenter
+internal static class ThinFlashRecovery
 {
     // У тонкой плёнки цветовой сигнал может быть в несколько раз слабее,
     // чем у стенки. Второй проход ищет тот же оттенок за номинальным ободом.
-    private static void RecoverThinFlash(Mat bgr, Profile profile, RotatedRect rim, DarkContourSettings cfg, ContourAnalysis result)
+    public static void Recover(Mat bgr, CapColorProfile profile, RotatedRect rim, DarkContourSettings cfg, BlackCapAnalysis result)
     {
         if (profile.Weight == 0) return;
         int low = profile.Low, high = profile.High, other = 3 - high - low;
@@ -92,7 +93,7 @@ internal static partial class CapSegmenter
         {
             var box = Cv2.BoundingRect(blob);
             if (Math.Max(box.Width, box.Height) < .24 * scale || Cv2.ContourArea(blob) < .012 * Sq(scale)) continue;
-            if (blob.Min(p => Error(rim, p)) > .12 * scale) continue;
+            if (blob.Min(p => RimDistance(rim, p)) > .12 * scale) continue;
             island.SetTo(Scalar.Black);
             Cv2.DrawContours(island, [blob], 0, Scalar.White, -1);
             using var support = new Mat();
@@ -101,7 +102,7 @@ internal static partial class CapSegmenter
 
             // Заполняем разрыв до обода только в направлениях, где есть плёнка.
             // Лучи, не попавшие в этот участок, оставляют прежний силуэт без изменений.
-            var sample = new Samples(island);
+            var sample = new GraySamples(island);
             Point? previous = null;
             var wedge = new Point[] { center, center, center };
             for (int a = 0; a <= Rays; a++)
@@ -126,17 +127,5 @@ internal static partial class CapSegmenter
             Cv2.BitwiseOr(result.Material, island, result.Material);
             result.ThinFlashRegions++;
         }
-    }
-
-    // При обычном замыкании расширенный объект может упереться в край кадра,
-    // и последующая эрозия уже не восстановит узкую чёрную полоску фона.
-    private static void CloseWithMargin(Mat src, Mat dst, Mat kernel)
-    {
-        int pad = kernel.Width;
-        using var padded = new Mat();
-        Cv2.CopyMakeBorder(src, padded, pad, pad, pad, pad, BorderTypes.Replicate);
-        Cv2.MorphologyEx(padded, padded, MorphTypes.Close, kernel);
-        using var middle = new Mat(padded, new Rect(pad, pad, src.Width, src.Height));
-        middle.CopyTo(dst);
     }
 }

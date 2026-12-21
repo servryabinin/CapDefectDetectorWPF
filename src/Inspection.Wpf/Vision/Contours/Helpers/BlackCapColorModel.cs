@@ -1,19 +1,13 @@
 using OpenCvSharp;
+using static Inspection.Wpf.Vision.Contours.Helpers.ContourGeometry;
 
-namespace Inspection.Wpf.Vision;
+namespace Inspection.Wpf.Vision.Contours.Helpers;
 
-internal static partial class CapSegmenter
+internal static class BlackCapColorModel
 {
     // Координаты образцов берём относительно найденной вставки, а не центра кадра.
     // Медиана подавляет печать, блики, отверстия ленты и локальные выступы.
-    private readonly record struct Profile(int High, int Low, double Weight, double Offset, double Delta,
-        double LowBelt, double LowDifference, double[] Belt, double[] Wall)
-    {
-        public string Label => Weight == 0 ? Channel(High) : $"{Channel(High)} − {Channel(Low)}";
-        private static string Channel(int c) => c switch { 0 => "B", 1 => "G", _ => "R" };
-    }
-
-    private static Profile MeasureColor(Mat bgr, RotatedRect insert, DarkContourSettings cfg)
+    public static CapColorProfile MeasureColor(Mat bgr, RotatedRect insert, DarkContourSettings cfg)
     {
         double radius = Radius(insert) * cfg.RimRatio;
         double[] Sample(double[] distances)
@@ -32,7 +26,7 @@ internal static partial class CapSegmenter
                 r.Add(v.Item2);
             }
             if (b.Count < 20) return [0, 0, 0];
-            return [Q(b, .5), Q(g, .5), Q(r, .5)];
+            return [Quantile(b, .5), Quantile(g, .5), Quantile(r, .5)];
         }
         var cap = Sample([.74, .78, .82, .86]);
         var belt = Sample([1.16, 1.22, 1.28, 1.34]);
@@ -46,7 +40,7 @@ internal static partial class CapSegmenter
     // У тёмного пластика и затенённой ленты яркость иногда совпадает.
     // Исключаем общую для трёх каналов яркость и измеряем сдвиг оттенка от
     // ленты к пластику. Нулю соответствует лента, единице — образец пластика.
-    private static void AddDarkColor(Mat bgr, Mat gray, Mat ink, Profile profile, RotatedRect rim, DarkContourSettings cfg)
+    public static void AddDarkColor(Mat bgr, Mat gray, Mat ink, CapColorProfile profile, RotatedRect rim, DarkContourSettings cfg)
     {
         // Пересчитываем оттенок по всей стенке уже после точной локализации обода.
         // При разнице в 3–5 единиц сдвиг узкого кольца выборки меняет результат.
@@ -86,7 +80,7 @@ internal static partial class CapSegmenter
         Cv2.BitwiseOr(ink, score, ink);
     }
 
-    private static void MakeSignal(Mat bgr, Mat signal, Mat edge, Profile profile, DarkContourSettings cfg, int size)
+    public static void MakeSignal(Mat bgr, Mat signal, Mat edge, CapColorProfile profile, DarkContourSettings cfg, int size)
     {
         using var high = new Mat();
         using var low = new Mat();
@@ -103,7 +97,7 @@ internal static partial class CapSegmenter
         }
     }
 
-    private static void ColorMaterial(Mat gray, Mat signal, Mat roi, DarkContourSettings cfg, ContourAnalysis result, RotatedRect rim)
+    public static void ColorMaterial(Mat gray, Mat signal, Mat roi, DarkContourSettings cfg, BlackCapAnalysis result, RotatedRect rim)
     {
         double r = Radius(rim);
         using var seed = new Mat();

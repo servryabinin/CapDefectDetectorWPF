@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Windows.Media.Imaging;
 using Inspection.Wpf.Vision;
+using Inspection.Wpf.Vision.Contours;
 using OpenCvSharp;
 
 namespace Inspection.Wpf.RecipeStudio;
@@ -37,13 +38,13 @@ internal sealed class FramePreview
             "Внешний контур крышки"
         };
         var timer = Stopwatch.StartNew();
-        var contours = new CapContourUtils(recipe);
-        using var result = contours.GetCapContour(source, (stage, mat) =>
+        var finder = new ColorOrColorlessCapContourFinder(recipe, (stage, mat) =>
         {
             timer.Stop();
             view.Add((int)stage, mat, captions[(int)stage]);
             timer.Start();
         });
+        using var result = finder.Find(source);
         timer.Stop();
         view.Milliseconds = timer.Elapsed.TotalMilliseconds;
         if (result?.Contour is not { Length: >= 5 } points)
@@ -61,7 +62,7 @@ internal sealed class FramePreview
     private static FramePreview Dark(Mat source, DarkContourSettings settings)
     {
         long start = Stopwatch.GetTimestamp();
-        using var a = CapSegmenter.Segment(source, settings);
+        using var a = new BlackCapContourFinder(settings).Analyze(source);
         var view = new FramePreview { Milliseconds = Stopwatch.GetElapsedTime(start).TotalMilliseconds, Warning = a.Clipped || a.Failure != null };
         double gain = settings.Gain;
         view.Add(0, source, $"{source.Width} × {source.Height} пикс.  ·  BGR, 8 бит на канал");

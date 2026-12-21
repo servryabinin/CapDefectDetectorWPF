@@ -1,8 +1,8 @@
 using OpenCvSharp;
 
-namespace Inspection.Wpf.Vision;
+namespace Inspection.Wpf.Vision.Contours.Helpers;
 
-internal sealed class ContourAnalysis : IDisposable
+internal sealed class BlackCapAnalysis : IDisposable
 {
     // Матрицы принадлежат одному запуску. При неудаче остаются пройденные этапы.
     public Mat Smoothed { get; } = new();

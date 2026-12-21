@@ -1,6 +1,6 @@
 using OpenCvSharp;
 
-namespace Inspection.Wpf.Vision;
+namespace Inspection.Wpf.Vision.Contours.Helpers;
 
 internal sealed class CapContourResult : IDisposable
 {
