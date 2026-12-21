@@ -47,11 +47,11 @@
                                                     </Border>
                                                     <Border x:Name="ValueCell" Grid.Column="1" BorderBrush="#7A7A7A" BorderThickness="0,0,0,1" Padding="2">
                                                         <Grid>
-                                                            <controls:NumericInput x:Name="NumberEditor" FontWeight="Normal"
+                                                            <controls:NumericInput x:Name="NumberEditor" FontWeight="Normal" AllowAlternateDecimalSeparator="True"
                                                                             Text="{Binding NumericText, UpdateSourceTrigger=PropertyChanged}"
                                                                             Minimum="{Binding Minimum}" Maximum="{Binding Maximum}" Increment="{Binding Increment}"
                                                                             VerticalContentAlignment="Center" Margin="1" Visibility="Collapsed"/>
-                                                            <ComboBox x:Name="ChoiceEditor" FontWeight="Normal"
+                                                            <ComboBox x:Name="ChoiceEditor" FontWeight="Normal" IsEnabled="{Binding Enabled}"
                                                                             ItemsSource="{Binding Choices}" DisplayMemberPath="Label" SelectedValuePath="Value"
                                                                             SelectedValue="{Binding SelectedValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                                             VerticalContentAlignment="Center" Margin="1" Visibility="Collapsed"/>

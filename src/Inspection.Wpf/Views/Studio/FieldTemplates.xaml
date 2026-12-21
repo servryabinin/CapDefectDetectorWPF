@@ -2,6 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:controls="clr-namespace:Inspection.Wpf.Controls"
                     xmlns:vm="clr-namespace:Inspection.Wpf.ViewModels">
+    <!-- Also used by the recipe table in the main window. -->
     <DataTemplate DataType="{x:Type vm:RecipeNumber}">
         <controls:NumericInput Minimum="{Binding Minimum}" Maximum="{Binding Maximum}" Increment="{Binding Increment}"
             AllowAlternateDecimalSeparator="True"

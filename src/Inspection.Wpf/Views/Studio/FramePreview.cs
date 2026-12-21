@@ -1,18 +1,41 @@
 using System.Diagnostics;
 using System.Windows.Media.Imaging;
+using Inspection.Wpf.Settings;
 using Inspection.Wpf.Vision;
 using Inspection.Wpf.Vision.Contours;
 using OpenCvSharp;
 
-namespace Inspection.Wpf.RecipeStudio;
+namespace Inspection.Wpf.Studio;
 
-internal sealed class FramePreview
+internal sealed class FramePreview(int count = 8)
 {
-    internal BitmapSource?[] Pictures { get; } = new BitmapSource?[8];
-    internal string?[] Captions { get; } = new string?[8];
+    internal BitmapSource?[] Pictures { get; } = new BitmapSource?[count];
+    internal string?[] Captions { get; } = new string?[count];
     internal double Milliseconds { get; private set; }
     internal bool Warning { get; private set; }
     internal string Status { get; private set; } = "";
+
+    internal bool? HasDefect { get; private set; }
+
+    internal static FramePreview RunDetector(BitmapSource input, CapRecipe recipe, DefectSettings settings,
+        DefectType detector, DetectorStage[] order)
+    {
+        using var source = VisionImages.Read(input);
+        var view = new FramePreview(order.Length);
+        var timer = Stopwatch.StartNew();
+        var found = InspectionProcessor.Inspect(source, recipe, settings, [detector], _ => { },
+            (stage, image, caption) =>
+            {
+                timer.Stop();
+                view.Add(Array.IndexOf(order, stage), image, caption);
+                timer.Start();
+            });
+        timer.Stop();
+        view.Milliseconds = timer.Elapsed.TotalMilliseconds;
+        view.HasDefect = found.Count != 0;
+        view.Status = found.Count == 0 ? "OK  ·  Дефект не обнаружен" : $"NG  ·  {EnumHelper.Description(detector)}";
+        return view;
+    }
 
     internal static FramePreview Run(BitmapSource input, CapRecipe recipe)
     {

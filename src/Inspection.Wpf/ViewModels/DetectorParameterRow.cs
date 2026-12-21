@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
+using Inspection.Wpf.Controls;
 
 namespace Inspection.Wpf.ViewModels;
 
@@ -10,6 +11,7 @@ internal sealed class DetectorParameterRow : INotifyPropertyChanged
     private readonly Func<object?>? getValue;
     private readonly Action<object?>? setValue;
     private readonly Action? changed;
+    private readonly Func<bool>? enabled;
     private string? numericText;
     private object? selectedValue;
     private bool booleanValue;
@@ -17,13 +19,14 @@ internal sealed class DetectorParameterRow : INotifyPropertyChanged
     private DetectorParameterRow(string name, bool isCategory, Func<object?>? getValue,
         Action<object?>? setValue, Action? changed, bool isNumeric, bool isChoice, bool isBoolean,
         decimal minimum, decimal maximum, decimal increment, IReadOnlyList<DetectorParameterChoice> choices,
-        ICommand? editCommand)
+        ICommand? editCommand, Func<bool>? enabled = null)
     {
         Name = name;
         IsCategory = isCategory;
         this.getValue = getValue;
         this.setValue = setValue;
         this.changed = changed;
+        this.enabled = enabled;
         IsNumeric = isNumeric;
         IsChoice = isChoice;
         IsBoolean = isBoolean;
@@ -41,6 +44,7 @@ internal sealed class DetectorParameterRow : INotifyPropertyChanged
     public bool IsNumeric { get; }
     public bool IsChoice { get; }
     public bool IsBoolean { get; }
+    public bool Enabled => enabled?.Invoke() ?? true;
     public decimal Minimum { get; }
     public decimal Maximum { get; }
     public decimal Increment { get; }
@@ -69,7 +73,7 @@ internal sealed class DetectorParameterRow : INotifyPropertyChanged
         get => selectedValue;
         set
         {
-            if (!IsChoice || Equals(selectedValue, value))
+            if (!IsChoice || !Enabled || value is null || Equals(selectedValue, value))
                 return;
             selectedValue = value;
             setValue!(value);
@@ -92,6 +96,14 @@ internal sealed class DetectorParameterRow : INotifyPropertyChanged
         }
     }
 
+    public void Validate()
+    {
+        if (!IsNumeric) return;
+        if (!NumericInput.TryReadDecimal(NumericText, out var number) || number < Minimum || number > Maximum ||
+            !TryConvertNumber(NumericText, getValue!(), out _))
+            throw new FormatException($"«{Name}». Введите значение от {Minimum} до {Maximum}.");
+    }
+
     public void RefreshValue()
     {
         if (IsNumeric)
@@ -103,6 +115,7 @@ internal sealed class DetectorParameterRow : INotifyPropertyChanged
         OnPropertyChanged(nameof(NumericText));
         OnPropertyChanged(nameof(SelectedValue));
         OnPropertyChanged(nameof(BooleanValue));
+        OnPropertyChanged(nameof(Enabled));
     }
 
     public static DetectorParameterRow Category(string name, ICommand command) =>
@@ -118,16 +131,16 @@ internal sealed class DetectorParameterRow : INotifyPropertyChanged
             0, 0, 0, [], null);
 
     public static DetectorParameterRow Choice<T>(string name, Func<T> get, Action<T> set,
-        IEnumerable<DetectorParameterChoice> choices, Action changed) where T : struct, Enum =>
+        IEnumerable<DetectorParameterChoice> choices, Action changed, Func<bool>? enabled = null) where T : struct, Enum =>
         new(name, false, () => get(), value => set((T)value!), changed, false, true, false,
-            0, 0, 0, choices.ToArray(), null);
+            0, 0, 0, choices.ToArray(), null, enabled);
 
     private static bool TryConvertNumber(string text, object? current, out object? converted)
     {
         converted = null;
         var type = current?.GetType();
-        if (type == typeof(double) && double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out var dbl))
-            converted = dbl;
+        if (type == typeof(double) && NumericInput.TryReadDecimal(text, out var number))
+            converted = (double)number;
         else if (type == typeof(int) && int.TryParse(text, NumberStyles.Integer, CultureInfo.CurrentCulture, out var integer))
             converted = integer;
         else if (type == typeof(byte) && byte.TryParse(text, NumberStyles.Integer, CultureInfo.CurrentCulture, out var octet))
@@ -139,4 +152,7 @@ internal sealed class DetectorParameterRow : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 }
 
-internal sealed record DetectorParameterChoice(object Value, string Label);
+internal sealed record DetectorParameterChoice(object Value, string Label)
+{
+    public string ShortLabel => Label.Split(" (")[0];
+}

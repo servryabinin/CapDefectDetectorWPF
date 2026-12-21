@@ -1,181 +1,50 @@
-using System.ComponentModel;
-using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using Inspection.Wpf.Settings;
+using Inspection.Wpf.Studio;
 using Inspection.Wpf.Vision;
-using Microsoft.Win32;
-using OpenCvSharp;
 
 namespace Inspection.Wpf.ViewModels;
 
-internal sealed class DetectorEditor : INotifyPropertyChanged
+internal sealed class DetectorEditor(DefectType type, CapRecipe recipe, DefectSettings draft,
+    BitmapSource? input, Func<Task<BitmapSource>> captureImage) : StudioEditor(input, captureImage)
 {
-    public sealed record Choice<T>(T Value, string Label);
-    private readonly CapRecipe recipe;
-    private readonly DefectSettings draft;
-    private readonly Func<Task<BitmapSource>> captureImage;
-    private bool grabbing;
-    private BitmapSource? input;
-    private long revision;
-    private bool closed;
+    private DetectorStep[] steps = [];
+    public DefectType Type { get; } = type;
+    public override string Heading => EnumHelper.Description(Type);
+    public override string Title => $"Настройка детектора — {Heading}";
+    public override string InputTitle => "Кадр из тестирования";
 
-    public DetectorEditor(DefectType type, CapRecipe recipe, DefectSettings draft, BitmapSource? input, Func<Task<BitmapSource>> captureImage)
+    public override StudioStep[] CreateSteps(Action changed)
     {
-        Type = type;
-        this.recipe = recipe;
-        this.draft = draft;
-        this.input = input;
-        this.captureImage = captureImage;
-        LoadCamera = new AsyncCommand(LoadCameraAsync, () => !closed && !grabbing);
-        LoadImage = new AsyncCommand(LoadAsync, () => !closed);
+        steps = DetectorParameters.Create(Type, () => draft, changed);
+        return steps.Select(s => new StudioStep(s.Header, s.Fields, "DetectorParameter")).ToArray();
     }
 
-    public event PropertyChangedEventHandler? PropertyChanged;
-    public DefectType Type { get; }
-    public string Title => $"Настройка параметров · {EnumHelper.Description(Type)}";
-    public string Status { get; private set; } = "";
-    public bool HasResult => Status is "OK" or "NG";
-    public string Error { get; private set; } = "";
-    public ICommand LoadImage { get; }
-    public AsyncCommand LoadCamera { get; }
-    public StageImages Stages { get; private set; } = new(new());
-    public AdaptiveThresholdTypes[] AdaptiveTypes { get; } = Enum.GetValues<AdaptiveThresholdTypes>();
-    public ThresholdTypes[] ThresholdTypes { get; } = [OpenCvSharp.ThresholdTypes.Binary, OpenCvSharp.ThresholdTypes.BinaryInv];
-    public MorphTypes[] MorphTypes { get; } = Enum.GetValues<MorphTypes>();
-    public MorphShapes[] MorphShapes { get; } = Enum.GetValues<MorphShapes>();
-    public IReadOnlyList<Choice<CapType>> CapTypes { get; } = EnumHelper.Values<CapType>()
-        .Select(item => new Choice<CapType>(item.Value, item.Label)).ToArray();
-    public IReadOnlyList<Choice<CapContrast>> Contrasts { get; } = EnumHelper.Values<CapContrast>()
-        .Select(item => new Choice<CapContrast>(item.Value, item.Label)).ToArray();
-    public bool CanChooseContrast => ((UnderfillDefectSettings)Parameters).CapType == CapType.Colored;
-    public CapType SelectedUnderfillCapType
+    public override void Reset()
     {
-        get => ((UnderfillDefectSettings)Parameters).CapType;
-        set
+        switch (Type)
         {
-            var underfill = (UnderfillDefectSettings)Parameters;
-            if (underfill.CapType == value) return;
-            underfill.CapType = value;
-            if (value != CapType.Colored) underfill.Contrast = CapContrast.Unspecified;
-            PropertyChanged?.Invoke(this, new(nameof(SelectedUnderfillCapType)));
-            PropertyChanged?.Invoke(this, new(nameof(SelectedUnderfillContrast)));
-            PropertyChanged?.Invoke(this, new(nameof(CanChooseContrast)));
-        }
-    }
-    public CapContrast SelectedUnderfillContrast
-    {
-        get => ((UnderfillDefectSettings)Parameters).Contrast;
-        set
-        {
-            if (!CanChooseContrast) return;
-            ((UnderfillDefectSettings)Parameters).Contrast = value;
-            PropertyChanged?.Invoke(this, new(nameof(SelectedUnderfillContrast)));
-        }
-    }
-    public object Parameters => Type switch
-    {
-        DefectType.Ovality => draft.Ovality,
-        DefectType.Inclusion => draft.Inclusion,
-        DefectType.Paint => draft.Paint,
-        DefectType.Obloy => draft.Obloy,
-        DefectType.Underfill => draft.Underfill,
-        _ => throw new ArgumentOutOfRangeException(nameof(Type))
-    };
-
-    private async Task LoadCameraAsync()
-    {
-        grabbing = true;
-        LoadCamera.Refresh();
-        try
-        {
-            input = await captureImage();
-            await RefreshAsync();
-        }
-        catch (Exception ex) { Report(ex.Message); }
-        finally
-        {
-            grabbing = false;
-            LoadCamera.Refresh();
+            case DefectType.Ovality: draft.Ovality = new(); break;
+            case DefectType.Inclusion: draft.Inclusion = new(); break;
+            case DefectType.Paint: draft.Paint = new(); break;
+            case DefectType.Obloy: draft.Obloy = new(); break;
+            case DefectType.Underfill: draft.Underfill = new(); break;
+            default: throw new ArgumentOutOfRangeException(nameof(Type));
         }
     }
 
-    private Task LoadAsync()
+    public override void Validate()
     {
-        var dialog = new OpenFileDialog { Filter = "Изображения|*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff" };
-        if (dialog.ShowDialog() != true)
-            return Task.CompletedTask;
-        try
-        {
-            input = VisionImages.Frozen(BitmapFrame.Create(new Uri(dialog.FileName),
-                BitmapCreateOptions.None, BitmapCacheOption.OnLoad));
-            return RefreshAsync();
-        }
-        catch (Exception ex)
-        {
-            Report(ex.Message);
-            return Task.CompletedTask;
-        }
+        foreach (var step in steps)
+            foreach (var field in step.Fields)
+                field.Validate();
+        InspectionProcessor.Validate(draft, [Type]);
     }
 
-    public void Validate() => InspectionProcessor.Validate(draft, [Type]);
-
-    public void Close()
+    public override Func<FramePreview> PreparePreview(BitmapSource frame)
     {
-        closed = true;
-        revision++;
-    }
-
-    public void Report(string message)
-    {
-        revision++;
-        Error = message;
-        Notify();
-    }
-
-    public async Task RefreshAsync()
-    {
-        if (closed || input is not { } image)
-            return;
-        long request = ++revision;
-        try
-        {
-            Validate();
-            var snapshot = JsonSettings.Clone(draft);
-            var (views, failed) = await Task.Run(() =>
-            {
-                using var mat = VisionImages.Read(image);
-                var views = new Dictionary<string, BitmapSource>();
-                var result = InspectionProcessor.Inspect(mat, recipe, snapshot, [Type], _ => { },
-                    (name, stage) => views[name] = VisionImages.Write(stage));
-                return (views, result.Count > 0);
-            });
-            if (request != revision || closed)
-                return;
-            Stages = new(views);
-            Status = failed ? "NG" : "OK";
-            Error = "";
-        }
-        catch (Exception ex)
-        {
-            if (request != revision || closed)
-                return;
-            Stages = new(new() { ["Оригинал"] = image });
-            Status = "";
-            Error = ex.Message;
-        }
-        Notify();
-    }
-
-    public sealed class StageImages(Dictionary<string, BitmapSource> images)
-    {
-        public BitmapSource? this[string key] => images.GetValueOrDefault(key);
-    }
-
-    private void Notify()
-    {
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Stages)));
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Status)));
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasResult)));
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Error)));
+        var snapshot = JsonSettings.Clone(draft);
+        var order = steps.Select(s => s.Stage).ToArray();
+        return () => FramePreview.RunDetector(frame, recipe, snapshot, Type, order);
     }
 }

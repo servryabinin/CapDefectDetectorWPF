@@ -3,7 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 
-namespace Inspection.Wpf.RecipeStudio;
+namespace Inspection.Wpf.Studio;
 
 public partial class PreviewWindow : Window
 {

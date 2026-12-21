@@ -8,20 +8,18 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Inspection.Wpf.Controls;
 using Inspection.Wpf.Logging;
-using Inspection.Wpf.Settings;
 using Inspection.Wpf.ViewModels;
-using Inspection.Wpf.Vision;
 using Microsoft.Win32;
 
-namespace Inspection.Wpf.RecipeStudio;
+namespace Inspection.Wpf.Studio;
 
-public partial class RecipeStudioWindow : Window
+public partial class StudioWindow : Window
 {
     private static readonly string[] Extensions = [".bmp", ".png", ".jpg", ".jpeg", ".tif", ".tiff"];
     private readonly DispatcherTimer debounce = new() { Interval = TimeSpan.FromMilliseconds(160) };
     private readonly SemaphoreSlim worker = new(1, 1);
-    private readonly RecipeEditor editor;
-    private readonly StageCard[] stages = new StageCard[8];
+    private readonly StudioEditor editor;
+    private StageCard[] stages = [];
     private string[] files = [];
     private string? archive;
     private int index;
@@ -29,11 +27,12 @@ public partial class RecipeStudioWindow : Window
     private int sourceRevision;
     public RoutedCommand ZoomCommand { get; } = new();
 
-    internal RecipeStudioWindow(RecipeEditor editor)
+    internal StudioWindow(StudioEditor editor)
     {
         this.editor = editor;
         InitializeComponent();
-        Title = $"Контур крышки — {EnumHelper.Description(editor.Draft.Algorithm)}";
+        Title = editor.Title;
+        Heading.Text = editor.Heading;
         CommandBindings.Add(new CommandBinding(ZoomCommand, (_, e) =>
         {
             if (e.Parameter is StageCard { Picture: not null } card)
@@ -42,54 +41,47 @@ public partial class RecipeStudioWindow : Window
         BuildCards();
         debounce.Tick += (_, _) => { debounce.Stop(); _ = CalculateAsync(); };
         Closed += (_, _) => { debounce.Stop(); revision++; sourceRevision++; };
-        if (editor.Input != null) SetSingleImage(editor.Input, "Кадр из рецепта");
+        if (editor.Input != null) SetSingleImage(editor.Input, editor.InputTitle);
     }
 
     private void BuildCards()
     {
-        var parameters = new RecipeParameters(editor.Draft, OptionChanged);
-        bool dark = editor.Draft.Algorithm == RecipeAlgorithm.Dark;
-        var fields = dark ? parameters.Dark : parameters.Color;
-        string[] titles = dark
-            ? ["Исходное изображение", "Сглаживание", "Светлая вставка", "Обод крышки",
-               "Отверстия ленты", "Пластик и блики", "Бинарная маска", "Контур крышки"]
-            : ["Исходное изображение", "Насыщенность", "Коррекция цвета", "Сглаживание",
-               "Бинаризация", "Дилатация", "Эрозия и сглаживание", "Контур крышки"];
+        var steps = editor.CreateSteps(OptionChanged);
         Cards.Children.Clear();
-        for (int i = 0; i < stages.Length; i++)
+        Grid.SetIsSharedSizeScope(Cards, editor is RecipeEditor);
+        stages = new StageCard[steps.Length];
+        for (int i = 0; i < steps.Length; i++)
         {
-            int number = i + 1;
-            var options = new ItemsControl
-            {
-                ItemTemplate = (DataTemplate)FindResource(!dark && number == 1 ? "ColorSelection" : "StageParameter"),
-                ItemsSource = fields.Where(x => x.Stage == number).ToArray()
-            };
+            var step = steps[i];
             var content = new StackPanel();
-            content.Children.Add(options);
-            string? hint = (dark, number) switch
+            content.Children.Add(new ItemsControl
             {
-                (true, 1) => "Только для просмотра",
-                (true, 8) => "Допуск не меняет контур",
-                (false, 5) => "Порог рассчитывается автоматически",
-                _ => null
-            };
-            if (hint != null) content.Children.Add(new TextBlock
+                ItemTemplate = (DataTemplate)FindResource(step.Template),
+                ItemsSource = step.Fields
+            });
+            if (step.Hint != null) content.Children.Add(new TextBlock
             {
-                Text = hint, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Muted"),
+                Text = step.Hint, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Muted"),
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 5, 0, 0)
             });
             stages[i] = new StageCard
             {
-                Header = titles[i], Tag = number.ToString("00"), Margin = new Thickness(5), Content = content
+                Header = step.Header, Tag = (i + 1).ToString("00"), Margin = new Thickness(5),
+                Content = step.Fields.Count > 0 || step.Hint != null ? content : null
             };
             Cards.Children.Add(stages[i]);
         }
+        ArrangeCards(Viewport.ActualWidth);
     }
 
-    private void ViewportChanged(object sender, SizeChangedEventArgs e)
+    private void ViewportChanged(object sender, SizeChangedEventArgs e) => ArrangeCards(e.NewSize.Width);
+
+    private void ArrangeCards(double width)
     {
-        Cards.Columns = e.NewSize.Width < 1130 ? 2 : 4;
-        Cards.MinHeight = Cards.Columns == 2 ? 1240 : 552;
+        int columns = stages.Length == 8 ? 4 : 3;
+        Cards.Columns = stages.Length == 3 || width >= columns * 290 ? columns : 2;
+        int rows = (stages.Length + Cards.Columns - 1) / Cards.Columns;
+        Cards.MinHeight = rows * 276;
     }
 
     private void OpenImage(object sender, RoutedEventArgs e)
@@ -207,12 +199,12 @@ public partial class RecipeStudioWindow : Window
             var image = await editor.CaptureAsync();
             if (request != sourceRevision) return;
             SetSingleImage(image, "Кадр с камеры");
-            SystemLog.Info("Рецепт", "Получен кадр с камеры для настройки контура");
+            SystemLog.Info(editor.Heading, "Получен кадр с камеры для настройки параметров");
         }
         catch (Exception ex)
         {
             if (request == sourceRevision) SetStatus(ex.GetBaseException().Message, true);
-            SystemLog.Error("Рецепт", "Не удалось получить кадр с камеры", ex);
+            SystemLog.Error(editor.Heading, "Не удалось получить кадр с камеры", ex);
         }
         finally
         {
@@ -243,6 +235,8 @@ public partial class RecipeStudioWindow : Window
     {
         editor.Reset();
         BuildCards();
+        if (editor.Input is null)
+            SetStatus("Восстановлены параметры по умолчанию.");
         _ = CalculateAsync();
     }
 
@@ -275,7 +269,7 @@ public partial class RecipeStudioWindow : Window
         try
         {
             NumericInput.ValidateVisibleValues(Cards);
-            InspectionProcessor.Validate(editor.Draft);
+            editor.Validate();
             return true;
         }
         catch (Exception ex) when (ex is ArgumentException or FormatException)
@@ -312,7 +306,6 @@ public partial class RecipeStudioWindow : Window
         int request = ++revision;
         Recalculate.IsEnabled = true;
         if (!ValidateFields()) return;
-        var snapshot = editor.Draft with { };
         SetStatus("Обработка кадра…");
         Elapsed.Text = "— мс";
         Recalculate.IsEnabled = false;
@@ -320,7 +313,8 @@ public partial class RecipeStudioWindow : Window
         try
         {
             if (request != revision) return;
-            var preview = await Task.Run(() => FramePreview.Run(input, snapshot));
+            var process = editor.PreparePreview(input);
+            var preview = await Task.Run(process);
             if (request != revision) return;
             for (int i = 0; i < stages.Length; i++)
             {
@@ -329,6 +323,12 @@ public partial class RecipeStudioWindow : Window
             }
             Elapsed.Text = $"{preview.Milliseconds:F2} мс";
             SetStatus(preview.Status, preview.Warning);
+            if (preview.HasDefect is bool defect)
+            {
+                var brush = defect ? Brushes.Firebrick : Brushes.ForestGreen;
+                Status.Foreground = brush;
+                stages[^1].CaptionBrush = brush;
+            }
         }
         catch (Exception ex)
         {

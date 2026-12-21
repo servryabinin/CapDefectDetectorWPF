@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using Inspection.Wpf.Equipment;
+using Inspection.Wpf.Studio;
 using Inspection.Wpf.Controls;
 using Inspection.Wpf.ViewModels;
 using Inspection.Wpf.Logging;
@@ -20,8 +21,8 @@ public partial class MainWindow : Window
         model = new MainViewModel(equipment,
             () => new CameraConnectionWindow(equipment) { Owner = this }.ShowDialog(),
             () => new ControllerConnectionWindow(equipment) { Owner = this }.ShowDialog(),
-            editor => new DetectorWindow(editor) { Owner = this }.ShowDialog() == true,
-            editor => new RecipeStudio.RecipeStudioWindow(editor) { Owner = this }.ShowDialog() == true,
+            editor => new StudioWindow(editor) { Owner = this }.ShowDialog() == true,
+            editor => new StudioWindow(editor) { Owner = this }.ShowDialog() == true,
             () => NumericInput.ValidateVisibleValues(this),
             value =>
             {

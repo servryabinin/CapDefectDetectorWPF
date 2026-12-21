@@ -1,6 +1,6 @@
-<Window x:Class="Inspection.Wpf.RecipeStudio.RecipeStudioWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:Inspection.Wpf.RecipeStudio"
-        Title="Настройка контура крышки" Icon="/Inspection.Wpf;component/Assets/cap.ico" Width="1450" Height="900" MinWidth="840" MinHeight="530"
+<Window x:Class="Inspection.Wpf.Studio.StudioWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:Inspection.Wpf.Studio"
+        Title="Настройка параметров" Icon="/Inspection.Wpf;component/Assets/cap.ico" Width="1450" Height="900" MinWidth="840" MinHeight="530"
         WindowStartupLocation="CenterScreen" WindowState="Maximized" Background="#F0F4F9" FontFamily="Segoe UI" FontSize="13"
         UseLayoutRounding="True" AllowDrop="True" PreviewDragOver="DragFile" PreviewDrop="DropFile" PreviewKeyDown="KeyPressed">
     <Window.Resources>
@@ -36,7 +36,7 @@
                         <Path Data="M 0 0 L 7 6 L 0 12" Stroke="White" StrokeThickness="2"/>
                     </Button>
                 </StackPanel>
-                <TextBlock Text="Контур крышки" Foreground="White" FontWeight="SemiBold" FontSize="18" VerticalAlignment="Center"/>
+                <TextBlock x:Name="Heading" Foreground="White" FontWeight="SemiBold" FontSize="18" VerticalAlignment="Center"/>
                 <Border Width="1" Height="24" Background="#6599DE" Margin="18,0"/>
                 <TextBlock x:Name="FileTitle" Text="Изображение не выбрано" Foreground="#E2EEFF" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
             </DockPanel>
@@ -56,7 +56,7 @@
                     <Button Content="Отмена" MinWidth="90" Margin="8,0,0,0" IsCancel="True"/>
                 </StackPanel>
                 <Border DockPanel.Dock="Right" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0" Padding="18,0,6,0" VerticalAlignment="Center">
-                    <StackPanel MinWidth="120" ToolTip="Время одного запуска алгоритма до построения контура. Чтение файла и отрисовка не входят.">
+                    <StackPanel MinWidth="120" ToolTip="Время обработки кадра с текущими параметрами. Чтение файла и вывод карточек не входят.">
                         <TextBlock Text="Время обработки кадра" Foreground="{StaticResource Muted}" FontSize="12"/>
                         <TextBlock x:Name="Elapsed" Text="— мс" Foreground="{StaticResource Blue}" FontWeight="SemiBold" FontSize="20"/>
                     </StackPanel>

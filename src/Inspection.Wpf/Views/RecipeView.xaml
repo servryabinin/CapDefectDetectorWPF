@@ -9,7 +9,7 @@
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="RecipeStudio/FieldTemplates.xaml"/>
+                <ResourceDictionary Source="Studio/FieldTemplates.xaml"/>
             </ResourceDictionary.MergedDictionaries>
             <Style x:Key="SectionHeader" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                 <Setter Property="Foreground" Value="#0455BF"/>

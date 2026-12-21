@@ -1,4 +1,4 @@
-<Window x:Class="Inspection.Wpf.RecipeStudio.PreviewWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+<Window x:Class="Inspection.Wpf.Studio.PreviewWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Icon="/Inspection.Wpf;component/Assets/cap.ico" Width="870" Height="820"
         MinWidth="580" MinHeight="460" WindowStartupLocation="CenterOwner" Background="#F4F7FA"
         UseLayoutRounding="True" FontFamily="Segoe UI" FontSize="13" PreviewKeyDown="KeyPressed">
