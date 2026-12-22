@@ -1,5 +1,7 @@
 using System.Threading.Channels;
 using Inspection.Camera;
+using Inspection.Wpf.Equipment;
+using Inspection.Wpf.Logging;
 using Inspection.Wpf.Vision;
 using Xunit;
 
@@ -147,8 +149,9 @@ public sealed class InspectionFrameTests
         var monitor = new FrameSequenceMonitor(Frame(102, 502).Info);
         var trigger = Assert.Throws<InvalidOperationException>(() => monitor.IsDuplicateOrThrow(Frame(103, 504).Info));
         Assert.Contains("триггеров", trigger.Message);
-        var loss = Assert.Throws<InvalidOperationException>(() => monitor.IsDuplicateOrThrow(Frame(103, 503, 4).Info));
-        Assert.Contains("пакетов: 4", loss.Message);
+        Assert.False(monitor.IsDuplicateOrThrow(Frame(103, 503, 4).Info));
+        Assert.False(monitor.IsDuplicateOrThrow(Frame(104, 504).Info));
+        Assert.Throws<InvalidOperationException>(() => monitor.IsDuplicateOrThrow(Frame(106, 506, 1).Info));
     }
 
     [Fact]
@@ -198,9 +201,9 @@ public sealed class InspectionFrameTests
             var signals = new List<bool>();
             var run = new InspectionRun(new() { CapType = CapType.Dark }, () => new(), () => [DefectType.Ovality],
                 new(blockedPath), () => new(SaveBad: false),
-                good => { signals.Add(good); return Task.CompletedTask; }, new(), (_, _) => { });
-            Assert.True(run.Input.TryWrite(new(Frame(1) with { PreviewBgr24 = new byte[CapSize * CapSize * 3] }, false)));
-            Assert.True(run.Input.TryWrite(new(Frame(2) with { PreviewBgr24 = CapPixels() }, false)));
+                q => { signals.Add(q.Code == QualityCode.Good); return Task.CompletedTask; }, new(), (_, _) => { });
+            Assert.True(run.Input.TryWrite(new(Frame(1) with { PreviewBgr24 = new byte[CapSize * CapSize * 3] }, false, 1)));
+            Assert.True(run.Input.TryWrite(new(Frame(2) with { PreviewBgr24 = CapPixels() }, false, 2)));
             await run.DisposeAsync();
             Assert.Equal([false, true], signals);
             Assert.Equal(1, run.Counts.ContourNotFound);
@@ -217,7 +220,7 @@ public sealed class InspectionFrameTests
         var run = new InspectionRun(new() { CapType = CapType.Dark }, () => new(), () => [DefectType.Ovality],
             new(AppContext.BaseDirectory), () => new(),
             _ => { signals++; return Task.CompletedTask; }, new(), (_, _) => { });
-        Assert.True(run.Input.TryWrite(new(Frame(1) with { PreviewBgr24 = [] }, false)));
+        Assert.True(run.Input.TryWrite(new(Frame(1) with { PreviewBgr24 = [] }, false, 1)));
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => run.DisposeAsync().AsTask());
         Assert.Contains("Некорректный размер кадра", error.Message);
         Assert.Equal(0, signals);
@@ -227,7 +230,7 @@ public sealed class InspectionFrameTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task RealProcessorStopsQualityAtGapOrFailedWrite(bool failWrite)
+    public async Task FailedWriteDoesNotStopAnalysisButRealFrameGapStillDoes(bool failWrite)
     {
         var pixels = CapPixels();
         int signals = 0;
@@ -242,17 +245,72 @@ public sealed class InspectionFrameTests
         foreach (ulong number in new ulong[] { 105, 106, 106, 107, 109, 110 })
             router.TryRouteToInspection(Frame(number) with { PreviewBgr24 = pixels });
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => run.Completion.WaitAsync(TimeSpan.FromSeconds(10)));
-        if (failWrite)
-        {
-            Assert.IsType<TimeoutException>(error.InnerException);
-            Assert.Contains("№106", error.Message);
-            Assert.Equal(2, signals);
-            return;
-        }
         Assert.Contains("№108", error.Message);
         Assert.Equal(3, signals);
         Assert.Equal(3, run.Counts.Total);
         Assert.Equal(1, run.Counts.Duplicates);
+    }
+
+    [Fact]
+    public async Task IncompleteFrameGetsOwnIdAndArchiveButNoGoodOrBadVerdict()
+    {
+        var temp = Directory.CreateTempSubdirectory("incomplete-");
+        try
+        {
+            var signals = new List<PhotoQuality>();
+            int reports = 0;
+            var run = new InspectionRun(new() { CapType = CapType.Dark }, () => new(), () => [DefectType.Ovality],
+                new(temp.FullName), () => new(SaveBad: false, SaveGood: false, SaveDuplicate: false),
+                q => { signals.Add(q); return Task.CompletedTask; }, new(), (_, _) => reports++);
+            router.TryRouteToInspection(Frame(77, triggered: true));
+            await router.StartSynchronizedAsync(run.Input, 1, () => Task.CompletedTask);
+            var damaged = Frame(78, lost: 98, triggered: true) with { PreviewBgr24 = CapPixels() };
+            router.TryRouteToInspection(damaged);
+            router.TryRouteToInspection(damaged);
+            router.TryRouteToInspection(Frame(79, lost: 2, triggered: true) with { Pixels = new byte[] { 4, 5 } });
+            router.TryRouteToInspection(Frame(80, triggered: true) with { PreviewBgr24 = CapPixels() });
+            router.Stop();
+            await run.DisposeAsync();
+            Assert.Equal([new(2, QualityCode.Unchecked), new(3, QualityCode.Unchecked), new(4, QualityCode.Good)], signals);
+            Assert.Equal(1, reports);
+            Assert.Equal(1, run.Counts.Good);
+            Assert.Equal(0, run.Counts.Bad);
+            Assert.NotEmpty(temp.GetFiles("*Неполный кадр*.png", SearchOption.AllDirectories));
+            var raw = Assert.Single(temp.GetFiles("*Неполный кадр*.raw", SearchOption.AllDirectories));
+            Assert.Equal(new byte[] { 4, 5 }, File.ReadAllBytes(raw.FullName));
+        }
+        finally { temp.Delete(true); }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MissingUnderfillSignalSkipsOnlyThatCheck(bool onlyUnderfill)
+    {
+        var settings = new DefectSettings();
+        settings.Underfill.RectHeightCoef = 0.0001;
+        var signals = new List<QualityCode>();
+        var warnings = new System.Collections.Concurrent.ConcurrentQueue<SystemLogEntry>();
+        SystemLog.EventWritten += warnings.Enqueue;
+        var temp = Directory.CreateTempSubdirectory("underfill-");
+        try
+        {
+            var run = new InspectionRun(new() { CapType = CapType.Dark }, () => settings,
+                () => onlyUnderfill ? [DefectType.Underfill] : [DefectType.Underfill, DefectType.Ovality],
+                new(temp.FullName), () => new(SaveBad: false, SaveGood: false),
+                q => { signals.Add(q.Code); return Task.CompletedTask; }, new(), (_, _) => { });
+            router.StartLocal(run.Input);
+            router.TryRouteToInspection(Frame(510) with { PreviewBgr24 = CapPixels() });
+            router.TryRouteToInspection(Frame(511) with { PreviewBgr24 = new byte[CapSize * CapSize * 3] });
+            await run.DisposeAsync();
+            Assert.Equal([onlyUnderfill ? QualityCode.Unchecked : QualityCode.Good, QualityCode.Bad], signals);
+            Assert.Contains(warnings, x => x.Message.Contains("Кадр №510") && x.Message.Contains("сигнал для анализа недолива"));
+        }
+        finally
+        {
+            SystemLog.EventWritten -= warnings.Enqueue;
+            temp.Delete(true);
+        }
     }
 
     internal sealed class WaitingCamera : ICamera, ICameraProvider

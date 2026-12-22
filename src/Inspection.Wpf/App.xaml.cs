@@ -17,7 +17,7 @@ public partial class App : Application
     {
         try { cameraProvider.Dispose(); }
         catch (Exception ex) { SystemLog.Error("Камера", "Ошибка завершения MVS SDK", ex); }
-        finally { base.OnExit(e); }
+        finally { SystemLog.Flush(); base.OnExit(e); }
     }
 
     protected override async void OnStartup(StartupEventArgs e)

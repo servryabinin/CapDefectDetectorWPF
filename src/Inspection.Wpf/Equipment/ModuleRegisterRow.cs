@@ -19,6 +19,7 @@ internal enum ModuleRegisterKey
     [Description("Причина сбоя очереди")] FaultReason,
     [Description("Импульсы фото за сеанс")] CapturePhotos,
     [Description("Пропуски фото при запуске")] StartSkipped,
+    [Description("Без качества к сдуву")] NoQuality,
     [Description("Обновление расстояний и допусков")] GeometryHold,
     [Description("Состояние ПО")] ApplicationActive,
     [Description("Настройки фотографирования")] PhotographyGroup,

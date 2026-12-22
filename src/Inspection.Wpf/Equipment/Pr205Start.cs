@@ -1,14 +1,15 @@
 using System.ComponentModel;
+using Inspection.Wpf.Logging;
 
 namespace Inspection.Wpf.Equipment;
 
 internal enum StartPhase : uint
 {
     [Description("Ожидание")] Idle = 0,
-    [Description("Просмотр")] Preview = 1,
-    [Description("Пауза")] Paused = 2,
-    [Description("Готов")] Armed = 3,
-    [Description("Анализ")] Running = 4
+    [Description("Просмотр")] Preview = 101,
+    [Description("Пауза")] Paused = 102,
+    [Description("Готов")] Armed = 103,
+    [Description("Анализ")] Running = 104
 }
 
 internal enum TrackingFault : uint
@@ -27,6 +28,23 @@ internal enum TrackingFault : uint
 internal sealed class CapturePhotoCounter
 {
     private long total;
+    private int lastNoQuality = -1;
+
+    public void ObserveTimeouts(ushort sample, long photos)
+    {
+        // Preview reads and the slower monitor can finish in reverse order.
+        int previous;
+        int delta;
+        do
+        {
+            previous = Volatile.Read(ref lastNoQuality);
+            delta = unchecked((ushort)(sample - previous));
+            if (previous >= 0 && (delta == 0 || delta > ushort.MaxValue / 2)) return;
+        } while (Interlocked.CompareExchange(ref lastNoQuality, sample, previous) != previous);
+        if (previous < 0) return;
+        SystemLog.Warning("ПР205", $"Без качества у отбраковщика: +{delta}. Счётчик {sample}, импульсов за сеанс {photos}. "
+            + "Эти крышки прошли без сдува. Анализ продолжается.");
+    }
 
     public async Task<long> ReadAsync(Pr205Connection connection, int register, string source, CancellationToken token)
     {
@@ -47,7 +65,7 @@ internal sealed class CapturePhotoCounter
     }
 }
 
-internal sealed record Pr205Start(StartPhase Phase, TrackingFault Fault, long Photos, ushort Skipped)
+internal sealed record Pr205Start(StartPhase Phase, TrackingFault Fault, long Photos, ushort Skipped, ushort? NoQuality = null)
 {
     public static string DescribeFault(TrackingFault fault)
     {
@@ -56,8 +74,8 @@ internal sealed record Pr205Start(StartPhase Phase, TrackingFault Fault, long Ph
             TrackingFault.UnexpectedQuality => "Получено качество, но нет ни одной сфотографированной крышки, ожидающей результата.",
             TrackingFault.QualityTimeout => "Крышка дошла до отбраковщика без результата. Проверьте задержки камеры, анализа и передачи качества.",
             TrackingFault.Overflow => "Переполнена очередь из 16 крышек. Проверьте интервал подачи и расстояние до отбраковщика.",
-            TrackingFault.InvalidQuality => "В регистр качества записано значение, отличное от 0, 1 или 2.",
-            TrackingFault.Geometry => "Проверьте расстояния до камеры и отбраковщика и допуски.",
+            TrackingFault.InvalidQuality => "Нет номера снимка или неверный код результата. Проверьте совместимость схемы и ПО.",
+            TrackingFault.Geometry => "Допуск фото превышает расстояние до камеры или окно сдува начинается до камеры либо в её позиции.",
             TrackingFault.StartOrder => "Анализ включён без подтверждения готовности ПР205. Проверьте версии ПО и схемы.",
             _ => "Причина не определена. Проверьте версию схемы и регистр причины сбоя."
         };
@@ -73,6 +91,11 @@ internal sealed record Pr205Start(StartPhase Phase, TrackingFault Fault, long Ph
         var fault = (TrackingFault)await connection.ReadWordAsync(map.FaultReasonRegister, source, token).ConfigureAwait(false);
         long photos = await counter.ReadAsync(connection, map.CapturePhotosRegister, source, token).ConfigureAwait(false);
         ushort skipped = await connection.ReadWordAsync(map.StartSkippedRegister, source, token).ConfigureAwait(false);
-        return new(phase, fault, photos, skipped);
+        // Old drawings have no tagged-quality protocol. Keep preview diagnostics readable.
+        ushort? missing = phase is StartPhase.Preview or StartPhase.Running
+            ? await connection.ReadWordAsync(map.NoQualityRegister, source, token).ConfigureAwait(false) : null;
+        if (missing.HasValue)
+            counter.ObserveTimeouts(missing.Value, photos);
+        return new(phase, fault, photos, skipped, missing);
     }
 }

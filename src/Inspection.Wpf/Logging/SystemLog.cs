@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -15,7 +16,10 @@ internal sealed record SystemLogEntry(DateTime Timestamp, SystemEventType Type, 
 internal static class SystemLog
 {
     private static readonly object Gate = new();
-    private static bool initialized;
+    private static volatile bool initialized;
+    // Keep filesystem latency off the frame/Modbus workers. Bound memory and
+    // preserve order even if the disk is unavailable for a long time.
+    private static readonly BlockingCollection<(DateOnly Day, string? Line, TaskCompletionSource? Barrier)> Pending = new(8192);
     public static string DirectoryPath { get; private set; } = Path.Combine(AppContext.BaseDirectory, "Logs");
     public static event Action<SystemLogEntry>? EventWritten;
 
@@ -33,6 +37,7 @@ internal static class SystemLog
             }
             Trace.AutoFlush = true;
             Trace.Listeners.Add(new FileAndUiTraceListener());
+            _ = Task.Factory.StartNew(WriteFiles, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
             initialized = true;
         }
         Info("Приложение", "CapDefect Detector запущен");
@@ -53,8 +58,17 @@ internal static class SystemLog
     public static void Critical(string source, string message, Exception exception) =>
         Write(SystemEventType.Critical, source, $"{message} — {exception}");
 
+    public static void Flush()
+    {
+        if (!initialized) return;
+        var barrier = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Pending.Add((default, null, barrier));
+        barrier.Task.GetAwaiter().GetResult();
+    }
+
     public static IReadOnlyList<DateOnly> AvailableDates()
     {
+        Flush();
         try
         {
             return Directory.EnumerateFiles(DirectoryPath, "capdefect-*.log")
@@ -68,6 +82,7 @@ internal static class SystemLog
 
     public static IReadOnlyList<SystemLogEntry> ReadDay(DateOnly day)
     {
+        Flush();
         string path = FileFor(day);
         if (!File.Exists(path)) return [];
         var entries = new List<SystemLogEntry>();
@@ -92,22 +107,33 @@ internal static class SystemLog
         string line = string.Join(" | ", entry.Timestamp.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture),
             Level(entry.Type), Clean(entry.Source), Environment.CurrentManagedThreadId.ToString(CultureInfo.InvariantCulture),
             Clean(entry.Message));
-        lock (Gate)
+        Pending.Add((day, line, null));
+        if (entry.Type == SystemEventType.Critical) Flush();
+        foreach (Action<SystemLogEntry> listener in EventWritten?.GetInvocationList().Cast<Action<SystemLogEntry>>() ?? [])
         {
+            try { listener(entry); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Unable to publish log event to UI: {ex}"); }
+        }
+    }
+
+    private static void WriteFiles()
+    {
+        foreach (var (day, line, barrier) in Pending.GetConsumingEnumerable())
+        {
+            if (barrier is not null)
+            {
+                barrier.SetResult();
+                continue;
+            }
             try
             {
                 Directory.CreateDirectory(DirectoryPath);
-                File.AppendAllText(FileFor(day), line + Environment.NewLine, new System.Text.UTF8Encoding(false));
+                File.AppendAllText(FileFor(day), line + Environment.NewLine);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 System.Diagnostics.Debug.WriteLine($"Unable to write application log: {ex}");
             }
-        }
-        foreach (Action<SystemLogEntry> listener in EventWritten?.GetInvocationList().Cast<Action<SystemLogEntry>>() ?? [])
-        {
-            try { listener(entry); }
-            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Unable to publish log event to UI: {ex}"); }
         }
     }
 

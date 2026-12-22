@@ -438,7 +438,8 @@ internal sealed partial class MainViewModel
             FindModuleRow(ModuleRegisterKey.StartPhase).RegisterValue("Этап запуска"),
             FindModuleRow(ModuleRegisterKey.FaultReason).RegisterValue("Причина сбоя очереди"),
             FindModuleRow(ModuleRegisterKey.CapturePhotos).RegisterValue("Импульсы фото за сеанс"),
-            FindModuleRow(ModuleRegisterKey.StartSkipped).RegisterValue("Пропуски фото при запуске"));
+            FindModuleRow(ModuleRegisterKey.StartSkipped).RegisterValue("Пропуски фото при запуске"),
+            FindModuleRow(ModuleRegisterKey.NoQuality).RegisterValue("Без качества к сдуву"));
         return new(Flag(ModuleRegisterKey.RejectEnabled, "Разрешение отбраковки"),
             Flag(ModuleRegisterKey.SoundEnabled, "Разрешение звукового сигнала"),
             Value(ModuleRegisterKey.Pulse, "Время сдува"), Value(ModuleRegisterKey.CameraOffset, "Расстояние от датчика до камеры"),
@@ -478,6 +479,7 @@ internal sealed partial class MainViewModel
         Add(ModuleRegisterKey.StartPhase, "Этап запуска", "—", registers.StartPhaseRegister, signal: true);
         Add(ModuleRegisterKey.FaultReason, "Причина сбоя очереди", "—", registers.FaultReasonRegister, signal: true);
         Add(ModuleRegisterKey.CapturePhotos, "Импульсы фото за сеанс", "—", registers.CapturePhotosRegister, signal: true);
+        Add(ModuleRegisterKey.NoQuality, "Без качества к сдуву", "—", registers.NoQualityRegister, signal: true);
         Add(ModuleRegisterKey.StartSkipped, "Пропуски фото при запуске", "—", registers.StartSkippedRegister, signal: true);
         Add(ModuleRegisterKey.GeometryHold, "Обновление расстояний и допусков", "—", registers.GeometryHoldRegister, signal: true);
         Add(ModuleRegisterKey.StartRecognition, "Анализ: запущен/отключен", "—", registers.StartRecognizeProcessingRegister, signal: true);
@@ -528,12 +530,13 @@ internal sealed partial class MainViewModel
         FindModuleRow(ModuleRegisterKey.StartPhase).SetSignalValue(start is null ? "—" : EnumHelper.Description(start.Phase));
         FindModuleRow(ModuleRegisterKey.FaultReason).SetSignalValue(start is null ? "—" : EnumHelper.Description(start.Fault));
         FindModuleRow(ModuleRegisterKey.CapturePhotos).SetSignalValue(start?.Photos.ToString() ?? "—");
+        FindModuleRow(ModuleRegisterKey.NoQuality).SetSignalValue(start?.NoQuality?.ToString() ?? "—");
         FindModuleRow(ModuleRegisterKey.StartSkipped).SetSignalValue(start?.Skipped.ToString() ?? "—");
         FindModuleRow(ModuleRegisterKey.GeometryHold).SetSignalValue(Display(line.TrackingStatus is null ? null : line.TrackingStatus == 5));
         FindModuleRow(ModuleRegisterKey.TrackingStatus).SetSignalValue(line.TrackingStatus switch
         {
             0 => "Норма", 1 => "Сбой очереди", 2 => "Ошибка настроек",
-            3 => "Тестовый режим", 4 => "Ожидание сброса", 5 => "Запись настроек", _ => "—"
+            3 => "Тестовый режим", 4 => "Ожидание сброса", 5 => "Запись настроек", 6 => "Прежние расстояния", _ => "—"
         });
         static string Display(bool? value) => value is null ? "—" : value.Value ? "1" : "0";
         FindModuleRow(ModuleRegisterKey.RedLight).SetSignalValue(Display(line.Red));

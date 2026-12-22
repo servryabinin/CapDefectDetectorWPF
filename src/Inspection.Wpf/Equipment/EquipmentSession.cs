@@ -374,14 +374,14 @@ internal sealed class EquipmentSession : IAsyncDisposable
         return Controller.WriteRegisterAsync(checked((ushort)map.StartRecognizeProcessingRegister), 0);
     }
 
-    public async Task SendQualitySignalAsync(bool isGood)
+    public async Task SendQualitySignalAsync(PhotoQuality quality)
     {
         if (TestModeActive) return;
         var map = activeRegisters ?? throw new InvalidOperationException("ПР205 не настроен.");
         if (!CaptureActive)
             throw new InvalidOperationException("Сеанс захвата на ПР205 прерван. Отправка качества остановлена.");
-        await Controller.WriteQualityAsync(map.QualitySignalRegister, isGood);
-        LastQualitySignal = isGood ? "Good" : "Bad";
+        await Controller.WriteQualityAsync(map.QualitySignalRegister, quality).ConfigureAwait(false);
+        LastQualitySignal = quality.Code.ToString();
     }
 
     private static void ValidateRegisterMap(Pr205RegisterMap registers)
@@ -394,7 +394,7 @@ internal sealed class EquipmentSession : IAsyncDisposable
             registers.OrangeLightRegister, registers.GreenLightRegister, registers.BuzzerRegister,
             registers.CaptureActiveRegister, registers.TrackingStatusRegister, registers.TestModeRegister,
             registers.GeometryHoldRegister, registers.StartPhaseRegister, registers.FaultReasonRegister,
-            registers.CapturePhotosRegister, registers.StartSkippedRegister];
+            registers.CapturePhotosRegister, registers.StartSkippedRegister, registers.NoQualityRegister];
         if (values.Any(value => value is < 0 or > ushort.MaxValue) || values.Distinct().Count() != values.Length)
             throw new ArgumentException("Адреса регистров ПР205 должны быть уникальными числами от 0 до 65535.");
     }

@@ -26,7 +26,7 @@ internal static class InspectionProcessor
     // null означает только отсутствие пригодного контура. Ошибки обработки идут вызывающему коду.
     public static IReadOnlyList<DefectType>? TryInspect(Mat image, CapRecipe recipe, DefectSettings settings,
         IReadOnlyList<DefectType> enabled, Action<Mat> output, DetectorPreview? preview = null,
-        Action<DefectType, TimeSpan>? detectorTiming = null)
+        Action<DefectType, TimeSpan>? detectorTiming = null, Action<string>? underfillSkipped = null)
     {
         Validate(recipe);
         Validate(settings, enabled);
@@ -48,7 +48,7 @@ internal static class InspectionProcessor
                 DefectType.Inclusion => Inclusion(gray, points, settings.Inclusion, marks, preview, image),
                 DefectType.Paint => Paint(image, points, settings.Paint, marks, preview),
                 DefectType.Obloy => Obloy(image, points, contour.Mask, settings.Obloy, marks, preview),
-                DefectType.Underfill => Underfill(image, points, settings.Underfill, marks, preview),
+                DefectType.Underfill => Underfill(image, points, settings.Underfill, marks, preview, underfillSkipped),
                 _ => throw new ArgumentOutOfRangeException(nameof(enabled))
             };
             stopwatch.Stop();
@@ -173,7 +173,7 @@ internal static class InspectionProcessor
     }
 
     private static bool Underfill(Mat image, Point[] contour, UnderfillDefectSettings settings,
-        List<ImageMark> marks, DetectorPreview? preview)
+        List<ImageMark> marks, DetectorPreview? preview, Action<string>? skipped)
     {
         var detector = new CapUnderfillDefectUtils(settings);
         using var corrected = detector.CreateCorrectedImage(image);
@@ -185,11 +185,25 @@ internal static class InspectionProcessor
         using var masked = detector.ApplyMask(gray, mask);
         preview?.Invoke(DetectorStage.CrownMask, masked, $"Внутренний радиус  ·  {settings.CoefCapRadiusUnderFill:P1}");
         int height = detector.CalculateRectHeight(outer);
+        if (height <= 0 && skipped is not null)
+        {
+            skipped("Высота развёртки меньше одного пикселя.");
+            return false;
+        }
         using var stripe = detector.CreateStripe(masked, outer, inner, height);
         preview?.Invoke(DetectorStage.Stripe, stripe, $"{stripe.Width} × {stripe.Height} пикс.");
-        var signal = detector.BuildSignal(stripe, height);
-        if (signal.Length == 0)
-            throw new InvalidOperationException("Не удалось построить сигнал для анализа недолива.");
+        float[] signal;
+        try
+        {
+            signal = detector.BuildSignal(stripe, height);
+            if (signal.Length == 0 || Array.Exists(signal, v => !float.IsFinite(v)))
+                throw new InvalidOperationException("Пустой сигнал или недопустимые значения яркости.");
+        }
+        catch (Exception ex) when (skipped is not null && ex is not OutOfMemoryException)
+        {
+            skipped(ex.Message);
+            return false;
+        }
         if (preview != null)
         {
             using var plot = new Mat(128, signal.Length, MatType.CV_8UC3, Scalar.White);

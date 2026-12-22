@@ -59,8 +59,8 @@ public sealed class Pr205CaptureTests
             Assert.Equal(16721, loaded.ModuleSettings.Registers.FaultReasonRegister);
             await loaded.SetCaptureActiveAsync(true);
             Assert.Null(await StartAsync(loaded));
-            await loaded.SendQualitySignalAsync(true);
-            await loaded.SendQualitySignalAsync(false);
+            await loaded.SendQualitySignalAsync(new(1, QualityCode.Good));
+            await loaded.SendQualitySignalAsync(new(1, QualityCode.Bad));
             Assert.False(loaded.CaptureActive);
         }
         finally
@@ -122,7 +122,7 @@ public sealed class Pr205CaptureTests
             Assert.Equal(3, run.Counts.Total);
             Assert.Equal(1, run.Counts.ContourNotFound);
             Assert.Equal(1, run.Counts.Bad);
-            await equipment.SendQualitySignalAsync(false);
+            await equipment.SendQualitySignalAsync(new(1, QualityCode.Bad));
             await equipment.StopAnalysisAsync();
             await equipment.SetCaptureActiveAsync(false);
             await camera.StopAsync();
@@ -136,8 +136,8 @@ public sealed class Pr205CaptureTests
             await camera.StartAsync();
             await equipment.SetCaptureActiveAsync(true);
             await StartAsync(equipment);
-            await equipment.SendQualitySignalAsync(false);
-            Assert.Equal([(16700, 1), (16700, 2), (16400, 1), (16700, 1), (16465, 2)], writes.TakeLast(5).ToArray());
+            await equipment.SendQualitySignalAsync(new(1, QualityCode.Bad));
+            Assert.Equal([(16700, 1), (16700, 2), (16400, 1), (16700, 1), (16465, 32774)], writes.TakeLast(5).ToArray());
         }
         finally
         {
@@ -210,7 +210,7 @@ public sealed class Pr205CaptureTests
                         default, n is 2 or 3 ? blank : good) { Triggered = true }));
                 router.Stop();
                 await run.DisposeAsync().AsTask().WaitAsync(timeout.Token);
-                Assert.Equal([(16465, 1), (16465, 2), (16465, 2), (16465, 1)], writes.ToArray());
+                Assert.Equal([(16465, 32773), (16465, 32778), (16465, 32782), (16465, 32785)], writes.ToArray());
                 Assert.Equal(4, run.Counts.Total);
                 Assert.Equal(2, run.Counts.Good);
                 Assert.Equal(2, run.Counts.Bad);
@@ -269,14 +269,14 @@ public sealed class Pr205CaptureTests
             await equipment.SetCaptureActiveAsync(true);
             Assert.True(equipment.CaptureActive);
             await StartAsync(equipment);
-            await equipment.SendQualitySignalAsync(false);
+            await equipment.SendQualitySignalAsync(new(1, QualityCode.Bad));
             await equipment.StopAnalysisAsync();
             Assert.True(equipment.CaptureActive);
             await equipment.SetCaptureActiveAsync(false);
             await camera.StopAsync();
             Assert.False(equipment.CaptureActive);
-            await Assert.ThrowsAsync<InvalidOperationException>(() => equipment.SendQualitySignalAsync(true));
-            Assert.Equal([(16400, 0), (16700, 1), (16700, 2), (16400, 1), (16700, 1), (16465, 2), (16400, 0), (16700, 0)],
+            await Assert.ThrowsAsync<InvalidOperationException>(() => equipment.SendQualitySignalAsync(new(1, QualityCode.Good)));
+            Assert.Equal([(16400, 0), (16700, 1), (16700, 2), (16400, 1), (16700, 1), (16465, 32774), (16400, 0), (16700, 0)],
                 writes.TakeLast(8).ToArray());
             await equipment.Controller.TestAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port);
             Assert.Equal((ushort)0, equipment.Controller.LineStatus.TrackingStatus);
@@ -351,17 +351,17 @@ public sealed class Pr205CaptureTests
             writes.Clear();
             var changed = profile with { CameraOffset = 1400, RejectOffset = 2400, PulseMs = 12, SoundEnabled = true };
             equipment.SelectModuleProfile("Стенд", changed);
-            await equipment.SendQualitySignalAsync(true);
+            await equipment.SendQualitySignalAsync(new(1, QualityCode.Good));
             var update = equipment.ApplyModuleAsync(changed);
             while (!writes.Contains((16716, 1)))
                 await Task.Delay(1, timeout.Token);
-            await equipment.SendQualitySignalAsync(false).WaitAsync(timeout.Token);
-            Assert.Equal([(16465, 1), (16716, 1), (16465, 2)], writes.ToArray());
+            await equipment.SendQualitySignalAsync(new(1, QualityCode.Bad)).WaitAsync(timeout.Token);
+            Assert.Equal([(16465, 32773), (16716, 1), (16465, 32774)], writes.ToArray());
             acknowledge.SetResult();
             await update.WaitAsync(timeout.Token);
-            await equipment.SendQualitySignalAsync(true);
-            Assert.Equal([(16465, 1), (16716, 1), (16465, 2), (16402, 1400), (16404, 2400),
-                (16409, 20), (16464, 20), (16716, 0), (16408, 1), (16465, 1)], writes.ToArray());
+            await equipment.SendQualitySignalAsync(new(1, QualityCode.Good));
+            Assert.Equal([(16465, 32773), (16716, 1), (16465, 32774), (16402, 1400), (16404, 2400),
+                (16409, 20), (16464, 20), (16716, 0), (16408, 1), (16465, 32773)], writes.ToArray());
             writes.Clear();
             await equipment.ApplyModuleAsync(changed with
             {
@@ -380,8 +380,8 @@ public sealed class Pr205CaptureTests
             }));
             await Assert.ThrowsAsync<ArgumentException>(() => equipment.ApplyModuleAsync(changed with { RejectOffset = 1399 }));
             Assert.Empty(writes);
-            await equipment.SendQualitySignalAsync(false);
-            Assert.Equal([(16465, 2)], writes.ToArray());
+            await equipment.SendQualitySignalAsync(new(1, QualityCode.Bad));
+            Assert.Equal([(16465, 32774)], writes.ToArray());
             await equipment.StopAnalysisAsync();
             await equipment.SetCaptureActiveAsync(false);
             await camera.StopAsync();
@@ -415,7 +415,7 @@ public sealed class Pr205CaptureTests
             await Assert.ThrowsAnyAsync<IOException>(() => equipment.ApplyModuleAsync(original with { CameraOffset = 100, RejectOffset = 200 }));
             Assert.Equal([(16716, 1), (16402, 100), (16404, 200)], writes.ToArray());
             Assert.Equal(original, equipment.ModuleSettings);
-            await equipment.SendQualitySignalAsync(true);
+            await equipment.SendQualitySignalAsync(new(1, QualityCode.Good));
             writes.Clear();
             await equipment.ApplyModuleAsync(original);
             Assert.Contains((16402, 10), writes);
@@ -454,8 +454,8 @@ public sealed class Pr205CaptureTests
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 equipment.ApplyModuleAsync(equipment.ModuleSettings with { CameraOffset = 10, RejectOffset = 30 }));
             Assert.Contains("16716", error.Message);
-            await equipment.SendQualitySignalAsync(false);
-            Assert.Equal([(16716, 1), (16465, 2)], writes.ToArray());
+            await equipment.SendQualitySignalAsync(new(1, QualityCode.Bad));
+            Assert.Equal([(16716, 1), (16465, 32774)], writes.ToArray());
             await equipment.StopAnalysisAsync();
             await equipment.SetCaptureActiveAsync(false);
             await camera.StopAsync();
@@ -489,7 +489,7 @@ public sealed class Pr205CaptureTests
         var paused = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var server = ServeAsync(listener, writes, token, rejectRead: scenario == "missing" ? 16722 : null, startup: (capture, analysis) =>
         {
-            if (scenario == "old") return new(StartPhase.Idle, TrackingFault.None, 0, 0);
+            if (scenario == "old") return new((StartPhase)1, TrackingFault.None, 0, 0);
             if (capture == 2 && analysis == 0)
             {
                 if (polls++ == 0) return new(StartPhase.Preview, TrackingFault.None, preview, 0);
@@ -541,9 +541,10 @@ public sealed class Pr205CaptureTests
                 {
                     var item = await queue.Reader.ReadAsync(token);
                     Assert.Equal(n, item.Frame.Info.Number);
-                    await equipment.SendQualitySignalAsync(n != first + 1);
+                    Assert.Equal(atPause + 1 + (long)(n - first), item.Photo);
+                    await equipment.SendQualitySignalAsync(new(item.Photo, n != first + 1 ? QualityCode.Good : QualityCode.Bad));
                 }
-                Assert.Equal([(16700, 2), (16400, 1), (16700, 1), (16465, 1), (16465, 2), (16465, 1)], writes.ToArray());
+                Assert.Equal([(16700, 2), (16400, 1), (16700, 1), (16465, 32773 + 4*(atPause%8192)), (16465, 32778 + 4*(atPause%8192)), (16465, 32781 + 4*(atPause%8192))], writes.ToArray());
                 router.Stop();
                 await equipment.StopAnalysisAsync();
             }

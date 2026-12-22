@@ -4,7 +4,7 @@ using Inspection.Camera;
 
 namespace Inspection.Wpf.Vision;
 
-internal readonly record struct InspectionFrame(CameraFrame Frame, bool Duplicate);
+internal readonly record struct InspectionFrame(CameraFrame Frame, bool Duplicate, long Photo);
 
 // The capture thread never waits for the PLC, image processing or the UI.
 internal sealed class InspectionFrameRouter
@@ -107,7 +107,8 @@ internal sealed class InspectionFrameRouter
     {
         lock (gate)
         {
-            if (stream.ObserveDistinct(frame.Info))
+            bool distinct = stream.ObserveDistinct(frame.Info);
+            if (distinct)
             {
                 received++;
                 lastReceived = frame.Info;
@@ -127,14 +128,17 @@ internal sealed class InspectionFrameRouter
             try
             {
                 sequence ??= new FrameSequenceMonitor(lastPreview);
-                bool duplicate = sequence.IsDuplicateOrThrow(frame.Info);
+                // Preview was drained at received == capture_photos. Do not use
+                // FrameNum as the PLC ID: MVS may start at any number or wrap.
+                bool duplicate = !distinct || sequence.IsDuplicateOrThrow(frame.Info);
+                var item = new InspectionFrame(frame, duplicate, received);
                 if (starting is not null)
                 {
                     if (starting.Count >= InspectionRun.MaxPendingFrames)
                         throw new InvalidOperationException("Очередь кадров заполнена до подтверждения запуска ПР205.");
-                    starting.Add(new(frame, duplicate));
+                    starting.Add(item);
                 }
-                else if (!destination.TryWrite(new(frame, duplicate)))
+                else if (!destination.TryWrite(item))
                     Fail(new InvalidOperationException("Очередь кадров заполнена. Анализ остановлен."));
             }
             catch (InvalidOperationException ex)

@@ -288,7 +288,16 @@ internal sealed class MvsCamera(IDevice device, CameraInfo info, Action<IDevice>
             Marshal.Copy(image.PixelDataPtr, pixels, 0, pixels.Length);
             var metadata = new FrameInfo(buffer.FrameNum, width, height, image.PixelType.ToString(),
                 (ulong)buffer.DevTimeStamp, (long)buffer.HostTimeStamp, buffer.TriggerIndex, buffer.LostPacket);
-            byte[]? preview = includePreview ? ConvertPreview(image, pixels, width, height) : null;
+            byte[]? preview = null;
+            if (includePreview)
+            {
+                try { preview = ConvertPreview(image, pixels, width, height); }
+                catch (InvalidOperationException) when (metadata.LostPackets != 0)
+                {
+                    // The SDK may decline conversion. Keep the original payload and
+                    // trigger number for the incomplete-image archive.
+                }
+            }
             return new CameraFrame(metadata, pixels, preview) { ReceivedAt = receivedAt, Triggered = triggered };
         }
         finally

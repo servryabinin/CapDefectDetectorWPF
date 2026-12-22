@@ -40,12 +40,13 @@ public sealed class Pr205MonitorTests
             await ReadBlock(monitor, token, 16403, 0);
             await ReadBlock(monitor, token, 16410, 0, 0, 1, 0, 0, 0);
             await ReadBlock(monitor, token, 16702, 0);
-            await ReadBlock(monitor, token, 16718, 1);
+            await ReadBlock(monitor, token, 16718, 101);
             await ReadBlock(monitor, token, 16720, 0);
             var delayed = await Request(monitor, token, 16722, 1);
             await AssertCount(1, 65537);
             await Reply(monitor, token, delayed, 65535);
             await ReadBlock(monitor, token, 16724, 0);
+            await ReadBlock(monitor, token, 16708, 0);
             while (controller.LineStatus.Start is null) await Task.Delay(5, token);
             Assert.Equal(65537, controller.LineStatus.Start.Photos);
 
@@ -100,7 +101,7 @@ public sealed class Pr205MonitorTests
             await ReadBlock(stalled, token, 16403, 0);
             await ReadBlock(stalled, token, 16410, 1, 0, 0, 1, 0, 1);
             await ReadBlock(stalled, token, 16702, 0);
-            await ReadBlock(stalled, token, 16718, 4);
+            await ReadBlock(stalled, token, 16718, 104);
             await ReadBlock(stalled, token, 16720, 0);
             await Request(stalled, token, 16722, 1); // no reply while the quality FIFO runs
             int[] expected = [1, 2, 2, 1, 1, 2, 1, 2];
@@ -113,7 +114,7 @@ public sealed class Pr205MonitorTests
             }
             router.Stop();
             await run.DisposeAsync().AsTask().WaitAsync(token);
-            Assert.Equal(expected.Select(v => (16465, v)), writes.ToArray());
+            Assert.Equal(expected.Select((v, i) => (16465, 32768 + (i + 1) * 4 + v)), writes.ToArray());
             Assert.DoesNotContain(logs, e => e.Message.Contains($":{port}, FC03") && e.Message.Contains("таймаут"));
 
             using var restored = await listener.AcceptTcpClientAsync(token);
@@ -125,16 +126,18 @@ public sealed class Pr205MonitorTests
             await ReadBlock(restored, token, 16403, 0);
             await ReadBlock(restored, token, 16410, 1, 0, 0, 1, 0, 1);
             await ReadBlock(restored, token, 16702, 0);
-            await ReadBlock(restored, token, 16718, 4);
+            await ReadBlock(restored, token, 16718, 104);
             await ReadBlock(restored, token, 16720, 0);
             await ReadBlock(restored, token, 16722, 8);
             await ReadBlock(restored, token, 16724, 0);
+            await ReadBlock(restored, token, 16708, 1);
             while (equipment.Controller.LineStatus.TrackingStatus != 0) await Task.Delay(5, token);
             Assert.Equal(new LineStatus(LineEquipmentState.Healthy, LineEquipmentState.Fault, true, false, false, true, 0,
-                new(StartPhase.Running, TrackingFault.None, 8, 0)),
+                new(StartPhase.Running, TrackingFault.None, 8, 0, 1)),
                 equipment.Controller.LineStatus);
-            await equipment.SendQualitySignalAsync(false);
-            Assert.Equal(expected.Append(2).Select(v => (16465, v)), writes.ToArray());
+            Assert.Contains(logs, e => e.Source == "ПР205" && e.Message.Contains("Без качества у отбраковщика: +1"));
+            await equipment.SendQualitySignalAsync(new(9, QualityCode.Bad));
+            Assert.Equal(expected.Append(2).Select((v, i) => (16465, 32768 + (i + 1) * 4 + v)), writes.ToArray());
             await equipment.StopAnalysisAsync();
             await equipment.SetCaptureActiveAsync(false);
             await camera.StopAsync();
@@ -185,7 +188,7 @@ public sealed class Pr205MonitorTests
     }
 
     [Fact]
-    public async Task MissingQualityReplyStopsRunAndDoesNotReplayOrWriteStopToClosedSocket()
+    public async Task ActualDisconnectInvalidatesCaptureButDoesNotReplayOrFaultProcessingLoop()
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
@@ -229,19 +232,26 @@ public sealed class Pr205MonitorTests
             var pendingStop = equipment.StopAnalysisAsync();
             Assert.False(pendingStop.IsCompleted);
             disconnect.SetResult();
+            // The replacement is reachable but the PLC has lost the original run.
+            using (var probe = await listener.AcceptTcpClientAsync(token))
+            {
+                await ReadBlock(probe, token, 16718, 0);
+                await ReadBlock(probe, token, 16722, 0);
+            }
             await Assert.ThrowsAsync<InvalidOperationException>(() => pendingStop.WaitAsync(token));
-            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => run.DisposeAsync().AsTask().WaitAsync(token));
-            Assert.Contains("№1", error.Message);
+            await run.DisposeAsync().AsTask().WaitAsync(token);
+            Assert.Equal(3, run.Counts.Total);
+            Assert.Contains(logs, e => e.Message.Contains("Кадр №1") && e.Message.Contains("Не подтверждена"));
             await server.WaitAsync(token);
             Assert.False(equipment.CaptureActive);
             await equipment.StopAnalysisAsync();
             await Assert.ThrowsAsync<InvalidOperationException>(() => equipment.Controller.WriteRegisterAsync(16400, 0));
             Assert.Contains(logs, e => e.Source == "ПР205 · качество" && e.Message.Contains($":{port}, FC06")
-                && e.Message.Contains("16465") && e.Message.Contains("значение 2") && e.Message.Contains("мс"));
+                && e.Message.Contains("16465") && e.Message.Contains("значение 32774") && e.Message.Contains("мс"));
             reconnect = Pr205CaptureTests.ServeAsync(listener, writes, token);
             while (!equipment.Controller.IsConnected) await Task.Delay(5, token);
-            await Assert.ThrowsAsync<InvalidOperationException>(() => equipment.SendQualitySignalAsync(true));
-            Assert.Equal([(16465, 2), (16700, 0), (16400, 0)], writes.ToArray());
+            await Assert.ThrowsAsync<InvalidOperationException>(() => equipment.SendQualitySignalAsync(new(4, QualityCode.Good)));
+            Assert.Equal([(16465, 32774), (16700, 0), (16400, 0)], writes.ToArray());
             await camera.StopAsync();
         }
         finally
@@ -250,6 +260,59 @@ public sealed class Pr205MonitorTests
             temp.Delete(recursive: true);
         }
         await reconnect.WaitAsync(token);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SingleMissingEchoOrRejectedWriteNeverReplaysAndNextPhotoKeepsItsId(bool timeout)
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+        var token = deadline.Token;
+        var writes = new ConcurrentQueue<(int Address, int Value)>();
+        var lost = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var server = Pr205CaptureTests.ServeAsync(listener, writes, token,
+            rejectWrite: timeout ? null : (16465, 32774),
+            disconnectBeforeQualityReply: timeout ? () => lost.Task : null);
+        Task? recovery = null;
+        await using (var controller = new Pr205Session())
+        {
+            await controller.ConnectAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port);
+            await controller.WriteRegisterAsync(16700, 1);
+            if (timeout)
+                recovery = Pr205CaptureTests.ServeAsync(listener, writes, token,
+                    startup: (_, _) => new(StartPhase.Running, TrackingFault.None, 2, 0));
+            await Assert.ThrowsAnyAsync<IOException>(() => controller.WriteQualityAsync(16465, new(1, QualityCode.Bad)));
+            lost.TrySetResult();
+            Assert.True(controller.CaptureActive);
+            await controller.WriteQualityAsync(16465, new(2, QualityCode.Good));
+            Assert.Equal([(16700, 1), (16465, 32774), (16465, 32777)], writes.ToArray());
+        }
+        await server.WaitAsync(token);
+        if (recovery != null) await recovery.WaitAsync(token);
+    }
+
+    [Fact]
+    public void MissingCounterWrapDoesNotLogAStaleSampleTwice()
+    {
+        var counter = new CapturePhotoCounter();
+        var events = new ConcurrentQueue<SystemLogEntry>();
+        SystemLog.EventWritten += events.Enqueue;
+        try
+        {
+            counter.ObserveTimeouts(65535, 101);
+            counter.ObserveTimeouts(0, 102);
+            counter.ObserveTimeouts(65535, 101);
+            counter.ObserveTimeouts(0, 103);
+            var warning = Assert.Single(events, e => e.Message.Contains("Без качества у отбраковщика"));
+            Assert.Contains("+1.", warning.Message);
+            SystemLog.Flush();
+            Assert.Contains(SystemLog.ReadDay(DateOnly.FromDateTime(warning.Timestamp)),
+                e => e.Message == warning.Message);
+        }
+        finally { SystemLog.EventWritten -= events.Enqueue; }
     }
 
     private static async Task<byte[]> Request(TcpClient socket, CancellationToken token, int address, int count)

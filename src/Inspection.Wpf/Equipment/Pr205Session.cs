@@ -132,6 +132,8 @@ internal sealed class Pr205Session : IAsyncDisposable
                 // poll only the phase and fetch the fault code only when needed.
                 var preflight = phase == StartPhase.Preview ? await current.ReadStartAsync().ConfigureAwait(false) : null;
                 actual = preflight?.Phase ?? (StartPhase)await current.ReadStartWordAsync(m => m.StartPhaseRegister).ConfigureAwait(false);
+                if ((uint)actual is >= 1 and <= 4)
+                    throw new InvalidOperationException("Старая схема ПР205. Для анализа нужна схема с номером фото PR205_cap_tracking_tagged.owle.");
                 if (actual == phase)
                     return;
                 if (actual == StartPhase.Idle)
@@ -164,6 +166,8 @@ internal sealed class Pr205Session : IAsyncDisposable
             var status = await current.ReadTrackingAsync();
             if (status == (hold ? 5 : 0))
                 return;
+            if (status == 6 && !hold)
+                throw new InvalidOperationException("ПР205 отклонил расстояния и допуски. Анализ продолжается с прежними значениями.");
             if (status is 1 or 2 or 3 or 4)
                 throw new InvalidOperationException($"ПР205 не подтвердил обновление расстояний. Статус очереди {status}.");
             await Task.Delay(15);
@@ -171,10 +175,8 @@ internal sealed class Pr205Session : IAsyncDisposable
         throw new InvalidOperationException("ПР205 не подтвердил обновление расстояний на ходу. Проверьте версию схемы и регистр " + map.GeometryHoldRegister + ".");
     }
 
-    public Task WriteQualityAsync(int register, bool good) =>
-        link?.WriteRegisterAsync(checked((ushort)register), good ? (ushort)1 : (ushort)2,
-            requireCapture: true, source: QualityLog)
-        ?? Task.FromException(new InvalidOperationException("ПР205 не подключён."));
+    public Task WriteQualityAsync(int register, PhotoQuality quality) =>
+        Current.WriteQualityAsync(checked((ushort)register), quality);
 
     public async ValueTask DisposeAsync()
     {
@@ -320,6 +322,52 @@ internal sealed class Pr205Session : IAsyncDisposable
                     capture = value is 1 or 2 ? capture ?? new CapturePhotoCounter() : null;
                 return value;
             }, requireCapture);
+
+        // A missing FC06 echo is ambiguous. Never replay it. If the socket is
+        // unusable, verify the live run before the next write, still under io.
+        public async Task WriteQualityAsync(ushort register, PhotoQuality quality)
+        {
+            var word = quality.Encode();
+            Exception? failure = null;
+            await ExchangeAsync(async token =>
+            {
+                try
+                {
+                    await client.WriteAsync(register, word, QualityLog, token, TimeSpan.FromMilliseconds(250)).ConfigureAwait(false);
+                }
+                catch (ModbusRegisterException) { throw; } // valid response, socket still aligned
+                catch (Exception ex) when (IsConnectionError(ex) && !token.IsCancellationRequested)
+                {
+                    failure = ex;
+                    client.Dispose();
+                    using var recovery = CancellationTokenSource.CreateLinkedTokenSource(token);
+                    recovery.CancelAfter(TimeSpan.FromMilliseconds(350));
+                    var replacement = await Pr205Connection.OpenAsync(Address, Port, QualityLog, recovery.Token).ConfigureAwait(false);
+                    try
+                    {
+                        var map = configuration.Registers;
+                        var phase = await replacement.ReadWordAsync(map.StartPhaseRegister, QualityLog, recovery.Token).ConfigureAwait(false);
+                        var photos = await replacement.ReadWordAsync(map.CapturePhotosRegister, QualityLog, recovery.Token).ConfigureAwait(false);
+                        if (phase != (ushort)StartPhase.Running || unchecked((ushort)(photos - quality.Photo)) > 16)
+                            throw new IOException("ПР205 не подтвердил текущий сеанс и счётчик фото после разрыва связи.");
+                        client = replacement;
+                    }
+                    catch (ModbusRegisterException readFailure)
+                    {
+                        replacement.Dispose();
+                        throw new IOException("ПР205 отклонил проверку сеанса после разрыва связи.", readFailure);
+                    }
+                    catch
+                    {
+                        replacement.Dispose();
+                        throw;
+                    }
+                }
+                return word;
+            }, requireCapture: true).ConfigureAwait(false);
+            if (failure != null)
+                throw new IOException($"Связь восстановлена после ошибки записи. {failure.Message}", failure);
+        }
 
         private async Task<T> ExchangeAsync<T>(Func<CancellationToken, Task<T>> exchange, bool requireCapture = false)
         {

@@ -22,9 +22,8 @@ internal sealed class FrameSequenceMonitor
         if (recent.Contains(key))
             return true;
 
-        if (frame.LostPackets != 0)
-            throw Fault($"Кадр №{frame.Number} может быть неполным. Потеряно пакетов: {frame.LostPackets}.");
-
+        // A damaged image still corresponds to one trigger. Check both counters
+        // normally, then let InspectionRun archive it without inspecting pixels.
         if (previous is { } last)
         {
             // Legacy GigE block IDs wrap from 65535 to 1. Extended counters can include zero.

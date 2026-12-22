@@ -20,7 +20,7 @@ internal sealed record LogTypeChoice(string Value, string Label)
 internal sealed class LogWorkspace : INotifyPropertyChanged, IDisposable
 {
     private readonly Dispatcher dispatcher = Application.Current.Dispatcher;
-    private IReadOnlyList<SystemLogEntry> loadedEntries = [];
+    private List<SystemLogEntry> loadedEntries = [];
     private LogDate? selectedDate;
     private LogTypeChoice? selectedType;
     private static readonly LogTypeChoice AllTypes = new("", "Все события");
@@ -69,7 +69,7 @@ internal sealed class LogWorkspace : INotifyPropertyChanged, IDisposable
         }
         if (SelectedDate?.Date == DateOnly.FromDateTime(entry.Timestamp))
         {
-            loadedEntries = [.. loadedEntries, entry];
+            loadedEntries.Add(entry);
             if (Matches(entry)) Events.Add(entry);
             Changed(nameof(VisibleCount));
             Changed(nameof(LoadedCount));
@@ -78,7 +78,7 @@ internal sealed class LogWorkspace : INotifyPropertyChanged, IDisposable
 
     private void LoadDay(DateOnly date)
     {
-        loadedEntries = SystemLog.ReadDay(date);
+        loadedEntries = SystemLog.ReadDay(date).ToList();
         ApplyFilters();
         Changed(nameof(LoadedCount));
     }

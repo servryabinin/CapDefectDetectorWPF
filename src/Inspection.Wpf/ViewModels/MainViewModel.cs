@@ -448,6 +448,8 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             PropertyChanged?.Invoke(this, new(nameof(TrafficStatus)));
             if (trackingChanged)
                 PropertyChanged?.Invoke(this, new(nameof(ModuleStatus)));
+            if (trackingChanged && !equipment.TestModeActive && lineStatus.TrackingStatus == 6)
+                SystemLog.Warning("ПР205", "Ошибка 5. Недопустимые расстояния или допуски. Анализ продолжается с прежними значениями.");
             if (trackingChanged && !equipment.TestModeActive && lineStatus.TrackingStatus is 1 or 2)
             {
                 string message = lineStatus.TrackingStatus == 1
@@ -504,7 +506,8 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
                 {
                     Preview = BitmapSource.Create(result.Width, result.Height, 96, 96, PixelFormats.Bgr24,
                         null, result.Bgr24, result.Width * 3);
-                    var details = result.Category == ImageCategory.Duplicate
+                    var details = result.Category == ImageCategory.Incomplete ? "Неполный кадр · без проверки"
+                        : result.Category == ImageCategory.Duplicate
                         ? "Duplicate"
                         : result.Defects.Count == 0 ? "OK" : string.Join(", ", result.Defects.Select(EnumHelper.Description));
                     FrameDetails = $"Анализ · {details}";

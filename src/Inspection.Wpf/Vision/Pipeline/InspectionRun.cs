@@ -1,4 +1,5 @@
 using System.Threading.Channels;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Inspection.Camera;
 using Inspection.Wpf.Archive;
@@ -27,7 +28,7 @@ internal sealed class InspectionRun : IAsyncDisposable
     private long resultSequence;
 
     public InspectionRun(CapRecipe recipe, Func<DefectSettings> getSettings, Func<DefectType[]> getEnabled,
-        ImageArchive archive, Func<LocalConfig> archiveOptions, Func<bool, Task> reportQuality,
+        ImageArchive archive, Func<LocalConfig> archiveOptions, Func<PhotoQuality, Task> reportQuality,
         InspectionCounts initialCounts, Action<DateTimeOffset, IReadOnlyCollection<DefectType>> recordReport)
     {
         counts = initialCounts;
@@ -40,14 +41,29 @@ internal sealed class InspectionRun : IAsyncDisposable
     public InspectionFrameResult? LatestResult => Volatile.Read(ref latestResult);
 
     private async Task ProcessAsync(CapRecipe recipe, Func<DefectSettings> getSettings, Func<DefectType[]> getEnabled,
-        ImageArchive archive, Func<LocalConfig> archiveOptions, Func<bool, Task> reportQuality,
+        ImageArchive archive, Func<LocalConfig> archiveOptions, Func<PhotoQuality, Task> reportQuality,
         Action<DateTimeOffset, IReadOnlyCollection<DefectType>> recordReport)
     {
         try
         {
-            await foreach (var (frame, duplicate) in input.Reader.ReadAllAsync())
+            long lastArrival = 0;
+            await foreach (var (frame, duplicate, photo) in input.Reader.ReadAllAsync())
             {
                 var info = frame.Info;
+                double interval = lastArrival == 0 ? 0 : Stopwatch.GetElapsedTime(lastArrival, frame.ReceivedAt).TotalMilliseconds;
+                lastArrival = frame.ReceivedAt;
+                double queued = Stopwatch.GetElapsedTime(frame.ReceivedAt).TotalMilliseconds;
+                string id = $"Кадр №{info.Number}, триггер {info.TriggerIndex}, фото №{photo}";
+                if (info.LostPackets != 0)
+                {
+                    if (!duplicate)
+                        await SendAsync(new(photo, QualityCode.Unchecked), reportQuality, id).ConfigureAwait(false);
+                    SystemLog.Warning("Контроль качества", $"{id}. Неполный кадр. Потеряно пакетов: {info.LostPackets}. "
+                        + (duplicate ? "Дубликат без повторной отправки." : "Без проверки и сдува."));
+                    SaveIncomplete(frame, archive, archiveOptions, id);
+                    continue;
+                }
+
                 using var image = CreateImage(frame);
                 var enabled = getEnabled();
                 if (enabled.Length == 0)
@@ -56,25 +72,36 @@ internal sealed class InspectionRun : IAsyncDisposable
                 byte[]? rendered = null;
                 var frameTimer = System.Diagnostics.Stopwatch.StartNew();
                 var frameSettings = getSettings();
+                string? skipped = null;
                 var defects = InspectionProcessor.TryInspect(image, recipe, frameSettings, enabled,
-                    annotated => rendered = CopyBgr(annotated), detectorTiming: (type, duration) => elapsed[type] = duration.TotalMilliseconds)
+                    annotated => rendered = CopyBgr(annotated), detectorTiming: (type, duration) => elapsed[type] = duration.TotalMilliseconds,
+                    underfillSkipped: reason => skipped = reason)
                     ?? [DefectType.ContourNotFound];
                 frameTimer.Stop();
                 bool good = defects.Count == 0;
                 bool missingContour = !duplicate && defects.Contains(DefectType.ContourNotFound);
+                // Do not label a wholly unchecked lid as OK when underfill is the only test.
+                bool uncheckedOnly = skipped is not null && enabled.Length == 1;
                 if (!duplicate)
                 {
-                    recordReport(DateTimeOffset.Now, defects);
-                    SystemLog.Info("Контроль качества", good
-                        ? $"Крышка классифицирована как OK. Время обработки: {frameTimer.Elapsed.TotalMilliseconds:F2} мс"
-                        : $"Крышка классифицирована как NG. Дефекты: {string.Join(", ", defects.Select(EnumHelper.Description))}. Время обработки: {frameTimer.Elapsed.TotalMilliseconds:F2} мс");
-                    try { await reportQuality(good).ConfigureAwait(false); }
-                    catch (Exception ex)
+                    var code = uncheckedOnly ? QualityCode.Unchecked : good ? QualityCode.Good : QualityCode.Bad;
+                    var write = Stopwatch.StartNew();
+                    await SendAsync(new(photo, code), reportQuality, id).ConfigureAwait(false);
+                    write.Stop();
+                    double total = Stopwatch.GetElapsedTime(frame.ReceivedAt).TotalMilliseconds;
+                    // Disk logging must not precede the time-critical write for this photo.
+                    if (!uncheckedOnly)
                     {
-                        throw new InvalidOperationException(
-                            $"Не подтверждена запись качества для кадра №{info.Number} в ПР205. Анализ остановлен. {ex.Message}", ex);
+                        recordReport(DateTimeOffset.Now, defects);
+                        string result = good ? "OK" : "NG. Дефекты: " + string.Join(", ", defects.Select(EnumHelper.Description));
+                        SystemLog.Info("Контроль качества", $"Крышка классифицирована как {result}. Время обработки: {frameTimer.Elapsed.TotalMilliseconds:F2} мс. "
+                            + $"{id}. Интервал кадров {interval:F1} мс, до обработки {queued:F1} мс, отправка {write.Elapsed.TotalMilliseconds:F1} мс, от получения до конца отправки {total:F1} мс.");
                     }
                 }
+                if (skipped is not null)
+                    SystemLog.Warning("Контроль качества", $"{id}. Не удалось построить сигнал для анализа недолива. Проверка пропущена. {skipped}");
+                if (uncheckedOnly && !duplicate)
+                    continue;
                 var category = duplicate ? ImageCategory.Duplicate : good ? ImageCategory.OK : ImageCategory.NG;
                 if (duplicate)
                     SystemLog.Warning("Контроль качества", $"Обнаружен повторный кадр №{info.Number}");
@@ -120,6 +147,41 @@ internal sealed class InspectionRun : IAsyncDisposable
         finally
         {
             input.Writer.TryComplete();
+        }
+    }
+
+    private static async Task SendAsync(PhotoQuality quality, Func<PhotoQuality, Task> send, string id)
+    {
+        try { await send(quality).ConfigureAwait(false); }
+        catch (Exception ex)
+        {
+            // A missing echo does not tell us whether the PLC consumed the word.
+            SystemLog.Warning("ПР205 · качество", $"{id}. Не подтверждена запись качества ({quality.Code}). "
+                + $"Повторной отправки не будет. {ex.Message}");
+        }
+    }
+
+    private void SaveIncomplete(CameraFrame frame, ImageArchive archive, Func<LocalConfig> options, string id)
+    {
+        try
+        {
+            string? path;
+            var info = frame.Info;
+            if (info.Width > 0 && info.Height > 0 && frame.PreviewBgr24 is { } pixels
+                && pixels.Length == (long)info.Width * info.Height * 3)
+            {
+                using var image = CreateImage(frame);
+                path = archive.Save(image, ImageCategory.Incomplete, options());
+                Volatile.Write(ref latestResult, new InspectionFrameResult(Interlocked.Increment(ref resultSequence),
+                    pixels, info.Width, info.Height, ImageCategory.Incomplete, []));
+            }
+            else
+                path = archive.SaveIncompleteRaw(frame, options());
+            SystemLog.Info("Сохранение изображений", $"{id}. Неполный кадр сохранён: {path}");
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            SystemLog.Error("Сохранение изображений", $"{id}. Не удалось сохранить неполный кадр", ex);
         }
     }
 

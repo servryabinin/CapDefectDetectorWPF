@@ -12,6 +12,7 @@ internal enum ImageCategory
 {
     [Description("OK")] OK,
     [Description("NG")] NG,
+    [Description("Неполный кадр")] Incomplete,
     [Description("Дубликат")] Duplicate
 }
 
@@ -34,6 +35,7 @@ internal sealed class ImageArchive(string root)
     {
         bool enabled = category switch
         {
+            ImageCategory.Incomplete => true,
             ImageCategory.OK => settings.SaveGood,
             ImageCategory.NG => settings.SaveBad || defects?.Contains(DefectType.ContourNotFound) == true,
             ImageCategory.Duplicate => settings.SaveDuplicate,
@@ -49,6 +51,7 @@ internal sealed class ImageArchive(string root)
         string prefix = local.ToString("yyyy-MM-dd_HH-mm-ss-fff", CultureInfo.InvariantCulture);
         string defectTag = category switch
         {
+            ImageCategory.Incomplete => "Неполный кадр",
             ImageCategory.Duplicate => "Duplicate",
             ImageCategory.OK => "OK",
             _ => string.Join("-", defects?.Select(EnumHelper.Description) ?? [])
@@ -68,6 +71,19 @@ internal sealed class ImageArchive(string root)
                 File.Delete(temporary);
         }
         return filename;
+    }
+
+    // If MVS did not return valid BGR pixels, preserve the actual received
+    // bytes without inventing image data or passing a short buffer to OpenCV.
+    public string SaveIncompleteRaw(Inspection.Camera.CameraFrame frame, LocalConfig settings)
+    {
+        var stamp = DateTimeOffset.Now;
+        var info = frame.Info;
+        string folder = Path.Combine(EnsureCurrentCycle(settings, stamp), nameof(ImageCategory.Incomplete));
+        Directory.CreateDirectory(folder);
+        string file = Path.Combine(folder, $"{stamp:yyyy-MM-dd_HH-mm-ss-fff}_Неполный кадр_{info.Number}_{info.Width}x{info.Height}_{info.PixelFormat}_{Guid.NewGuid():N}.raw");
+        File.WriteAllBytes(file, frame.Pixels.ToArray());
+        return file;
     }
 
     private static DateTime GetCycleStart(LocalConfig settings, DateTimeOffset capturedAt)

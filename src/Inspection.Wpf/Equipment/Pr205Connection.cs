@@ -69,17 +69,18 @@ internal sealed class Pr205Connection : IDisposable
     public async Task<ushort> ReadWordAsync(int register, string source, CancellationToken token) =>
         (await ReadAsync(checked((ushort)register), 1, source, token).ConfigureAwait(false))[0];
 
-    public Task WriteAsync(ushort register, ushort value, string source, CancellationToken token) =>
-        ExchangeAsync(WriteSingleRegister, register, value, source, token);
+    public Task WriteAsync(ushort register, ushort value, string source, CancellationToken token, TimeSpan? limit = null) =>
+        ExchangeAsync(WriteSingleRegister, register, value, source, token, limit);
 
-    private async Task<byte[]> ExchangeAsync(byte function, ushort register, ushort argument, string source, CancellationToken token)
+    private async Task<byte[]> ExchangeAsync(byte function, ushort register, ushort argument, string source, CancellationToken token, TimeSpan? limit = null)
     {
+        var deadline = limit ?? RequestTimeout;
         bool read = function == ReadHoldingRegisters;
         long start = Stopwatch.GetTimestamp();
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-            timeout.CancelAfter(RequestTimeout);
+            timeout.CancelAfter(deadline);
             byte[] request = [0, 0, 0, 0, 0, 6, UnitId, function, 0, 0, 0, 0];
             BinaryPrimitives.WriteUInt16BigEndian(request, unchecked(++transaction));
             BinaryPrimitives.WriteUInt16BigEndian(request.AsSpan(8), register);
@@ -109,18 +110,18 @@ internal sealed class Pr205Connection : IDisposable
             string operation = !read ? $"FC06, регистр {register}, значение {argument}"
                 : argument == 1 ? $"FC03, регистр {register}"
                 : $"FC03, регистры {register}–{register + argument - 1}";
-            LogFailure(source, operation, start, ex);
+            LogFailure(source, operation, start, ex, deadline);
             if (ex is OperationCanceledException)
-                throw new TimeoutException($"ПР205 не ответил за 2 секунды. {operation}.", ex);
+                throw new TimeoutException($"ПР205 не ответил за {deadline.TotalMilliseconds} мс. {operation}.", ex);
             throw;
         }
     }
 
-    private void LogFailure(string source, string operation, long start, Exception ex)
+    private void LogFailure(string source, string operation, long start, Exception ex, TimeSpan? limit = null)
     {
         var socket = ex as SocketException ?? ex.GetBaseException() as SocketException;
         string reason = socket is not null ? $"{socket.SocketErrorCode} ({socket.NativeErrorCode})"
-            : ex is OperationCanceledException ? "таймаут 2000 мс" : $"{ex.GetType().Name} (0x{ex.HResult:X8})";
+            : ex is OperationCanceledException ? $"таймаут {(limit ?? RequestTimeout).TotalMilliseconds} мс" : $"{ex.GetType().Name} (0x{ex.HResult:X8})";
         SystemLog.Warning(source, $"{endpoint}, {operation}, {Stopwatch.GetElapsedTime(start).TotalMilliseconds:F1} мс. {reason}. {ex.Message}");
     }
 
