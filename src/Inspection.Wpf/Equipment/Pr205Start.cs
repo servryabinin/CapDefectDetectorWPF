@@ -29,6 +29,7 @@ internal sealed class CapturePhotoCounter
 {
     private long total;
     private int lastNoQuality = -1;
+    public volatile CaptureAlignment? Alignment;
 
     public void ObserveTimeouts(ushort sample, long photos)
     {
@@ -46,14 +47,25 @@ internal sealed class CapturePhotoCounter
             + "Эти крышки прошли без сдува. Анализ продолжается.");
     }
 
-    public async Task<long> ReadAsync(Pr205Connection connection, int register, string source, CancellationToken token)
+    public async Task<long> ReadAsync(Pr205Connection connection, int register, string source, CancellationToken token,
+        CaptureAlignment? watch = null)
     {
         // A monitor read can complete after a newer command-channel read.
         // Take the baseline before issuing FC03, never after receiving a delayed reply.
         long baseline = Interlocked.Read(ref total);
+        long before = watch?.Frames ?? 0;
         ushort sample = await connection.ReadWordAsync(register, source, token).ConfigureAwait(false);
         // At least one sample per 65536 pulses is necessary to observe every wrap.
         long next = baseline + unchecked((ushort)(sample - baseline));
+        if (watch is not null)
+        {
+            // Give an already exposed frame time to reach the router. This
+            // delay is on the independent read socket only, never on a write.
+            if (next > watch.Frames)
+                await Task.Delay(CaptureAlignment.InTransitMs, token).ConfigureAwait(false);
+            if (ReferenceEquals(watch, Alignment))
+                watch.Observe(next, before, watch.Frames, Environment.TickCount64);
+        }
         long observed = baseline;
         while (next > observed)
         {
@@ -85,11 +97,12 @@ internal sealed record Pr205Start(StartPhase Phase, TrackingFault Fault, long Ph
     // Each configured OWEN integer is one network register. The odd addresses
     // between the defaults are unassigned and cannot be part of an FC03 block.
     public static async Task<Pr205Start> ReadAsync(Pr205Connection connection, Pr205RegisterMap map,
-        CapturePhotoCounter counter, string source, CancellationToken token)
+        CapturePhotoCounter counter, string source, CancellationToken token, CaptureAlignment? watch = null)
     {
         var phase = (StartPhase)await connection.ReadWordAsync(map.StartPhaseRegister, source, token).ConfigureAwait(false);
         var fault = (TrackingFault)await connection.ReadWordAsync(map.FaultReasonRegister, source, token).ConfigureAwait(false);
-        long photos = await counter.ReadAsync(connection, map.CapturePhotosRegister, source, token).ConfigureAwait(false);
+        long photos = await counter.ReadAsync(connection, map.CapturePhotosRegister, source, token,
+            phase == watch?.Phase ? watch : null).ConfigureAwait(false);
         ushort skipped = await connection.ReadWordAsync(map.StartSkippedRegister, source, token).ConfigureAwait(false);
         // Old drawings have no tagged-quality protocol. Keep preview diagnostics readable.
         ushort? missing = phase is StartPhase.Preview or StartPhase.Running

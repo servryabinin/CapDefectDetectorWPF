@@ -281,7 +281,7 @@ internal sealed class EquipmentSession : IAsyncDisposable
         Save(Settings with { ModuleProfile = name });
     }
 
-    public async Task SetCaptureActiveAsync(bool active)
+    public async Task SetCaptureActiveAsync(bool active, InspectionFrameRouter? router = null)
     {
         if (TestModeActive) return;
         var map = activeRegisters ?? throw new InvalidOperationException("ПР205 не настроен.");
@@ -295,6 +295,8 @@ internal sealed class EquipmentSession : IAsyncDisposable
             await StopAnalysisAsync();
         }
         await Controller.WriteRegisterAsync(checked((ushort)map.CaptureActiveRegister), active ? (ushort)1 : (ushort)0);
+        if (active && router is not null)
+            Controller.WatchCapture(new CaptureAlignment(() => router.Received));
         SystemLog.Info("ПР205", $"Захват изображений {(active ? "разрешён" : "отключён")} (регистр {map.CaptureActiveRegister})");
     }
 
@@ -338,6 +340,7 @@ internal sealed class EquipmentSession : IAsyncDisposable
                 skipped = await Controller.ReadStartSkippedAsync().ConfigureAwait(false);
                 CheckSession();
             }).ConfigureAwait(false);
+            Controller.WatchCapture(new CaptureAlignment(() => router.Received, error => router.FailSynchronization(writer, error)));
             SystemLog.Info("ПР205", $"Запуск подтверждён за {Stopwatch.GetElapsedTime(start).TotalMilliseconds:F1} мс. "
                 + $"До анализа импульсов и уникальных кадров — {photos}. Пропущено при запуске — {skipped}.");
             return new(StartPhase.Running, TrackingFault.None, photos, skipped);

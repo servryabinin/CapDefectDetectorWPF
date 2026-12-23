@@ -117,6 +117,7 @@ internal sealed class Pr205Session : IAsyncDisposable
     private Link Current => link ?? throw new InvalidOperationException("ПР205 не подключён.");
 
     public Task<long> ReadCapturePhotosAsync() => Current.ReadCapturePhotosAsync();
+    public void WatchCapture(CaptureAlignment alignment) => Current.WatchCapture(alignment);
     public Task<ushort> ReadStartSkippedAsync() => Current.ReadStartWordAsync(m => m.StartSkippedRegister);
 
     public async Task WaitForPhaseAsync(StartPhase phase)
@@ -286,6 +287,19 @@ internal sealed class Pr205Session : IAsyncDisposable
         public bool Connected => connected;
         public string? Error { get; private set; }
 
+        public void WatchCapture(CaptureAlignment alignment)
+        {
+            var session = capture ?? throw new InvalidOperationException("Сеанс захвата на ПР205 прерван.");
+            session.Alignment = alignment;
+        }
+
+        private void EndCapture()
+        {
+            // Invalidate any FC03 still awaiting a reply on the monitor socket.
+            if (capture is { } session) session.Alignment = null;
+            capture = null;
+        }
+
         // Explicit startup/configuration checks use the command connection, so
         // a background snapshot can never acknowledge a change interlock.
         public Task<LineStatus> TestAsync() => ExchangeAsync(async token =>
@@ -319,7 +333,13 @@ internal sealed class Pr205Session : IAsyncDisposable
             {
                 await client.WriteAsync(register, value, source, token).ConfigureAwait(false);
                 if (register == configuration.Registers.CaptureActiveRegister)
-                    capture = value is 1 or 2 ? capture ?? new CapturePhotoCounter() : null;
+                {
+                    if (value is 1 or 2) capture ??= new CapturePhotoCounter();
+                    else EndCapture();
+                }
+                if (register == configuration.Registers.StartRecognizeProcessingRegister && value == 0
+                    && capture is { Alignment: { Phase: StartPhase.Running } watch } session)
+                    session.Alignment = watch.Preview();
                 return value;
             }, requireCapture);
 
@@ -331,6 +351,10 @@ internal sealed class Pr205Session : IAsyncDisposable
             Exception? failure = null;
             await ExchangeAsync(async token =>
             {
+                // Check after taking the command lock, including for results already queued
+                // when the monitor latched a mismatch. Never retry an in-flight FC06.
+                if (capture?.Alignment is { Phase: StartPhase.Running, Fault: { } reason })
+                    throw new CaptureMismatchException(reason);
                 try
                 {
                     await client.WriteAsync(register, word, QualityLog, token, TimeSpan.FromMilliseconds(250)).ConfigureAwait(false);
@@ -403,7 +427,7 @@ internal sealed class Pr205Session : IAsyncDisposable
         {
             Error = error.Message;
             connected = false;
-            capture = null;
+            EndCapture();
             lineStatus = Unknown;
             client.Dispose();
         }
@@ -446,11 +470,27 @@ internal sealed class Pr205Session : IAsyncDisposable
         {
             Pr205Connection? monitor = null;
             bool failed = false;
+            long nextFullPoll = Environment.TickCount64 + 1000;
             try
             {
                 while (!stop.IsCancellationRequested)
                 {
-                    await Task.Delay(TimeSpan.FromSeconds(1), stop.Token).ConfigureAwait(false);
+                    // Keep the original status poll. Between polls only the monitor
+                    // socket reads the single photo register, never the command socket.
+                    long untilPoll = nextFullPoll - Environment.TickCount64;
+                    int interval = capture?.Alignment?.IntervalMs ?? CaptureAlignment.PollIntervalMs;
+                    if (untilPoll > 0)
+                        await Task.Delay((int)Math.Min(untilPoll, Math.Min(interval, CaptureAlignment.PollIntervalMs)), stop.Token).ConfigureAwait(false);
+                    var session = capture;
+                    var watch = session?.Alignment;
+                    bool fullPoll = Environment.TickCount64 >= nextFullPoll;
+                    if (!fullPoll && (failed || !connected || watch is null || watch.IntervalMs >= 1000))
+                        continue;
+                    if (fullPoll || monitor is null)
+                    {
+                        fullPoll = true;
+                        nextFullPoll = Environment.TickCount64 + 1000;
+                    }
                     if (!connected)
                     {
                         monitor?.Dispose();
@@ -459,20 +499,29 @@ internal sealed class Pr205Session : IAsyncDisposable
                         continue;
                     }
 
-                    await CheckControlAsync(false).ConfigureAwait(false);
+                    if (fullPoll) await CheckControlAsync(false).ConfigureAwait(false);
                     if (!connected) continue;
                     var snapshot = configuration;
-                    var session = capture;
                     try
                     {
                         monitor ??= await Pr205Connection.OpenAsync(Address, Port, MonitorLog, stop.Token).ConfigureAwait(false);
+                        if (!fullPoll)
+                        {
+                            try
+                            {
+                                await session!.ReadAsync(monitor, snapshot.Registers.CapturePhotosRegister, MonitorLog,
+                                    stop.Token, watch).ConfigureAwait(false);
+                            }
+                            catch (ModbusRegisterException) { } // No sample, no evidence of a mismatch.
+                            continue;
+                        }
                         var status = await snapshot.ReadAsync(monitor, ConnectTestRegister, stop.Token).ConfigureAwait(false);
                         if (session is not null || status.TrackingStatus is 1 or 2)
                         {
                             try
                             {
                                 var diagnostics = await Pr205Start.ReadAsync(monitor, snapshot.Registers,
-                                    session ?? new CapturePhotoCounter(), MonitorLog, stop.Token).ConfigureAwait(false);
+                                    session ?? new CapturePhotoCounter(), MonitorLog, stop.Token, watch).ConfigureAwait(false);
                                 status = status with { Start = diagnostics };
                             }
                             catch (ModbusRegisterException) { } // Preview can run with an older PLC drawing.
@@ -523,7 +572,7 @@ internal sealed class Pr205Session : IAsyncDisposable
                         await candidate.WriteAsync(checked((ushort)registers.TestModeRegister), 1, ControlLog, stop.Token).ConfigureAwait(false);
                     }
                     if (!ReferenceEquals(snapshot, configuration)) return;
-                    capture = null;
+                    EndCapture();
                     var previous = client;
                     client = candidate;
                     candidate = null;
@@ -556,7 +605,7 @@ internal sealed class Pr205Session : IAsyncDisposable
             try
             {
                 connected = false;
-                capture = null;
+                EndCapture();
                 client.Dispose();
             }
             finally

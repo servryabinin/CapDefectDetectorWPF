@@ -237,7 +237,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             if (equipment.TestModeActive)
                 SystemLog.Info("Камера", "Тестовый режим. Получение кадров без запуска линии.");
             else if (equipment.Controller.IsConnected)
-                await equipment.SetCaptureActiveAsync(true);
+                await equipment.SetCaptureActiveAsync(true, frameRouter);
             else
                 SystemLog.Warning("Камера", "Предпросмотр без ПР205. Команда на фотографирование не отправлена.");
             if (closing || session.Completion is not { IsCompleted: false })

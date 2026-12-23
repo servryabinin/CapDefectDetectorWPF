@@ -14,6 +14,89 @@ namespace Inspection.Tests;
 public sealed class Pr205MonitorTests
 {
     [Fact]
+    public async Task MissingPulseResponseStopsOnlyAnalysisAndBlocksBufferedQualityWithoutReordering()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+        var token = timeout.Token;
+        var writes = new ConcurrentQueue<(int Address, int Value)>();
+        var server = Pr205CaptureTests.ServeAsync(listener, writes, token);
+        var temp = Directory.CreateTempSubdirectory("capture-alignment-");
+        var blocked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            using var device = new InspectionFrameTests.WaitingCamera();
+            var camera = new CameraSession(device);
+            await using var equipment = new EquipmentSession(camera, Path.Combine(temp.FullName, "Settings", "config.json"));
+            await equipment.OpenControllerAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port);
+            await camera.ConnectAsync(device.Info);
+            var router = new InspectionFrameRouter();
+            await camera.StartAsync();
+            await equipment.SetCaptureActiveAsync(true, router);
+            var run = new InspectionRun(new() { CapType = CapType.Dark }, () => new(), () => [DefectType.Ovality],
+                new(temp.FullName), () => new(SaveBad: false, SaveDuplicate: false),
+                async quality =>
+                {
+                    if (quality.Photo == 5)
+                    {
+                        blocked.SetResult();
+                        await resume.Task.WaitAsync(token);
+                    }
+                    await equipment.SendQualitySignalAsync(quality);
+                }, new(), (_, _) => { });
+            await equipment.StartAnalysisAsync(router, run.Input, () => false);
+            writes.Clear();
+            using var monitor = await listener.AcceptTcpClientAsync(token);
+            await ReadBlock(monitor, token, 16403, 0);
+            await ReadBlock(monitor, token, 16410, 0, 0, 1, 0, 0, 0);
+            await ReadBlock(monitor, token, 16702, 0);
+            await ReadBlock(monitor, token, 16718, 104);
+            await ReadBlock(monitor, token, 16720, 0);
+            var request = await Request(monitor, token, 16722, 1);
+            const int size = InspectionFrameTests.CapSize;
+            var good = InspectionFrameTests.CapPixels();
+            var bad = new byte[size * size * 3];
+            CameraFrame Shot(ulong n) => new(new(n + 50, size, size, "Bgr24", n, 0, 0, 0),
+                default, n == 2 || n == 3 ? bad : good) { Triggered = true };
+            for (ulong n = 1; n <= 5; n++) Assert.True(router.TryRouteToInspection(Shot(n)));
+            await blocked.Task.WaitAsync(token);
+            Assert.Equal([(16465, 32773), (16465, 32778), (16465, 32782), (16465, 32785)], writes.ToArray());
+            await Reply(monitor, token, request, 6); // K7 pulsed six times, only five images
+            await ReadBlock(monitor, token, 16724, 0);
+            await ReadBlock(monitor, token, 16708, 0);
+            for (int i = 0; i < 4; i++) await ReadBlock(monitor, token, 16722, 6);
+            await Assert.ThrowsAsync<CaptureMismatchException>(async () =>
+            {
+                while (await run.Input.WaitToWriteAsync(token)) await Task.Delay(5, token);
+            });
+            Assert.False(router.TryRouteToInspection(Shot(6)));
+            resume.SetResult();
+            var error = await Assert.ThrowsAsync<CaptureMismatchException>(() => run.Completion.WaitAsync(token));
+            Assert.Contains("6 импульсов", error.Message);
+            Assert.Contains("5 уникальных", error.Message);
+            Assert.Equal(4, writes.Count);
+            Assert.True(equipment.CaptureActive);
+            Assert.True(equipment.Controller.IsConnected);
+            router.Stop();
+            await equipment.StopAnalysisAsync();
+            Assert.True(equipment.CaptureActive);
+            Assert.False(router.TryRouteToInspection(Shot(7)));
+            Assert.Equal(7, router.Received);
+            Assert.Equal((16400, 0), writes.Last());
+            await equipment.SetCaptureActiveAsync(false);
+            await camera.StopAsync();
+        }
+        finally
+        {
+            resume.TrySetResult();
+            temp.Delete(recursive: true);
+        }
+        await server.WaitAsync(token);
+    }
+
+    [Fact]
     public async Task DelayedMonitorReplyCannotCreateASecondWrapAndOnlyCaptureStopResetsTotal()
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);

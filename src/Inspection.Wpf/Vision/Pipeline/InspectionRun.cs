@@ -153,7 +153,7 @@ internal sealed class InspectionRun : IAsyncDisposable
     private static async Task SendAsync(PhotoQuality quality, Func<PhotoQuality, Task> send, string id)
     {
         try { await send(quality).ConfigureAwait(false); }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not CaptureMismatchException)
         {
             // A missing echo does not tell us whether the PLC consumed the word.
             SystemLog.Warning("ПР205 · качество", $"{id}. Не подтверждена запись качества ({quality.Code}). "

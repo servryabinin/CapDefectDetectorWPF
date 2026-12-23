@@ -22,6 +22,21 @@ internal sealed class InspectionFrameRouter
     private List<InspectionFrame>? starting;
     private Exception? startError;
 
+    public long Received
+    {
+        get { lock (gate) return received; }
+    }
+
+    public void FailSynchronization(ChannelWriter<InspectionFrame> writer, Exception error)
+    {
+        lock (gate)
+        {
+            // A late monitor reply from a previous analysis must not close a new FIFO.
+            if (synchronized && destination == writer)
+                Fail(error);
+        }
+    }
+
     public void ResetStream()
     {
         lock (gate)
