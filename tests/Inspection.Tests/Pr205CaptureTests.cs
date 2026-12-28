@@ -31,7 +31,11 @@ public sealed class Pr205CaptureTests
         Assert.Equal(16720, map.FaultReasonRegister);
         Assert.Equal(16722, map.CapturePhotosRegister);
         Assert.Equal(16724, map.StartSkippedRegister);
-        Assert.False(JsonSerializer.Deserialize<ModuleOptions>("{}")!.TestMode);
+        Assert.Equal(16726, map.PhotoPulseRegister);
+        var old = JsonSerializer.Deserialize<ModuleOptions>("""{"PulseMs":34}""")!;
+        Assert.False(old.TestMode);
+        Assert.Equal(10, old.PhotoPulseMs);
+        Assert.Equal(34, old.PulseMs);
     }
 
     [Fact]
@@ -46,7 +50,8 @@ public sealed class Pr205CaptureTests
             {
                 await Assert.ThrowsAsync<ArgumentException>(() =>
                     equipment.ApplyModuleAsync(new(TestMode: true, Registers: new(TestModeRegister: 16720))));
-                var test = new ModuleOptions(TestMode: true, Registers: new(TestModeRegister: 16720, FaultReasonRegister: 16721));
+                var test = new ModuleOptions(TestMode: true, PhotoPulseMs: 17,
+                    Registers: new(TestModeRegister: 16720, FaultReasonRegister: 16721, PhotoPulseRegister: 16730));
                 await equipment.ApplyModuleAsync(test);
                 Assert.True(equipment.TestModeActive);
                 Assert.False(equipment.Controller.IsConnected);
@@ -56,6 +61,8 @@ public sealed class Pr205CaptureTests
             }
             await using var loaded = new EquipmentSession(new CameraSession(device), path);
             Assert.True(loaded.TestModeActive);
+            Assert.Equal(17, loaded.ModuleSettings.PhotoPulseMs);
+            Assert.Equal(16730, loaded.ModuleSettings.Registers!.PhotoPulseRegister);
             Assert.Equal(16720, loaded.ModuleSettings.Registers!.TestModeRegister);
             Assert.Equal(16721, loaded.ModuleSettings.Registers.FaultReasonRegister);
             await loaded.SetCaptureActiveAsync(true);
@@ -407,6 +414,7 @@ public sealed class Pr205CaptureTests
                 CameraTolerance = 20, RejectTolerance = 20
             };
             await equipment.ApplyModuleAsync(profile);
+            Assert.Contains((16726, 10), writes);
             Assert.Contains((16466, 0), writes);
             Assert.DoesNotContain((16401, 1), writes);
             await camera.ConnectAsync(device.Info);
@@ -417,7 +425,18 @@ public sealed class Pr205CaptureTests
             Assert.Equal([(16466, 12), (16401, 1)], writes.ToArray());
             await StartAsync(equipment);
             writes.Clear();
-            var changed = profile with { CameraOffset = 1400, RejectOffset = 2400, PulseMs = 12, SoundEnabled = true };
+            var pulse = profile with { PulseMs = 12, PhotoPulseMs = 5 };
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => equipment.ApplyModuleAsync(pulse with { PhotoPulseMs = 4 }));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => equipment.ApplyModuleAsync(pulse with { PhotoPulseMs = 65536 }));
+            await Assert.ThrowsAsync<ArgumentException>(() => equipment.ApplyModuleAsync(pulse with { Registers = new(PhotoPulseRegister: 16465) }));
+            Assert.Empty(writes);
+            await equipment.SendQualitySignalAsync(new(8191, QualityCode.Good));
+            await equipment.ApplyModuleAsync(pulse);
+            await equipment.SendQualitySignalAsync(new(8192, QualityCode.Bad));
+            Assert.Equal([(16465, 65533), (16726, 5), (16465, 32770)], writes.ToArray());
+            Assert.True(equipment.CaptureActive);
+            writes.Clear();
+            var changed = pulse with { CameraOffset = 1400, RejectOffset = 2400, SoundEnabled = true };
             equipment.SelectModuleProfile("Стенд", changed);
             await equipment.SendQualitySignalAsync(new(1, QualityCode.Good));
             var update = equipment.ApplyModuleAsync(changed);

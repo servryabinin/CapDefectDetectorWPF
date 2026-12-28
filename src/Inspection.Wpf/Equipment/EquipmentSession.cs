@@ -162,6 +162,8 @@ internal sealed class EquipmentSession : IAsyncDisposable
 
     public async Task ApplyModuleAsync(ModuleOptions module)
     {
+        if (module.PhotoPulseMs is < ModuleOptions.MinPhotoPulseMs or > ushort.MaxValue)
+            throw new ArgumentOutOfRangeException(nameof(module), $"Длительность импульса К7 должна быть от {ModuleOptions.MinPhotoPulseMs} до 65535 мс.");
         if (module.PulseMs is < 0 or > 65535 || module.CameraOffset is < 0 or > 65535 || module.RejectOffset is < 0 or > 65535
             || module.CameraTolerance is < 0 or > 65535 || module.RejectTolerance is < 0 or > 65535)
             throw new ArgumentOutOfRangeException(nameof(module), "Значения ПР205 должны быть от 0 до 65535.");
@@ -199,6 +201,7 @@ internal sealed class EquipmentSession : IAsyncDisposable
         await Controller.WriteRegisterAsync((ushort)registers.TestModeRegister, module.TestMode ? (ushort)1 : (ushort)0);
         // After a restart the controller may still be in the previous session's mode.
         await Controller.ConfirmTestModeAsync(module.TestMode);
+        await WritePhotoPulseAsync(registers, module.PhotoPulseMs, live: false);
         await WriteGeometryAsync(module, registers, live: false);
         await Controller.WriteRegisterAsync((ushort)registers.BreakingTimeRegister, (ushort)module.PulseMs);
         if (module.BlowEnabled)
@@ -211,7 +214,22 @@ internal sealed class EquipmentSession : IAsyncDisposable
         ModuleSettings = appliedModule = module;
         SystemLog.Info("Модуль", TestModeActive
             ? "Тестовый режим. Захват и анализ выполняются на ПК, сигналы качества и команды сдува отключены."
-            : "Параметры ПР205 применены. Рабочий режим.");
+            : $"Параметры ПР205 применены. Рабочий режим. Импульс К7 {module.PhotoPulseMs} мс.");
+    }
+
+    private async Task WritePhotoPulseAsync(Pr205RegisterMap registers, int durationMs, bool live)
+    {
+        try
+        {
+            if (live)
+                await Controller.WriteLiveAsync(registers.PhotoPulseRegister, durationMs, TestModeActive);
+            else
+                await Controller.WriteRegisterAsync((ushort)registers.PhotoPulseRegister, (ushort)durationMs);
+        }
+        catch (ModbusRegisterException ex)
+        {
+            throw new IOException($"ПР205 не принял длительность импульса К7. Проверьте схему с таймером К7 и регистр {registers.PhotoPulseRegister}.", ex);
+        }
     }
 
     private async Task ApplyRunningModuleAsync(ModuleOptions module, Pr205RegisterMap registers)
@@ -247,6 +265,8 @@ internal sealed class EquipmentSession : IAsyncDisposable
             if (!TestModeActive)
                 await Controller.SetGeometryHoldAsync(registers, false);
         }
+        if (previous?.PhotoPulseMs != module.PhotoPulseMs)
+            await WritePhotoPulseAsync(registers, module.PhotoPulseMs, live: true);
         if (previous?.PulseMs != module.PulseMs)
             await Controller.WriteLiveAsync(registers.BreakingTimeRegister, module.PulseMs, TestModeActive);
         if (previous?.SoundEnabled != module.SoundEnabled)
@@ -254,7 +274,7 @@ internal sealed class EquipmentSession : IAsyncDisposable
         if (module.BlowEnabled && previous?.BlowEnabled != true)
             await Controller.WriteLiveAsync(registers.BreakerAllowRegister, 1, TestModeActive);
         ModuleSettings = appliedModule = module;
-        SystemLog.Info("Модуль", $"Настройки применены без остановки захвата. Камера {module.CameraOffset} шагов (допуск {module.CameraTolerance}), отбраковщик {module.RejectOffset} шагов (допуск {module.RejectTolerance}), сдув {(module.BlowEnabled ? module.PulseMs : 0)} мс.");
+        SystemLog.Info("Модуль", $"Настройки применены без остановки захвата. Камера {module.CameraOffset} шагов (допуск {module.CameraTolerance}), импульс К7 {module.PhotoPulseMs} мс, отбраковщик {module.RejectOffset} шагов (допуск {module.RejectTolerance}), сдув {(module.BlowEnabled ? module.PulseMs : 0)} мс.");
     }
 
     private async Task WriteGeometryAsync(ModuleOptions module, Pr205RegisterMap registers, bool live)
@@ -397,7 +417,7 @@ internal sealed class EquipmentSession : IAsyncDisposable
             registers.OrangeLightRegister, registers.GreenLightRegister, registers.BuzzerRegister,
             registers.CaptureActiveRegister, registers.TrackingStatusRegister, registers.TestModeRegister,
             registers.GeometryHoldRegister, registers.StartPhaseRegister, registers.FaultReasonRegister,
-            registers.CapturePhotosRegister, registers.StartSkippedRegister, registers.NoQualityRegister];
+            registers.CapturePhotosRegister, registers.StartSkippedRegister, registers.NoQualityRegister, registers.PhotoPulseRegister];
         if (values.Any(value => value is < 0 or > ushort.MaxValue) || values.Distinct().Count() != values.Length)
             throw new ArgumentException("Адреса регистров ПР205 должны быть уникальными числами от 0 до 65535.");
     }
@@ -491,8 +511,9 @@ internal sealed record LocalConfig(
 internal sealed record ModuleOptions(bool RejectEnabled = false, bool SoundEnabled = false,
     int PulseMs = 0, int CameraOffset = 0, int RejectOffset = 0, EncoderCalibration? Calibration = null,
     Pr205RegisterMap? Registers = null, string Address = "10.10.69.38", int Port = 502,
-    int CameraTolerance = 0, int RejectTolerance = 0, bool TestMode = false)
+    int CameraTolerance = 0, int RejectTolerance = 0, bool TestMode = false, int PhotoPulseMs = 10)
 {
+    public const int MinPhotoPulseMs = 5;
     [JsonIgnore] public bool BlowEnabled => RejectEnabled && !TestMode && PulseMs > 0 && RejectOffset > 0;
 }
 

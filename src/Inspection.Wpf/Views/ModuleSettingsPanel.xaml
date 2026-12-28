@@ -71,7 +71,7 @@
                                     <TextBlock x:Name="Signal" Text="{Binding Value}" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed"/>
                                     <CheckBox x:Name="Flag" IsChecked="{Binding BooleanValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed"/>
                                     <Grid x:Name="Number">
-                                        <controls:NumericInput FontWeight="Normal" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Maximum="65535" Increment="1" Margin="2" VerticalContentAlignment="Center"/>
+                                        <controls:NumericInput FontWeight="Normal" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Minimum="{Binding Minimum, Mode=OneWay}" Maximum="65535" Increment="1" Margin="2" VerticalContentAlignment="Center"/>
                                     </Grid>
                                 </Grid>
                                 <DataTemplate.Triggers>

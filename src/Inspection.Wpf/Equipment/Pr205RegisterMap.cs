@@ -26,4 +26,5 @@ internal sealed record Pr205RegisterMap(
     int FaultReasonRegister = 16720,
     int CapturePhotosRegister = 16722,
     int StartSkippedRegister = 16724,
-    int NoQualityRegister = 16708);
+    int NoQualityRegister = 16708,
+    int PhotoPulseRegister = 16726);

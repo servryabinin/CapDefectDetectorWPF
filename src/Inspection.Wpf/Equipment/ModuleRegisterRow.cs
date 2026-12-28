@@ -27,6 +27,7 @@ internal enum ModuleRegisterKey
     [Description("Служебные параметры")] ServiceGroup,
     [Description("Тестовый режим")] TestMode,
     [Description("Допуск фотографирования")] CameraTolerance,
+    [Description("Длительность импульса К7")] PhotoPulse,
     [Description("Допуск отбраковки")] RejectTolerance,
     [Description("Состояние оборудования на линии")] LineEquipmentGroup,
     [Description("Проверка исправности датчика")] SensorStatus,
@@ -61,6 +62,7 @@ internal sealed class ModuleRegisterRow : INotifyPropertyChanged
         or ModuleRegisterKey.ServiceGroup or ModuleRegisterKey.LineEquipmentGroup or ModuleRegisterKey.TrafficGroup;
     public string IndentedName => IsCategory ? Name : "\u00A0\u00A0\u00A0\u00A0" + Name;
     public bool IsSignal { get; }
+    public decimal Minimum => Key == ModuleRegisterKey.PhotoPulse ? ModuleOptions.MinPhotoPulseMs : 0;
     public bool IsTestMode => Key == ModuleRegisterKey.TestMode;
     public bool IsBoolean => Key is ModuleRegisterKey.RejectEnabled or ModuleRegisterKey.SoundEnabled or ModuleRegisterKey.TestMode;
     public bool BooleanValue
