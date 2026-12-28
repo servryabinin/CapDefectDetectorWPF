@@ -1,5 +1,6 @@
 using System.Threading.Channels;
 using Inspection.Camera;
+using Inspection.Wpf.Archive;
 using Inspection.Wpf.Equipment;
 using Inspection.Wpf.Logging;
 using Inspection.Wpf.Vision;
@@ -199,8 +200,9 @@ public sealed class InspectionFrameTests
         try
         {
             var signals = new List<bool>();
+            await using var archive = new ImageArchive(blockedPath);
             var run = new InspectionRun(new() { CapType = CapType.Dark }, () => new(), () => [DefectType.Ovality],
-                new(blockedPath), () => new(SaveBad: false),
+                archive, () => new(SaveBad: false),
                 q => { signals.Add(q.Code == QualityCode.Good); return Task.CompletedTask; }, new(), (_, _) => { });
             Assert.True(run.Input.TryWrite(new(Frame(1) with { PreviewBgr24 = new byte[CapSize * CapSize * 3] }, false, 1)));
             Assert.True(run.Input.TryWrite(new(Frame(2) with { PreviewBgr24 = CapPixels() }, false, 2)));
@@ -217,8 +219,9 @@ public sealed class InspectionFrameTests
     public async Task InvalidFrameIsNotReportedAsMissingContour()
     {
         int signals = 0;
+        await using var archive = new ImageArchive(AppContext.BaseDirectory);
         var run = new InspectionRun(new() { CapType = CapType.Dark }, () => new(), () => [DefectType.Ovality],
-            new(AppContext.BaseDirectory), () => new(),
+            archive, () => new(),
             _ => { signals++; return Task.CompletedTask; }, new(), (_, _) => { });
         Assert.True(run.Input.TryWrite(new(Frame(1) with { PreviewBgr24 = [] }, false, 1)));
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => run.DisposeAsync().AsTask());
@@ -234,8 +237,9 @@ public sealed class InspectionFrameTests
     {
         var pixels = CapPixels();
         int signals = 0;
+        await using var archive = new ImageArchive(AppContext.BaseDirectory);
         var run = new InspectionRun(new() { CapType = CapType.Dark }, () => new(), () => [DefectType.Ovality],
-            new(AppContext.BaseDirectory), () => new(SaveBad: false, SaveDuplicate: false),
+            archive, () => new(SaveBad: false, SaveDuplicate: false),
             _ =>
             {
                 signals++;
@@ -259,8 +263,9 @@ public sealed class InspectionFrameTests
         {
             var signals = new List<PhotoQuality>();
             int reports = 0;
+            await using var archive = new ImageArchive(temp.FullName);
             var run = new InspectionRun(new() { CapType = CapType.Dark }, () => new(), () => [DefectType.Ovality],
-                new(temp.FullName), () => new(SaveBad: false, SaveGood: false, SaveDuplicate: false),
+                archive, () => new(SaveBad: false, SaveGood: false, SaveDuplicate: false),
                 q => { signals.Add(q); return Task.CompletedTask; }, new(), (_, _) => reports++);
             router.TryRouteToInspection(Frame(77, triggered: true));
             await router.StartSynchronizedAsync(run.Input, 1, () => Task.CompletedTask);
@@ -275,6 +280,7 @@ public sealed class InspectionFrameTests
             Assert.Equal(1, reports);
             Assert.Equal(1, run.Counts.Good);
             Assert.Equal(0, run.Counts.Bad);
+            await archive.DisposeAsync();
             Assert.NotEmpty(temp.GetFiles("*Неполный кадр*.png", SearchOption.AllDirectories));
             var raw = Assert.Single(temp.GetFiles("*Неполный кадр*.raw", SearchOption.AllDirectories));
             Assert.Equal(new byte[] { 4, 5 }, File.ReadAllBytes(raw.FullName));
@@ -295,9 +301,10 @@ public sealed class InspectionFrameTests
         var temp = Directory.CreateTempSubdirectory("underfill-");
         try
         {
+            await using var archive = new ImageArchive(temp.FullName);
             var run = new InspectionRun(new() { CapType = CapType.Dark }, () => settings,
                 () => onlyUnderfill ? [DefectType.Underfill] : [DefectType.Underfill, DefectType.Ovality],
-                new(temp.FullName), () => new(SaveBad: false, SaveGood: false),
+                archive, () => new(SaveBad: false, SaveGood: false),
                 q => { signals.Add(q.Code); return Task.CompletedTask; }, new(), (_, _) => { });
             router.StartLocal(run.Input);
             router.TryRouteToInspection(Frame(510) with { PreviewBgr24 = CapPixels() });

@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using Inspection.Camera;
+using Inspection.Wpf.Archive;
 using Inspection.Wpf.Equipment;
 using Inspection.Wpf.Logging;
 using Inspection.Wpf.Settings;
@@ -35,8 +36,9 @@ public sealed class Pr205MonitorTests
             var router = new InspectionFrameRouter();
             await camera.StartAsync();
             await equipment.SetCaptureActiveAsync(true, router);
+            await using var archive = new ImageArchive(temp.FullName);
             var run = new InspectionRun(new() { CapType = CapType.Dark }, () => new(), () => [DefectType.Ovality],
-                new(temp.FullName), () => new(SaveBad: false, SaveDuplicate: false),
+                archive, () => new(SaveBad: false, SaveDuplicate: false),
                 async quality =>
                 {
                     if (quality.Photo == 5)
@@ -171,8 +173,9 @@ public sealed class Pr205MonitorTests
             await camera.StartAsync();
             await equipment.SetCaptureActiveAsync(true);
             var router = new InspectionFrameRouter();
+            await using var archive = new ImageArchive(temp.FullName);
             var run = new InspectionRun(new() { CapType = CapType.Dark }, () => new(), () => [DefectType.Ovality],
-                new(temp.FullName), () => new(SaveBad: false, SaveDuplicate: false),
+                archive, () => new(SaveBad: false, SaveDuplicate: false),
                 equipment.SendQualitySignalAsync, new(), (_, _) => { });
             await equipment.StartAnalysisAsync(router, run.Input, () => false);
             writes.Clear();
@@ -300,8 +303,9 @@ public sealed class Pr205MonitorTests
             await camera.StartAsync();
             await equipment.SetCaptureActiveAsync(true);
             var router = new InspectionFrameRouter();
+            await using var archive = new ImageArchive(temp.FullName);
             var run = new InspectionRun(new() { CapType = CapType.Dark }, () => new(), () => [DefectType.Ovality],
-                new(temp.FullName), () => new(SaveBad: false, SaveDuplicate: false),
+                archive, () => new(SaveBad: false, SaveDuplicate: false),
                 equipment.SendQualitySignalAsync, new(), (_, _) => { });
             await equipment.StartAnalysisAsync(router, run.Input, () => false);
             writes.Clear();

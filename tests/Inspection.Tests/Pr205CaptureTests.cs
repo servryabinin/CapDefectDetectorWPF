@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using System.Text.Json;
 using System.Threading.Channels;
 using Inspection.Camera;
+using Inspection.Wpf.Archive;
 using Inspection.Wpf.Equipment;
 using Inspection.Wpf.Reports;
 using Inspection.Wpf.Settings;
@@ -106,8 +107,9 @@ public sealed class Pr205CaptureTests
 
             var router = new InspectionFrameRouter();
             int reports = 0;
+            await using var archive = new ImageArchive(temp.FullName);
             var run = new InspectionRun(new() { CapType = CapType.Dark }, () => new(), () => [DefectType.Ovality],
-                new(temp.FullName), () => new(SaveBad: false, SaveDuplicate: false),
+                archive, () => new(SaveBad: false, SaveDuplicate: false),
                 equipment.SendQualitySignalAsync, new(), (_, _) => reports++);
             Assert.Null(await equipment.StartAnalysisAsync(router, run.Input, () => false));
             for (ulong n = 1; n <= 3; n++)
@@ -196,8 +198,9 @@ public sealed class Pr205CaptureTests
             await using (var store = new DailyReportStore(reports))
             {
                 var router = new InspectionFrameRouter();
+                await using var archive = new ImageArchive(temp.FullName);
                 var run = new InspectionRun(new() { CapType = CapType.Dark }, () => new(), () => [DefectType.Ovality],
-                    new(temp.FullName), () => new(SaveBad: false, SaveDuplicate: false),
+                    archive, () => new(SaveBad: false, SaveDuplicate: false),
                     equipment.SendQualitySignalAsync, new(), store.Record);
                 await equipment.StartAnalysisAsync(router, run.Input, () => false);
                 writes.Clear();
@@ -244,6 +247,71 @@ public sealed class Pr205CaptureTests
             temp.Delete(recursive: true);
         }
         await server.WaitAsync(timeout.Token);
+    }
+
+    [Fact]
+    public async Task BlockedArchiveCannotDelayStopOrChangeOrderOfQualityWrites()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var token = timeout.Token;
+        var writes = new ConcurrentQueue<(int Address, int Value)>();
+        var server = ServeAsync(listener, writes, token);
+        var temp = Directory.CreateTempSubdirectory("pr205-busy-archive-");
+        try
+        {
+            using var device = new InspectionFrameTests.WaitingCamera();
+            var camera = new CameraSession(device);
+            await using var equipment = new EquipmentSession(camera, Path.Combine(temp.FullName, "Settings", "config.json"));
+            await equipment.OpenControllerAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port);
+            await camera.ConnectAsync(device.Info);
+            await camera.StartAsync();
+            await equipment.SetCaptureActiveAsync(true);
+            var router = new InspectionFrameRouter();
+            var writing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var release = new ManualResetEventSlim();
+            var saved = new ConcurrentQueue<ImageCategory>();
+            await using var archive = new ImageArchive(temp.FullName, item =>
+            {
+                writing.TrySetResult();
+                release.Wait(token);
+                saved.Enqueue(item.Category);
+            });
+            var run = new InspectionRun(new() { CapType = CapType.Dark }, () => new(), () => [DefectType.Ovality],
+                archive, () => new(SaveGood: true), equipment.SendQualitySignalAsync, new(), (_, _) => { });
+            await equipment.StartAnalysisAsync(router, run.Input, () => false);
+            writes.Clear();
+            const int size = InspectionFrameTests.CapSize;
+            var good = InspectionFrameTests.CapPixels();
+            var blank = new byte[size * size * 3];
+            void Shot(ulong n, byte[] image, uint lost = 0) =>
+                Assert.True(router.TryRouteToInspection(new CameraFrame(
+                    new FrameInfo(n, size, size, "Bgr24", n, 0, (uint)n, lost), default, image) { Triggered = true }));
+            try
+            {
+                Shot(1, good);
+                await writing.Task.WaitAsync(token);
+                Assert.Equal([(16465, 32773)], writes.ToArray());
+                Shot(2, blank);
+                Shot(2, blank);
+                Shot(3, good, lost: 17);
+                Shot(4, good);
+                router.Stop();
+                await run.DisposeAsync().AsTask().WaitAsync(token);
+                Assert.Equal([(16465, 32773), (16465, 32778), (16465, 32783), (16465, 32785)], writes.ToArray());
+                await equipment.StopAnalysisAsync().WaitAsync(token);
+                Assert.Empty(saved);
+            }
+            finally { release.Set(); }
+            await archive.DisposeAsync();
+            Assert.Equal([ImageCategory.OK, ImageCategory.NG, ImageCategory.Duplicate,
+                ImageCategory.Incomplete, ImageCategory.OK], saved.ToArray());
+            await equipment.SetCaptureActiveAsync(false);
+            await camera.StopAsync();
+        }
+        finally { temp.Delete(true); }
+        await server.WaitAsync(token);
     }
 
     [Fact]

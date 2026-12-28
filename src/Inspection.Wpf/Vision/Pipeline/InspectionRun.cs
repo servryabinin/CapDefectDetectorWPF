@@ -60,7 +60,11 @@ internal sealed class InspectionRun : IAsyncDisposable
                         await SendAsync(new(photo, QualityCode.Unchecked), reportQuality, id).ConfigureAwait(false);
                     SystemLog.Warning("Контроль качества", $"{id}. Неполный кадр. Потеряно пакетов: {info.LostPackets}. "
                         + (duplicate ? "Дубликат без повторной отправки." : "Без проверки и сдува."));
-                    SaveIncomplete(frame, archive, archiveOptions, id);
+                    archive.Enqueue(frame, id, ImageCategory.Incomplete, archiveOptions(), []);
+                    if (info.Width > 0 && info.Height > 0 && frame.PreviewBgr24 is { } pixels
+                        && pixels.Length == (long)info.Width * info.Height * 3)
+                        Volatile.Write(ref latestResult, new InspectionFrameResult(Interlocked.Increment(ref resultSequence),
+                            pixels, info.Width, info.Height, ImageCategory.Incomplete, []));
                     continue;
                 }
 
@@ -105,16 +109,7 @@ internal sealed class InspectionRun : IAsyncDisposable
                 var category = duplicate ? ImageCategory.Duplicate : good ? ImageCategory.OK : ImageCategory.NG;
                 if (duplicate)
                     SystemLog.Warning("Контроль качества", $"Обнаружен повторный кадр №{info.Number}");
-                try
-                {
-                    var savedPath = archive.Save(image, category, archiveOptions(), defects);
-                    if (savedPath is not null)
-                        SystemLog.Info("Сохранение изображений", $"Кадр сохранён: {savedPath}");
-                }
-                catch (Exception ex) when (missingContour && ex is System.IO.IOException or UnauthorizedAccessException)
-                {
-                    SystemLog.Error("Сохранение изображений", $"Не удалось сохранить кадр №{info.Number} без контура", ex);
-                }
+                archive.Enqueue(frame, id, category, archiveOptions(), defects);
                 Volatile.Write(ref latestResult, new InspectionFrameResult(Interlocked.Increment(ref resultSequence),
                     rendered ?? CopyBgr(image), image.Width, image.Height,
                     category, defects.ToArray()));
@@ -158,30 +153,6 @@ internal sealed class InspectionRun : IAsyncDisposable
             // A missing echo does not tell us whether the PLC consumed the word.
             SystemLog.Warning("ПР205 · качество", $"{id}. Не подтверждена запись качества ({quality.Code}). "
                 + $"Повторной отправки не будет. {ex.Message}");
-        }
-    }
-
-    private void SaveIncomplete(CameraFrame frame, ImageArchive archive, Func<LocalConfig> options, string id)
-    {
-        try
-        {
-            string? path;
-            var info = frame.Info;
-            if (info.Width > 0 && info.Height > 0 && frame.PreviewBgr24 is { } pixels
-                && pixels.Length == (long)info.Width * info.Height * 3)
-            {
-                using var image = CreateImage(frame);
-                path = archive.Save(image, ImageCategory.Incomplete, options());
-                Volatile.Write(ref latestResult, new InspectionFrameResult(Interlocked.Increment(ref resultSequence),
-                    pixels, info.Width, info.Height, ImageCategory.Incomplete, []));
-            }
-            else
-                path = archive.SaveIncompleteRaw(frame, options());
-            SystemLog.Info("Сохранение изображений", $"{id}. Неполный кадр сохранён: {path}");
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            SystemLog.Error("Сохранение изображений", $"{id}. Не удалось сохранить неполный кадр", ex);
         }
     }
 

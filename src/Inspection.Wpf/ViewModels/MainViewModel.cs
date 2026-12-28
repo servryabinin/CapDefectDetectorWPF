@@ -615,6 +615,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         await reportStore.DisposeAsync();
         try { await equipment.DisposeAsync(); }
         catch (Exception ex) { System.Diagnostics.Trace.TraceError(ex.ToString()); }
+        await Vision.DisposeAsync();
     }
 
     private void Notify()

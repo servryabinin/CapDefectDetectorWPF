@@ -16,7 +16,7 @@ using OpenCvSharp;
 
 namespace Inspection.Wpf.ViewModels;
 
-internal sealed class VisionWorkspace : INotifyPropertyChanged
+internal sealed class VisionWorkspace : INotifyPropertyChanged, IAsyncDisposable
 {
     private readonly EquipmentSession equipment;
     private readonly Profiles<CapRecipe> recipes;
@@ -130,6 +130,13 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
     public string DetectorSaveHeader => detectorsDirty ? "Сохранение настроек дефектов (не сохранено)" : "Сохранение настроек дефектов";
     public string RecipeFolder => recipes.DirectoryPath;
     public void EnsureImageCycleFolder(DateTimeOffset now) => archive.EnsureCurrentCycle(equipment.Settings, now);
+
+    public ValueTask DisposeAsync()
+    {
+        previewTimer.Stop();
+        recipeDraftTimer.Stop();
+        return archive.DisposeAsync();
+    }
     public string RecipeName { get; set; } = "";
     public string DetectorName { get; set; } = "";
     public string Status { get; private set; } = "";
@@ -347,7 +354,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged
             using var image = VisionImages.Read(input);
             var result = InspectionProcessor.Inspect(image, currentRecipe, currentSettings, selected, mat => output = VisionImages.Write(mat));
             if (save)
-                archive.Save(image, result.Count == 0 ? ImageCategory.OK : ImageCategory.NG, equipment.Settings, result);
+                archive.EnqueueTest(image, equipment.Settings, result);
             return result;
         });
         if (revision != editRevision)
