@@ -27,7 +27,7 @@ internal enum ModuleRegisterKey
     [Description("Служебные параметры")] ServiceGroup,
     [Description("Тестовый режим")] TestMode,
     [Description("Допуск фотографирования")] CameraTolerance,
-    [Description("Длительность импульса К7")] PhotoPulse,
+    [Description("Длительность импульса на фотографирование")] PhotoPulse,
     [Description("Допуск отбраковки")] RejectTolerance,
     [Description("Состояние оборудования на линии")] LineEquipmentGroup,
     [Description("Проверка исправности датчика")] SensorStatus,

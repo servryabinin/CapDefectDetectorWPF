@@ -441,7 +441,7 @@ internal sealed partial class MainViewModel
             FindModuleRow(ModuleRegisterKey.CapturePhotos).RegisterValue("Импульсы фото за сеанс"),
             FindModuleRow(ModuleRegisterKey.StartSkipped).RegisterValue("Пропуски фото при запуске"),
             FindModuleRow(ModuleRegisterKey.NoQuality).RegisterValue("Без качества к сдуву"),
-            PhotoPulseRegister: FindModuleRow(ModuleRegisterKey.PhotoPulse).RegisterValue("Длительность импульса К7"));
+            PhotoPulseRegister: FindModuleRow(ModuleRegisterKey.PhotoPulse).RegisterValue("Длительность импульса на фотографирование"));
         return new(Flag(ModuleRegisterKey.RejectEnabled, "Разрешение отбраковки"),
             Flag(ModuleRegisterKey.SoundEnabled, "Разрешение звукового сигнала"),
             Value(ModuleRegisterKey.Pulse, "Время сдува"), Value(ModuleRegisterKey.CameraOffset, "Расстояние от датчика до камеры"),
@@ -450,7 +450,7 @@ internal sealed partial class MainViewModel
             Value(ModuleRegisterKey.CameraTolerance, "Допуск фотографирования"),
             Value(ModuleRegisterKey.RejectTolerance, "Допуск отбраковки"),
             TestMode: Flag(ModuleRegisterKey.TestMode, "Тестовый режим"),
-            PhotoPulseMs: Value(ModuleRegisterKey.PhotoPulse, "Длительность импульса К7"));
+            PhotoPulseMs: Value(ModuleRegisterKey.PhotoPulse, "Длительность импульса на фотографирование"));
     }
 
     private void CreateModuleRegisterRows(Pr205RegisterMap registers, int photoPulseMs)
@@ -459,7 +459,7 @@ internal sealed partial class MainViewModel
         Add(ModuleRegisterKey.PhotographyGroup, "Настройки фотографирования", "", 0);
         Add(ModuleRegisterKey.CameraOffset, "Расстояние от датчика до камеры, шаги", moduleCameraOffset.ToString(CultureInfo.CurrentCulture), registers.CameraOffsetRegister);
         Add(ModuleRegisterKey.CameraTolerance, "Допуск фотографирования, шаги", moduleCameraTolerance.ToString(CultureInfo.CurrentCulture), registers.CameraToleranceRegister);
-        Add(ModuleRegisterKey.PhotoPulse, "Длительность импульса К7, мс", photoPulseMs.ToString(CultureInfo.CurrentCulture), registers.PhotoPulseRegister);
+        Add(ModuleRegisterKey.PhotoPulse, "Длительность импульса на фотографирование, мс", photoPulseMs.ToString(CultureInfo.CurrentCulture), registers.PhotoPulseRegister);
         Add(ModuleRegisterKey.RejectGroup, "Настройки отбраковки", "", 0);
         Add(ModuleRegisterKey.RejectOffset, "Расстояние от датчика до отбраковщика, шаги", moduleRejectOffset.ToString(CultureInfo.CurrentCulture), registers.BreakerOffsetRegister);
         Add(ModuleRegisterKey.RejectTolerance, "Допуск отбраковки, шаги", moduleRejectTolerance.ToString(CultureInfo.CurrentCulture), registers.BreakerToleranceRegister);

@@ -163,7 +163,7 @@ internal sealed class EquipmentSession : IAsyncDisposable
     public async Task ApplyModuleAsync(ModuleOptions module)
     {
         if (module.PhotoPulseMs is < ModuleOptions.MinPhotoPulseMs or > ushort.MaxValue)
-            throw new ArgumentOutOfRangeException(nameof(module), $"Длительность импульса К7 должна быть от {ModuleOptions.MinPhotoPulseMs} до 65535 мс.");
+            throw new ArgumentOutOfRangeException(nameof(module), $"Длительность импульса на фотографирование должна быть от {ModuleOptions.MinPhotoPulseMs} до 65535 мс.");
         if (module.PulseMs is < 0 or > 65535 || module.CameraOffset is < 0 or > 65535 || module.RejectOffset is < 0 or > 65535
             || module.CameraTolerance is < 0 or > 65535 || module.RejectTolerance is < 0 or > 65535)
             throw new ArgumentOutOfRangeException(nameof(module), "Значения ПР205 должны быть от 0 до 65535.");
