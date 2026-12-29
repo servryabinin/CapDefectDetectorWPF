@@ -417,7 +417,8 @@ internal sealed class EquipmentSession : IAsyncDisposable
             registers.OrangeLightRegister, registers.GreenLightRegister, registers.BuzzerRegister,
             registers.CaptureActiveRegister, registers.TrackingStatusRegister, registers.TestModeRegister,
             registers.GeometryHoldRegister, registers.StartPhaseRegister, registers.FaultReasonRegister,
-            registers.CapturePhotosRegister, registers.StartSkippedRegister, registers.NoQualityRegister, registers.PhotoPulseRegister];
+            registers.CapturePhotosRegister, registers.StartSkippedRegister, registers.NoQualityRegister, registers.PhotoPulseRegister,
+            registers.MissedPhotoRegister];
         if (values.Any(value => value is < 0 or > ushort.MaxValue) || values.Distinct().Count() != values.Length)
             throw new ArgumentException("Адреса регистров ПР205 должны быть уникальными числами от 0 до 65535.");
     }

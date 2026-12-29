@@ -441,7 +441,8 @@ internal sealed partial class MainViewModel
             FindModuleRow(ModuleRegisterKey.CapturePhotos).RegisterValue("Импульсы фото за сеанс"),
             FindModuleRow(ModuleRegisterKey.StartSkipped).RegisterValue("Пропуски фото при запуске"),
             FindModuleRow(ModuleRegisterKey.NoQuality).RegisterValue("Без качества к сдуву"),
-            PhotoPulseRegister: FindModuleRow(ModuleRegisterKey.PhotoPulse).RegisterValue("Длительность импульса на фотографирование"));
+            PhotoPulseRegister: FindModuleRow(ModuleRegisterKey.PhotoPulse).RegisterValue("Длительность импульса на фотографирование"),
+            MissedPhotoRegister: FindModuleRow(ModuleRegisterKey.MissedPhoto).RegisterValue("Пропуски фотографирования"));
         return new(Flag(ModuleRegisterKey.RejectEnabled, "Разрешение отбраковки"),
             Flag(ModuleRegisterKey.SoundEnabled, "Разрешение звукового сигнала"),
             Value(ModuleRegisterKey.Pulse, "Время сдува"), Value(ModuleRegisterKey.CameraOffset, "Расстояние от датчика до камеры"),
@@ -483,6 +484,7 @@ internal sealed partial class MainViewModel
         Add(ModuleRegisterKey.StartPhase, "Этап запуска", "—", registers.StartPhaseRegister, signal: true);
         Add(ModuleRegisterKey.FaultReason, "Причина сбоя очереди", "—", registers.FaultReasonRegister, signal: true);
         Add(ModuleRegisterKey.CapturePhotos, "Импульсы фото за сеанс", "—", registers.CapturePhotosRegister, signal: true);
+        Add(ModuleRegisterKey.MissedPhoto, "Пропуски фотографирования", "—", registers.MissedPhotoRegister, signal: true);
         Add(ModuleRegisterKey.NoQuality, "Без качества к сдуву", "—", registers.NoQualityRegister, signal: true);
         Add(ModuleRegisterKey.StartSkipped, "Пропуски фото при запуске", "—", registers.StartSkippedRegister, signal: true);
         Add(ModuleRegisterKey.GeometryHold, "Обновление расстояний и допусков", "—", registers.GeometryHoldRegister, signal: true);
@@ -534,6 +536,7 @@ internal sealed partial class MainViewModel
         FindModuleRow(ModuleRegisterKey.StartPhase).SetSignalValue(start is null ? "—" : EnumHelper.Description(start.Phase));
         FindModuleRow(ModuleRegisterKey.FaultReason).SetSignalValue(start is null ? "—" : EnumHelper.Description(start.Fault));
         FindModuleRow(ModuleRegisterKey.CapturePhotos).SetSignalValue(start?.Photos.ToString() ?? "—");
+        FindModuleRow(ModuleRegisterKey.MissedPhoto).SetSignalValue(start?.MissedPhotos?.ToString() ?? "—");
         FindModuleRow(ModuleRegisterKey.NoQuality).SetSignalValue(start?.NoQuality?.ToString() ?? "—");
         FindModuleRow(ModuleRegisterKey.StartSkipped).SetSignalValue(start?.Skipped.ToString() ?? "—");
         FindModuleRow(ModuleRegisterKey.GeometryHold).SetSignalValue(Display(line.TrackingStatus is null ? null : line.TrackingStatus == 5));

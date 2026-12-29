@@ -26,10 +26,7 @@ internal sealed class FrameSequenceMonitor
         // normally, then let InspectionRun archive it without inspecting pixels.
         if (previous is { } last)
         {
-            // Legacy GigE block IDs wrap from 65535 to 1. Extended counters can include zero.
-            bool wrap = last.Number == ushort.MaxValue && frame.Number == 1
-                || last.Number == uint.MaxValue && frame.Number == 0;
-            if (!wrap && frame.Number != unchecked(last.Number + 1))
+            if (!FrameInfo.IsNext(last.Number, frame.Number))
                 throw Fault(frame.Number > last.Number
                     ? $"Пропуск кадров. Ожидался кадр №{last.Number + 1}, получен №{frame.Number}."
                     : $"Нарушена последовательность кадров. После №{last.Number} получен №{frame.Number}.");

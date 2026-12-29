@@ -522,6 +522,18 @@ internal sealed class Pr205Session : IAsyncDisposable
                             {
                                 var diagnostics = await Pr205Start.ReadAsync(monitor, snapshot.Registers,
                                     session ?? new CapturePhotoCounter(), MonitorLog, stop.Token, watch).ConfigureAwait(false);
+                                if (session is not null && diagnostics.Phase is StartPhase.Running or StartPhase.Preview)
+                                {
+                                    int address = snapshot.Registers.MissedPhotoRegister;
+                                    try
+                                    {
+                                        ushort missed = await monitor.ReadWordAsync(address, MonitorLog, stop.Token).ConfigureAwait(false);
+                                        if (ReferenceEquals(session, capture) && ReferenceEquals(snapshot, configuration))
+                                            session.ObserveMissed(address, missed, diagnostics.Photos);
+                                        diagnostics = diagnostics with { MissedPhotos = missed };
+                                    }
+                                    catch (ModbusRegisterException) { } // Optional on older controllers.
+                                }
                                 status = status with { Start = diagnostics };
                             }
                             catch (ModbusRegisterException) { } // Preview can run with an older PLC drawing.

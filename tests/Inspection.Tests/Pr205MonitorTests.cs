@@ -15,6 +15,40 @@ namespace Inspection.Tests;
 public sealed class Pr205MonitorTests
 {
     [Fact]
+    public async Task MissedPhotoPollCannotBlockOrReorderQualityAcrossWrap()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var token = timeout.Token;
+        var writes = new ConcurrentQueue<(int Address, int Value)>();
+        var server = Pr205CaptureTests.ServeAsync(listener, writes, token);
+        await using (var controller = new Pr205Session())
+        {
+            await controller.ConnectAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port);
+            await controller.WriteRegisterAsync(16700, 1);
+            using var monitor = await listener.AcceptTcpClientAsync(token);
+            await ReadBlock(monitor, token, 16403, 0);
+            await ReadBlock(monitor, token, 16410, 0, 0, 1, 0, 0, 0);
+            await ReadBlock(monitor, token, 16702, 0);
+            await ReadBlock(monitor, token, 16718, 104);
+            await ReadBlock(monitor, token, 16720, 0);
+            await ReadBlock(monitor, token, 16722, 8194);
+            await ReadBlock(monitor, token, 16724, 0);
+            await ReadBlock(monitor, token, 16708, 0);
+            var pending = await Request(monitor, token, 16704, 1);
+            writes.Clear();
+            foreach (var item in new PhotoQuality[] { new(8191, QualityCode.Good), new(8192, QualityCode.Bad),
+                         new(8193, QualityCode.Unchecked), new(8194, QualityCode.Good) })
+                await controller.WriteQualityAsync(16465, item).WaitAsync(token);
+            Assert.Equal([(16465, 65533), (16465, 32770), (16465, 32775), (16465, 32777)], writes.ToArray());
+            await Reply(monitor, token, pending, 42);
+            while (controller.LineStatus.Start?.MissedPhotos != 42) await Task.Delay(5, token);
+        }
+        await server.WaitAsync(token);
+    }
+
+    [Fact]
     public async Task MissingPulseResponseStopsOnlyAnalysisAndBlocksBufferedQualityWithoutReordering()
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
@@ -68,6 +102,7 @@ public sealed class Pr205MonitorTests
             await Reply(monitor, token, request, 6); // K7 pulsed six times, only five images
             await ReadBlock(monitor, token, 16724, 0);
             await ReadBlock(monitor, token, 16708, 0);
+            await ReadBlock(monitor, token, 16704, 0);
             for (int i = 0; i < 4; i++) await ReadBlock(monitor, token, 16722, 6);
             await Assert.ThrowsAsync<CaptureMismatchException>(async () =>
             {
@@ -132,6 +167,7 @@ public sealed class Pr205MonitorTests
             await Reply(monitor, token, delayed, 65535);
             await ReadBlock(monitor, token, 16724, 0);
             await ReadBlock(monitor, token, 16708, 0);
+            await ReadBlock(monitor, token, 16704, 0);
             while (controller.LineStatus.Start is null) await Task.Delay(5, token);
             Assert.Equal(65537, controller.LineStatus.Start.Photos);
 
@@ -217,9 +253,10 @@ public sealed class Pr205MonitorTests
             await ReadBlock(restored, token, 16722, 8);
             await ReadBlock(restored, token, 16724, 0);
             await ReadBlock(restored, token, 16708, 1);
+            await ReadBlock(restored, token, 16704, 17);
             while (equipment.Controller.LineStatus.TrackingStatus != 0) await Task.Delay(5, token);
             Assert.Equal(new LineStatus(LineEquipmentState.Healthy, LineEquipmentState.Fault, true, false, false, true, 0,
-                new(StartPhase.Running, TrackingFault.None, 8, 0, 1)),
+                new(StartPhase.Running, TrackingFault.None, 8, 0, 1, 17)),
                 equipment.Controller.LineStatus);
             Assert.Contains(logs, e => e.Source == "ПР205" && e.Message.Contains("Без качества у отбраковщика: +1"));
             await equipment.SendQualitySignalAsync(new(9, QualityCode.Bad));

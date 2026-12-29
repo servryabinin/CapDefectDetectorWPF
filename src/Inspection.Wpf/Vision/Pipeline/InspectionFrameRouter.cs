@@ -105,9 +105,12 @@ internal sealed class InspectionFrameRouter
                     throw startError;
                 if (destination != writer || starting is null)
                     throw new InvalidOperationException("Запуск анализа отменён.");
-                foreach (var item in starting)
-                    if (!writer.TryWrite(item))
+                while (starting.Count != 0)
+                {
+                    if (!writer.TryWrite(starting[0]))
                         throw new InvalidOperationException("Не удалось передать начальные кадры в очередь анализа.");
+                    starting.RemoveAt(0); // ownership moved to the channel
+                }
                 starting = null;
             }
         }
@@ -151,10 +154,18 @@ internal sealed class InspectionFrameRouter
                 {
                     if (starting.Count >= InspectionRun.MaxPendingFrames)
                         throw new InvalidOperationException("Очередь кадров заполнена до подтверждения запуска ПР205.");
+                    frame.Storage?.Retain();
                     starting.Add(item);
                 }
-                else if (!destination.TryWrite(item))
-                    Fail(new InvalidOperationException("Очередь кадров заполнена. Анализ остановлен."));
+                else
+                {
+                    frame.Storage?.Retain();
+                    if (!destination.TryWrite(item))
+                    {
+                        frame.Storage?.Dispose();
+                        Fail(new InvalidOperationException("Очередь кадров заполнена. Анализ остановлен."));
+                    }
+                }
             }
             catch (InvalidOperationException ex)
             {
@@ -180,6 +191,8 @@ internal sealed class InspectionFrameRouter
         {
             destination = null;
             sequence = null;
+            if (starting is not null)
+                foreach (var item in starting) item.Frame.Storage?.Dispose();
             starting = null;
             synchronized = false;
             lastPreview = null;

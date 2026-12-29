@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Inspection.Wpf.Logging;
 using System.Globalization;
 
 namespace Inspection.Camera;
@@ -10,15 +11,49 @@ public sealed class CameraSession(ICameraProvider provider)
     private ICamera? camera;
     private CancellationTokenSource? cancellation;
     private Task? worker;
+    private Task? diagnostics;
+    private readonly object previewGate = new();
     private CameraFrame? latestPreview;
     private TaskCompletionSource? firstPreview;
 
-    // Invoked on the capture worker. Subscribers must return promptly.
+    // Internal subscribers retain queued frames before returning. Public subscribers
+    // and single-shot editors continue to receive independent snapshots.
+    internal event Action<CameraFrame>? FrameBorrowed;
     public event Action<CameraFrame>? FrameReceived;
 
     public CameraInfo? ConnectedCamera => camera?.Info;
     public bool IsConnected => camera?.IsConnected == true;
-    public CameraFrame? LatestPreview => Volatile.Read(ref latestPreview);
+    public CameraFrame? LatestPreview
+    {
+        get
+        {
+            var frame = AcquirePreview();
+            using var storage = frame?.Storage;
+            return frame?.Snapshot();
+        }
+    }
+
+    internal CameraFrame? AcquirePreview()
+    {
+        lock (previewGate)
+        {
+            latestPreview?.Storage?.Retain();
+            return latestPreview;
+        }
+    }
+
+    private void PublishPreview(CameraFrame? frame)
+    {
+        frame?.Storage?.Retain();
+        CameraFrame? previous;
+        lock (previewGate)
+        {
+            previous = latestPreview;
+            latestPreview = frame;
+        }
+        previous?.Storage?.Dispose();
+    }
+
     public Task? Completion => worker;
 
     public Task<IReadOnlyList<CameraInfo>> DiscoverAsync() => Task.Run(provider.Discover);
@@ -254,10 +289,11 @@ public sealed class CameraSession(ICameraProvider provider)
             throw new InvalidOperationException("Захват уже запущен.");
 
         await Task.Run(device.Start);
-        Volatile.Write(ref latestPreview, null);
+        PublishPreview(null);
         firstPreview = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         cancellation = new CancellationTokenSource();
         var token = cancellation.Token;
+        diagnostics = Task.Run(() => RuntimeDiagnostics.MonitorAsync(token));
         worker = Task.Factory.StartNew(() => Capture(device, token), CancellationToken.None,
             TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }
@@ -268,16 +304,18 @@ public sealed class CameraSession(ICameraProvider provider)
         {
             while (!token.IsCancellationRequested)
             {
-                var frame = device.Grab(includePreview: true);
+                var frame = device is IPooledCapture source ? source.GrabPooled() : device.Grab(includePreview: true);
                 if (frame is null)
                     continue;
 
+                using var owner = frame.Storage;
                 if (frame.PreviewBgr24 is not null)
                 {
-                    Volatile.Write(ref latestPreview, frame);
+                    PublishPreview(frame);
                     firstPreview!.TrySetResult();
                 }
-                FrameReceived?.Invoke(frame);
+                FrameBorrowed?.Invoke(frame);
+                FrameReceived?.Invoke(frame.Snapshot());
             }
         }
         finally
@@ -322,6 +360,8 @@ public sealed class CameraSession(ICameraProvider provider)
         }
         finally
         {
+            if (diagnostics != null) await diagnostics;
+            diagnostics = null;
             worker = null;
             firstPreview = null;
             cancellation!.Dispose();
@@ -339,7 +379,7 @@ public sealed class CameraSession(ICameraProvider provider)
         {
             var device = camera;
             camera = null;
-            Volatile.Write(ref latestPreview, null);
+            PublishPreview(null);
             if (device != null)
                 await Task.Run(device.Dispose);
         }

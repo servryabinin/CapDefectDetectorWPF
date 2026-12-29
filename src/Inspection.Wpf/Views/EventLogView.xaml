@@ -6,6 +6,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <GroupBox Header="Фильтры журнала" Foreground="#0455BF" FontWeight="Bold" Padding="8" Margin="0,0,0,8">
             <Grid Margin="4,18,4,4">
@@ -24,7 +25,7 @@
                 <ComboBox Grid.Column="3" ItemsSource="{Binding Logs.TypeChoices}" SelectedItem="{Binding Logs.SelectedType}"
                           DisplayMemberPath="Label" Height="28" VerticalContentAlignment="Center"/>
                 <TextBlock Grid.Column="5" VerticalAlignment="Center" Margin="12,0,2,0" Foreground="#0455BF" FontWeight="Normal">
-                    <Run Text="Показано: "/><Run Text="{Binding Logs.VisibleCount, Mode=OneWay}"/><Run Text=" из "/><Run Text="{Binding Logs.LoadedCount, Mode=OneWay}"/>
+                    <Run Text="Показано: "/><Run Text="{Binding Logs.VisibleCount, Mode=OneWay}"/>
                 </TextBlock>
             </Grid>
         </GroupBox>
@@ -40,5 +41,13 @@
                 <DataGridTextColumn Header="Событие" Binding="{Binding EventText}" Width="*"/>
             </DataGrid.Columns>
         </DataGrid>
+        <DockPanel Grid.Row="2" Margin="0,6,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="← Ранее" Click="Older" IsEnabled="{Binding Logs.CanGoBack}" Padding="10,4"/>
+                <Button Content="Позже →" Click="Newer" IsEnabled="{Binding Logs.CanGoForward}" Margin="6,0" Padding="10,4"/>
+                <Button Content="Последние" Click="Latest" Padding="10,4"/>
+            </StackPanel>
+            <TextBlock Text="{Binding Logs.ReadError}" Foreground="Firebrick" TextWrapping="Wrap" VerticalAlignment="Center"/>
+        </DockPanel>
     </Grid>
 </UserControl>

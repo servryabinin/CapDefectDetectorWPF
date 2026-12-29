@@ -37,7 +37,6 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     private long displayedInspectionSequence;
     private string displayedInspectionMode = "";
     private bool connectionLossHandling;
-    private CameraFrame? pendingRawPreview;
     private int rawPreviewUpdatePending;
 
     public MainViewModel(EquipmentSession equipment, Action configureCamera, Action configureController,
@@ -51,7 +50,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         Vision = new VisionWorkspace(equipment, showEditor, showRecipeEditor, validateInputs, CaptureSetupImageAsync);
         InitializeSettings(calibrate);
         session = equipment.Camera;
-        session.FrameReceived += OnCameraFrameReceived;
+        session.FrameBorrowed += OnCameraFrameReceived;
         lastControllerStatus = equipment.Controller.IsConnected;
         lastCameraStatus = equipment.Camera.IsConnected;
         commands =
@@ -492,10 +491,14 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
                 Counts = run.Counts;
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Counts)));
             }
-            if (run.Completion.IsCompleted)
+            if (run.Completion.IsCompleted && Idle)
+            {
                 _ = RunAsync(StopInspectionAsync);
+                return;
+            }
 
-            var result = run.LatestResult;
+            var result = run.AcquireResult();
+            using var resultOwner = result?.Storage;
             string mode = SelectedOutputMode;
             if (result is not null && (result.Sequence != displayedInspectionSequence || mode != displayedInspectionMode))
             {
@@ -504,8 +507,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
                 bool show = mode == "Все" || mode == result.Category.ToString();
                 if (show)
                 {
-                    Preview = BitmapSource.Create(result.Width, result.Height, 96, 96, PixelFormats.Bgr24,
-                        null, result.Bgr24, result.Width * 3);
+                    UpdateLiveImage(result.Width, result.Height, result.Bgr24);
                     var details = result.Category == ImageCategory.Incomplete ? "Неполный кадр · без проверки"
                         : result.Category == ImageCategory.Duplicate
                         ? "Duplicate"
@@ -527,7 +529,8 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             return;
         }
 
-        var frame = session.LatestPreview;
+        var frame = session.AcquirePreview();
+        using var owner = frame?.Storage;
         if (frame?.PreviewBgr24 is not { } pixels || ReferenceEquals(frame, displayedFrame))
             return;
 
@@ -539,7 +542,6 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         if (closing || frameRouter.TryRouteToInspection(frame) || capturingSetup || frame.PreviewBgr24 is null)
             return;
 
-        Volatile.Write(ref pendingRawPreview, frame);
         if (Interlocked.Exchange(ref rawPreviewUpdatePending, 1) != 0)
             return;
 
@@ -550,7 +552,8 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
                 Interlocked.Exchange(ref rawPreviewUpdatePending, 0);
                 if (closing || inspection is not null || capturingSetup)
                     return;
-                var latest = Volatile.Read(ref pendingRawPreview);
+                var latest = session.AcquirePreview();
+                using var owner = latest?.Storage;
                 if (latest?.PreviewBgr24 is { } pixels)
                     ShowRawCameraFrame(latest, pixels);
             }), DispatcherPriority.Render);
@@ -561,13 +564,20 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         }
     }
 
+    private void UpdateLiveImage(int width, int height, byte[] pixels)
+    {
+        if (Preview is not WriteableBitmap bitmap || bitmap.IsFrozen || bitmap.PixelWidth != width
+            || bitmap.PixelHeight != height || bitmap.Format != PixelFormats.Bgr24)
+            Preview = bitmap = new WriteableBitmap(width, height, 96, 96, PixelFormats.Bgr24, null);
+        bitmap.WritePixels(new System.Windows.Int32Rect(0, 0, width, height), pixels, width * 3, 0);
+    }
+
     private void ShowRawCameraFrame(CameraFrame frame, byte[] pixels)
     {
         if (ReferenceEquals(frame, displayedFrame))
             return;
         var info = frame.Info;
-        Preview = BitmapSource.Create(info.Width, info.Height, 96, 96,
-            PixelFormats.Bgr24, null, pixels, info.Width * 3);
+        UpdateLiveImage(info.Width, info.Height, pixels);
         displayedFrame = frame;
         FrameDetails = $"Кадр {info.Number} · {info.Width} × {info.Height} · "
             + $"{info.PixelFormat.Replace("PixelType_Gvsp_", "")} · триггер {info.TriggerIndex}\n"
@@ -602,7 +612,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         Vision.FlushRecipeDraft();
         Reports.Dispose();
         Logs.Dispose();
-        session.FrameReceived -= OnCameraFrameReceived;
+        session.FrameBorrowed -= OnCameraFrameReceived;
         Notify();
         if (operation != null)
             await operation;

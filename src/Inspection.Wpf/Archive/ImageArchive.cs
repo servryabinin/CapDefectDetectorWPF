@@ -60,17 +60,16 @@ internal sealed class ImageArchive : IAsyncDisposable
     {
         if (!Enabled(category, settings, defects))
             return;
-        // MVS copies each frame into fresh managed arrays before releasing the SDK buffer.
-        // Retain only the original pixels, never the temporary Mat or the annotated preview.
+        // The archive holds its own reference until encoding and file output finish.
         var info = frame.Info;
         if (info.Width > 0 && info.Height > 0 && frame.PreviewBgr24 is { } pixels
             && pixels.Length == (long)info.Width * info.Height * 3)
         {
-            Enqueue(new(id, category, DateTimeOffset.Now, settings, info.Width, info.Height, pixels, defects.ToArray()));
+            Enqueue(new(id, category, DateTimeOffset.Now, settings, info.Width, info.Height, pixels, defects.ToArray(), Storage: frame.Storage));
         }
         else if (category == ImageCategory.Incomplete)
         {
-            Enqueue(new(id, category, DateTimeOffset.Now, settings, info.Width, info.Height, frame.Pixels, [], info));
+            Enqueue(new(id, category, DateTimeOffset.Now, settings, info.Width, info.Height, frame.Pixels, [], info, frame.Storage));
         }
     }
 

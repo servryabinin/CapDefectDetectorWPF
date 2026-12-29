@@ -6,12 +6,22 @@ public sealed record CameraParameterInfo(string Name, string DisplayName, string
     string[] EnumValues, double Minimum, double Maximum, double Increment, int Depth = 0);
 public sealed record CameraParameterApplyFailure(string Name, string DisplayName, string? CurrentValue, string Error);
 public sealed record FrameInfo(ulong Number, int Width, int Height, string PixelFormat,
-    ulong DeviceTimestamp, long HostTimestamp, uint TriggerIndex, uint LostPackets);
+    ulong DeviceTimestamp, long HostTimestamp, uint TriggerIndex, uint LostPackets)
+{
+    // Legacy GigE block IDs wrap from 65535 to 1. Extended counters can include zero.
+    internal static bool IsNext(ulong previous, ulong current) =>
+        current == unchecked(previous + 1) || previous == ushort.MaxValue && current == 1
+        || previous == uint.MaxValue && current == 0;
+}
 public sealed record CameraFrame(FrameInfo Info, ReadOnlyMemory<byte> Pixels, byte[]? PreviewBgr24)
 {
     // Same monotonic clock as the analysis activation boundary, independent of the camera clock.
     public long ReceivedAt { get; init; } = System.Diagnostics.Stopwatch.GetTimestamp();
     public bool Triggered { get; init; }
+    internal PixelLease? Storage { get; init; }
+    internal TimeSpan? PauseAtReceive { get; init; }
+    internal CameraFrame Snapshot() => Storage is null ? this :
+        this with { Storage = null, Pixels = Pixels.ToArray(), PreviewBgr24 = PreviewBgr24?.ToArray() };
 }
 
 public interface ICamera : IDisposable
@@ -26,6 +36,12 @@ public interface ICamera : IDisposable
     CameraFrame? Grab(bool includePreview);
     CameraFrame CaptureSingle();
     void Stop();
+}
+
+// Only CameraSession consumes this borrowed stream. Public ICamera.Grab stays owned.
+internal interface IPooledCapture
+{
+    CameraFrame? GrabPooled();
 }
 
 public interface ICameraProvider

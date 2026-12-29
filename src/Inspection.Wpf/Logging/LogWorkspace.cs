@@ -1,7 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.IO;
 using System.Globalization;
-using System.Windows;
 using System.Windows.Threading;
 using Inspection.Wpf.Settings;
 
@@ -19,8 +19,12 @@ internal sealed record LogTypeChoice(string Value, string Label)
 
 internal sealed class LogWorkspace : INotifyPropertyChanged, IDisposable
 {
-    private readonly Dispatcher dispatcher = Application.Current.Dispatcher;
-    private List<SystemLogEntry> loadedEntries = [];
+    private readonly DispatcherTimer timer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
+    private readonly Stack<long> pages = new();
+    private CancellationTokenSource? loading;
+    private long end;
+    private bool older, disposed;
+    private DateOnly today = DateOnly.FromDateTime(DateTime.Today);
     private LogDate? selectedDate;
     private LogTypeChoice? selectedType;
     private static readonly LogTypeChoice AllTypes = new("", "Все события");
@@ -32,15 +36,16 @@ internal sealed class LogWorkspace : INotifyPropertyChanged, IDisposable
         TypeChoices = [AllTypes, .. Types];
         selectedType = AllTypes;
         selectedDate = Dates.FirstOrDefault(item => item.Date == DateOnly.FromDateTime(DateTime.Today)) ?? Dates.FirstOrDefault();
-        if (selectedDate is not null) LoadDay(selectedDate.Date);
-        SystemLog.EventWritten += OnEventWritten;
+        timer.Tick += Poll;
+        timer.Start();
+        Reload();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public ObservableCollection<LogDate> Dates { get; } = [];
     public ObservableCollection<LogTypeChoice> Types { get; } = [];
     public IReadOnlyList<LogTypeChoice> TypeChoices { get; }
-    public ObservableCollection<SystemLogEntry> Events { get; } = [];
+    public ObservableCollection<SystemLogEntry> Events { get; private set; } = [];
     public LogDate? SelectedDate
     {
         get => selectedDate;
@@ -48,58 +53,121 @@ internal sealed class LogWorkspace : INotifyPropertyChanged, IDisposable
         {
             if (selectedDate == value) return;
             selectedDate = value;
-            if (value is not null) LoadDay(value.Date);
+            Reload();
             Changed(nameof(SelectedDate));
         }
     }
     public LogTypeChoice? SelectedType
     {
         get => selectedType;
-        set { if (selectedType == value) return; selectedType = value; ApplyFilters(); Changed(nameof(SelectedType)); }
+        set { if (selectedType == value) return; selectedType = value; Reload(); Changed(nameof(SelectedType)); }
     }
 
-    private void OnEventWritten(SystemLogEntry entry) => dispatcher.BeginInvoke(() =>
-    {
-        if (!Dates.Any(item => item.Date == DateOnly.FromDateTime(entry.Timestamp)))
-        {
-            var date = new LogDate(DateOnly.FromDateTime(entry.Timestamp));
-            int position = Dates.TakeWhile(item => item.Date > date.Date).Count();
-            Dates.Insert(position, date);
-            Changed(nameof(Dates));
-        }
-        if (SelectedDate?.Date == DateOnly.FromDateTime(entry.Timestamp))
-        {
-            loadedEntries.Add(entry);
-            if (Matches(entry)) Events.Add(entry);
-            Changed(nameof(VisibleCount));
-            Changed(nameof(LoadedCount));
-        }
-    }, DispatcherPriority.Background);
-
-    private void LoadDay(DateOnly date)
-    {
-        loadedEntries = SystemLog.ReadDay(date).ToList();
-        ApplyFilters();
-        Changed(nameof(LoadedCount));
-    }
-
-    private void ApplyFilters()
-    {
-        var filtered = loadedEntries.Where(Matches).ToArray();
-        Events.Clear();
-        foreach (var entry in filtered) Events.Add(entry);
-        Changed(nameof(VisibleCount));
-        Changed(nameof(LoadedCount));
-    }
-
-    private bool Matches(SystemLogEntry entry)
-    {
-        string? type = SelectedType?.Value;
-        return string.IsNullOrEmpty(type) || entry.Type.ToString() == type;
-    }
-
-    public int LoadedCount => loadedEntries.Count;
     public int VisibleCount => Events.Count;
+    public bool CanGoBack => older && Events.Count > 0;
+    public bool CanGoForward => pages.Count > 0;
+    public string? ReadError { get; private set; }
+
+    public void Older()
+    {
+        if (!CanGoBack) return;
+        pages.Push(Events[0].FileOffset);
+        Load(false);
+    }
+
+    public void Newer()
+    {
+        if (!CanGoForward) return;
+        pages.Pop();
+        Load(false);
+    }
+
+    public void Reload()
+    {
+        pages.Clear();
+        Load(false);
+    }
+
+    private void Poll(object? sender, EventArgs e)
+    {
+        var date = DateOnly.FromDateTime(DateTime.Today);
+        if (!Dates.Any(d => d.Date == date) && File.Exists(SystemLog.FileFor(date)))
+        {
+            var next = new LogDate(date);
+            Dates.Insert(0, next);
+            if (selectedDate is null || (selectedDate.Date == today && pages.Count == 0))
+                SelectedDate = next;
+            today = date;
+        }
+        if (loading is null && pages.Count == 0) Load(true);
+    }
+
+    // Tail the committed log instead of dispatching one UI callback per frame.
+    private async void Load(bool append)
+    {
+        loading?.Cancel();
+        if (disposed || selectedDate is null) return;
+        using var request = new CancellationTokenSource();
+        loading = request;
+        var file = SystemLog.FileFor(selectedDate.Date);
+        var type = selectedType?.Value;
+        long? before = pages.Count == 0 ? null : pages.Peek();
+        if (!append)
+        {
+            Events.Clear();
+            older = false;
+            end = 0;
+            NotifyPage();
+        }
+        long since = end;
+        try
+        {
+            var page = await Task.Run(() => LogPage.Read(file, type, before, since, request.Token), request.Token);
+            if (request.IsCancellationRequested) return;
+            ReadError = null;
+            if (page.End < since) { Events.Clear(); older = false; }
+            end = page.End;
+            int extra = Events.Count + page.Items.Count - LogPage.Limit;
+            older |= page.HasOlder || extra > 0;
+            if (Events.Count == 0 && page.Items.Count != 0)
+            {
+                Events = new(page.Items);
+                Changed(nameof(Events));
+            }
+            else
+            {
+                for (int i = 0; i < extra; i++) Events.RemoveAt(0);
+                foreach (var item in page.Items) Events.Add(item);
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (!request.IsCancellationRequested) ReadError = ex.Message;
+        }
+        finally
+        {
+            if (loading == request)
+            {
+                loading = null;
+                NotifyPage();
+            }
+        }
+    }
+
+    private void NotifyPage()
+    {
+        Changed(nameof(VisibleCount));
+        Changed(nameof(CanGoBack));
+        Changed(nameof(CanGoForward));
+        Changed(nameof(ReadError));
+    }
+
     private void Changed(string property) => PropertyChanged?.Invoke(this, new(property));
-    public void Dispose() => SystemLog.EventWritten -= OnEventWritten;
+    public void Dispose()
+    {
+        disposed = true;
+        timer.Stop();
+        loading?.Cancel();
+    }
 }

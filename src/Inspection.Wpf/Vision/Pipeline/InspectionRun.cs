@@ -24,6 +24,8 @@ internal sealed class InspectionRun : IAsyncDisposable
             AllowSynchronousContinuations = false
         });
     private InspectionCounts counts = new();
+    private readonly PixelPool renderPool = new();
+    private readonly object resultGate = new();
     private InspectionFrameResult? latestResult;
     private long resultSequence;
 
@@ -38,7 +40,26 @@ internal sealed class InspectionRun : IAsyncDisposable
     public Task Completion { get; }
     public ChannelWriter<InspectionFrame> Input => input.Writer;
     public InspectionCounts Counts => Volatile.Read(ref counts);
-    public InspectionFrameResult? LatestResult => Volatile.Read(ref latestResult);
+    public InspectionFrameResult? AcquireResult()
+    {
+        lock (resultGate)
+        {
+            latestResult?.Storage?.Retain();
+            return latestResult;
+        }
+    }
+
+    private void Publish(InspectionFrameResult result)
+    {
+        result.Storage?.Retain();
+        InspectionFrameResult? previous;
+        lock (resultGate)
+        {
+            previous = latestResult;
+            latestResult = result;
+        }
+        previous?.Storage?.Dispose();
+    }
 
     private async Task ProcessAsync(CapRecipe recipe, Func<DefectSettings> getSettings, Func<DefectType[]> getEnabled,
         ImageArchive archive, Func<LocalConfig> archiveOptions, Func<PhotoQuality, Task> reportQuality,
@@ -49,10 +70,12 @@ internal sealed class InspectionRun : IAsyncDisposable
             long lastArrival = 0;
             await foreach (var (frame, duplicate, photo) in input.Reader.ReadAllAsync())
             {
+                using var owner = frame.Storage;
                 var info = frame.Info;
                 double interval = lastArrival == 0 ? 0 : Stopwatch.GetElapsedTime(lastArrival, frame.ReceivedAt).TotalMilliseconds;
                 lastArrival = frame.ReceivedAt;
                 double queued = Stopwatch.GetElapsedTime(frame.ReceivedAt).TotalMilliseconds;
+                int waiting = input.Reader.Count;
                 string id = $"Кадр №{info.Number}, триггер {info.TriggerIndex}, фото №{photo}";
                 if (info.LostPackets != 0)
                 {
@@ -63,8 +86,8 @@ internal sealed class InspectionRun : IAsyncDisposable
                     archive.Enqueue(frame, id, ImageCategory.Incomplete, archiveOptions(), []);
                     if (info.Width > 0 && info.Height > 0 && frame.PreviewBgr24 is { } pixels
                         && pixels.Length == (long)info.Width * info.Height * 3)
-                        Volatile.Write(ref latestResult, new InspectionFrameResult(Interlocked.Increment(ref resultSequence),
-                            pixels, info.Width, info.Height, ImageCategory.Incomplete, []));
+                        Publish(new InspectionFrameResult(Interlocked.Increment(ref resultSequence),
+                            pixels, info.Width, info.Height, ImageCategory.Incomplete, [], owner));
                     continue;
                 }
 
@@ -73,12 +96,13 @@ internal sealed class InspectionRun : IAsyncDisposable
                 if (enabled.Length == 0)
                     throw new InvalidOperationException("Включите хотя бы один детектор в таблице результатов.");
                 var elapsed = new Dictionary<DefectType, double>();
-                byte[]? rendered = null;
+                using var rendered = renderPool.Rent(checked(image.Width * image.Height * 3));
+                bool annotated = false;
                 var frameTimer = System.Diagnostics.Stopwatch.StartNew();
                 var frameSettings = getSettings();
                 string? skipped = null;
                 var defects = InspectionProcessor.TryInspect(image, recipe, frameSettings, enabled,
-                    annotated => rendered = CopyBgr(annotated), detectorTiming: (type, duration) => elapsed[type] = duration.TotalMilliseconds,
+                    output => { CopyBgr(output, rendered.Buffer); annotated = true; }, detectorTiming: (type, duration) => elapsed[type] = duration.TotalMilliseconds,
                     underfillSkipped: reason => skipped = reason)
                     ?? [DefectType.ContourNotFound];
                 frameTimer.Stop();
@@ -93,6 +117,14 @@ internal sealed class InspectionRun : IAsyncDisposable
                     await SendAsync(new(photo, code), reportQuality, id).ConfigureAwait(false);
                     write.Stop();
                     double total = Stopwatch.GetElapsedTime(frame.ReceivedAt).TotalMilliseconds;
+                    if (queued >= 50 || total >= 100 || waiting >= 4)
+                    {
+                        string pauses = frame.PauseAtReceive is { } initial
+                            ? $" Паузы GC с получения кадра {(GC.GetTotalPauseDuration() - initial).TotalMilliseconds:F1} мс." : "";
+                        SystemLog.Sample("Диагностика · задержка", $"{id}. До обработки {queued:F1} мс, "
+                            + $"кадров в очереди при чтении {waiting} из {MaxPendingFrames}, до конца отправки {total:F1} мс. "
+                            + $"Метки MVS камеры {info.DeviceTimestamp}, ПК {info.HostTimestamp}.{pauses}", warning: true);
+                    }
                     // Disk logging must not precede the time-critical write for this photo.
                     if (!uncheckedOnly)
                     {
@@ -110,9 +142,10 @@ internal sealed class InspectionRun : IAsyncDisposable
                 if (duplicate)
                     SystemLog.Warning("Контроль качества", $"Обнаружен повторный кадр №{info.Number}");
                 archive.Enqueue(frame, id, category, archiveOptions(), defects);
-                Volatile.Write(ref latestResult, new InspectionFrameResult(Interlocked.Increment(ref resultSequence),
-                    rendered ?? CopyBgr(image), image.Width, image.Height,
-                    category, defects.ToArray()));
+                if (!annotated) CopyBgr(image, rendered.Buffer);
+                Publish(new InspectionFrameResult(Interlocked.Increment(ref resultSequence),
+                    rendered.Buffer, image.Width, image.Height,
+                    category, defects.ToArray(), rendered));
                 var previous = Counts;
                 Volatile.Write(ref counts, previous with
                 {
@@ -142,6 +175,7 @@ internal sealed class InspectionRun : IAsyncDisposable
         finally
         {
             input.Writer.TryComplete();
+            while (input.Reader.TryRead(out var pending)) pending.Frame.Storage?.Dispose();
         }
     }
 
@@ -156,13 +190,12 @@ internal sealed class InspectionRun : IAsyncDisposable
         }
     }
 
-    private static byte[] CopyBgr(Mat image)
+    private static void CopyBgr(Mat image, byte[] destination)
     {
-        using var bgr = image.Type() == MatType.CV_8UC3 ? image.Clone() : image.CvtColor(ColorConversionCodes.GRAY2BGR);
-        int length = checked(bgr.Width * bgr.Height * 3);
-        var pixels = new byte[length];
-        Marshal.Copy(bgr.Data, pixels, 0, length);
-        return pixels;
+        if (image.Type() != MatType.CV_8UC3 || !image.IsContinuous()
+            || destination.Length != checked(image.Width * image.Height * 3))
+            throw new InvalidOperationException("Некорректный формат результата анализа.");
+        Marshal.Copy(image.Data, destination, 0, destination.Length);
     }
 
     private static Mat CreateImage(CameraFrame frame)
@@ -179,6 +212,14 @@ internal sealed class InspectionRun : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         input.Writer.TryComplete();
-        await Completion;
+        try { await Completion; }
+        finally
+        {
+            lock (resultGate)
+            {
+                latestResult?.Storage?.Dispose();
+                latestResult = null;
+            }
+        }
     }
 }

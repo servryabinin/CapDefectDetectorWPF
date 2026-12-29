@@ -5,8 +5,10 @@ using MvCameraControl;
 
 namespace Inspection.Camera.Mvs;
 
-internal sealed class MvsCamera(IDevice device, CameraInfo info, Action<IDevice> close) : ICamera
+internal sealed class MvsCamera(IDevice device, CameraInfo info, Action<IDevice> close) : ICamera, IPooledCapture
 {
+    private readonly PixelPool buffers = new();
+    private readonly MvsDiagnostics diagnostics = new(device);
     private int disposed;
     private bool triggered;
     public CameraInfo Info { get; } = info;
@@ -259,18 +261,31 @@ internal sealed class MvsCamera(IDevice device, CameraInfo info, Action<IDevice>
 
     }
 
-    public void Start()
+    public void Start() => Start(streaming: true);
+
+    private void Start(bool streaming)
     {
         // Read the live mode: a saved MVS profile may have set it independently of CameraOptions.
         triggered = device.Parameters.GetEnumValue("TriggerMode", out var mode) != MvError.MV_OK
             || mode.CurEnumEntry.Symbolic != "Off";
+        if (streaming) diagnostics.Configure();
         // OneByOne is the MVS default. Some devices reject the explicit strategy with MV_E_DEV_SUPPORT.
         Check(device.StreamGrabber.StartGrabbing(), "Запуск получения кадров");
     }
 
     public CameraFrame? Grab(bool includePreview) => Grab(includePreview, 200);
 
-    private CameraFrame? Grab(bool includePreview, uint timeoutMs)
+    public CameraFrame? GrabPooled()
+    {
+        // Only the capture worker queries the SDK. No concurrent access during shutdown.
+        diagnostics.Poll();
+        long started = Stopwatch.GetTimestamp();
+        var frame = Grab(true, 200, reuse: true);
+        diagnostics.Observe(frame, started);
+        return frame;
+    }
+
+    private CameraFrame? Grab(bool includePreview, uint timeoutMs, bool reuse = false)
     {
         var stream = device.StreamGrabber;
         int result = stream.GetImageBuffer(timeoutMs, out var buffer);
@@ -279,30 +294,42 @@ internal sealed class MvsCamera(IDevice device, CameraInfo info, Action<IDevice>
             return null;
 
         Check(result, "Получение кадра");
+        var paused = GC.GetTotalPauseDuration();
+        PixelLease? storage = null;
         try
         {
-            var image = buffer.Image;
-            int width = checked((int)image.Width);
-            int height = checked((int)image.Height);
-            var pixels = new byte[checked((int)image.ImageSize)];
-            Marshal.Copy(image.PixelDataPtr, pixels, 0, pixels.Length);
-            var metadata = new FrameInfo(buffer.FrameNum, width, height, image.PixelType.ToString(),
-                (ulong)buffer.DevTimeStamp, (long)buffer.HostTimeStamp, buffer.TriggerIndex, buffer.LostPacket);
-            byte[]? preview = null;
-            if (includePreview)
+            try
             {
-                try { preview = ConvertPreview(image, pixels, width, height); }
-                catch (InvalidOperationException) when (metadata.LostPackets != 0)
+                var image = buffer.Image;
+                int width = checked((int)image.Width);
+                int height = checked((int)image.Height);
+                int length = checked((int)image.ImageSize);
+                if (reuse) storage = buffers.Rent(length);
+                var pixels = storage?.Buffer ?? new byte[length];
+                Marshal.Copy(image.PixelDataPtr, pixels, 0, length);
+                var metadata = new FrameInfo(buffer.FrameNum, width, height, image.PixelType.ToString(),
+                    (ulong)buffer.DevTimeStamp, (long)buffer.HostTimeStamp, buffer.TriggerIndex, buffer.LostPacket);
+                byte[]? preview = null;
+                if (includePreview)
                 {
-                    // The SDK may decline conversion. Keep the original payload and
-                    // trigger number for the incomplete-image archive.
+                    try { preview = ConvertPreview(image, pixels, width, height, storage); }
+                    catch (InvalidOperationException) when (metadata.LostPackets != 0)
+                    {
+                        // Keep the original payload for the incomplete-image archive.
+                    }
                 }
+                return new CameraFrame(metadata, pixels, preview)
+                    { ReceivedAt = receivedAt, Triggered = triggered, Storage = storage, PauseAtReceive = paused };
             }
-            return new CameraFrame(metadata, pixels, preview) { ReceivedAt = receivedAt, Triggered = triggered };
+            finally
+            {
+                Check(stream.FreeImageBuffer(buffer), "Освобождение буфера кадра");
+            }
         }
-        finally
+        catch
         {
-            Check(stream.FreeImageBuffer(buffer), "Освобождение буфера кадра");
+            storage?.Dispose();
+            throw;
         }
     }
 
@@ -319,7 +346,7 @@ internal sealed class MvsCamera(IDevice device, CameraInfo info, Action<IDevice>
             Check(parameters.SetEnumValueByString("AcquisitionMode", "Continuous"), "Режим получения");
             // Setup capture is a free-running acquisition. Do not select or fire a software trigger.
             Check(parameters.SetEnumValueByString("TriggerMode", "Off"), "Временный запуск потока камеры");
-            Start();
+            Start(streaming: false);
             started = true;
             Check(device.StreamGrabber.ClearImageBuffer(), "Очистка буфера камеры");
             frame = Grab(true, 2000) ?? throw new TimeoutException("Камера не вернула кадр за 2 секунды.");
@@ -356,14 +383,14 @@ internal sealed class MvsCamera(IDevice device, CameraInfo info, Action<IDevice>
         return value.CurEnumEntry.Value;
     }
 
-    private byte[] ConvertPreview(IImage image, byte[] raw, int width, int height)
+    private byte[] ConvertPreview(IImage image, byte[] raw, int width, int height, PixelLease? storage)
     {
         const MvGvspPixelType format = MvGvspPixelType.PixelType_Gvsp_BGR8_Packed;
         int length = checked(width * height * 3);
         if (image.PixelType == format && raw.Length == length)
             return raw;
 
-        var preview = new byte[length];
+        var preview = storage?.ConversionBuffer(length) ?? new byte[length];
         Check(device.PixelTypeConverter.ConvertPixelType(image, preview, out ulong written, format), "Преобразование кадра");
         if (written != (ulong)preview.Length)
             throw new InvalidOperationException("MVS вернул неполное изображение для просмотра.");

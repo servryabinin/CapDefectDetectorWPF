@@ -44,7 +44,30 @@ internal sealed class CapturePhotoCounter
         } while (Interlocked.CompareExchange(ref lastNoQuality, sample, previous) != previous);
         if (previous < 0) return;
         SystemLog.Warning("ПР205", $"Без качества у отбраковщика: +{delta}. Счётчик {sample}, импульсов за сеанс {photos}. "
-            + "Эти крышки прошли без сдува. Анализ продолжается.");
+            + "Эти крышки прошли без сдува.");
+    }
+
+    // Monitor socket only. One sample per full poll, independent of the quality channel.
+    private (int Address, ushort Sample)? lastMissed;
+
+    internal int ObserveMissed(int address, ushort sample, long photos)
+    {
+        var previous = lastMissed;
+        lastMissed = (address, sample);
+        if (previous is null || previous.Value.Address != address)
+        {
+            SystemLog.Info("ПР205 · съёмка", $"Регистр {address}. Начальное число пропусков фотографирования — {sample}.");
+            return 0;
+        }
+        int delta = unchecked((ushort)(sample - previous.Value.Sample));
+        if (delta > ushort.MaxValue / 2)
+        {
+            SystemLog.Warning("ПР205 · съёмка", $"Регистр {address}. Счётчик пропусков изменился с {previous.Value.Sample} на {sample}. Новая точка отсчёта.");
+            return 0;
+        }
+        if (delta > 0)
+            SystemLog.Warning("ПР205 · съёмка", $"Пропуски фотографирования +{delta}. Регистр {address}, значение {sample}, импульсов за сеанс {photos}.");
+        return delta;
     }
 
     public async Task<long> ReadAsync(Pr205Connection connection, int register, string source, CancellationToken token,
@@ -77,7 +100,7 @@ internal sealed class CapturePhotoCounter
     }
 }
 
-internal sealed record Pr205Start(StartPhase Phase, TrackingFault Fault, long Photos, ushort Skipped, ushort? NoQuality = null)
+internal sealed record Pr205Start(StartPhase Phase, TrackingFault Fault, long Photos, ushort Skipped, ushort? NoQuality = null, ushort? MissedPhotos = null)
 {
     public static string DescribeFault(TrackingFault fault)
     {

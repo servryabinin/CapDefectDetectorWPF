@@ -7,7 +7,10 @@ namespace Inspection.Wpf.Archive;
 
 internal sealed record ImageSaveRequest(
     string Id, ImageCategory Category, DateTimeOffset Timestamp, LocalConfig Settings,
-    int Width, int Height, ReadOnlyMemory<byte> Pixels, DefectType[] Defects, FrameInfo? Raw = null);
+    int Width, int Height, ReadOnlyMemory<byte> Pixels, DefectType[] Defects, FrameInfo? Raw = null, PixelLease? Storage = null)
+{
+    public int ByteSize => Storage?.Size ?? Pixels.Length;
+}
 
 // One writer across analysis restarts. The lock protects admission and accounting only.
 // Neither encoding nor a filesystem operation is allowed to hold it.
@@ -34,11 +37,12 @@ internal sealed class ImageSaveQueue : IAsyncDisposable
         long bytes = important ? ByteLimit : ByteLimit * 3 / 4;
         lock (pending)
         {
-            if (closed || pending.Count >= limit || pendingBytes + item.Pixels.Length > bytes)
+            if (closed || pending.Count >= limit || pendingBytes + item.ByteSize > bytes)
                 return false;
 
+            item.Storage?.Retain();
             pending.Enqueue(item);
-            pendingBytes += item.Pixels.Length;
+            pendingBytes += item.ByteSize;
             Monitor.Pulse(pending);
             return true;
         }
@@ -56,7 +60,7 @@ internal sealed class ImageSaveQueue : IAsyncDisposable
                 if (pending.Count == 0)
                     return;
                 item = pending.Dequeue();
-                pendingBytes -= item.Pixels.Length;
+                pendingBytes -= item.ByteSize;
             }
 
             try { save(item); }
@@ -64,6 +68,7 @@ internal sealed class ImageSaveQueue : IAsyncDisposable
             {
                 SystemLog.Error("Сохранение изображений", $"{item.Id}. Не удалось сохранить кадр ({item.Category})", ex);
             }
+            finally { item.Storage?.Dispose(); }
         }
     }
 

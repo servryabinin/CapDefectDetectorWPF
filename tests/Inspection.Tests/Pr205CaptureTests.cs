@@ -25,6 +25,7 @@ public sealed class Pr205CaptureTests
         var map = JsonSerializer.Deserialize<Pr205RegisterMap>("""{"QualitySignalRegister":16465}""")!;
         Assert.Equal(16700, map.CaptureActiveRegister);
         Assert.Equal(16702, map.TrackingStatusRegister);
+        Assert.Equal(16704, map.MissedPhotoRegister);
         Assert.Equal(16714, map.TestModeRegister);
         Assert.Equal(16716, map.GeometryHoldRegister);
         Assert.Equal(16718, map.StartPhaseRegister);
@@ -219,6 +220,11 @@ public sealed class Pr205CaptureTests
                         new FrameInfo(n, size, size, "Bgr24", n, 0, (uint)n, 0),
                         default, n is 2 or 3 ? blank : good) { Triggered = true }));
                 router.Stop();
+                run.Input.TryComplete();
+                await run.Completion.WaitAsync(timeout.Token);
+                var result = run.AcquireResult();
+                using var storage = result!.Storage;
+                Assert.Empty(result.Defects);
                 await run.DisposeAsync().AsTask().WaitAsync(timeout.Token);
                 Assert.Equal([(16465, 32773), (16465, 32778), (16465, 32782), (16465, 32785)], writes.ToArray());
                 Assert.Equal(4, run.Counts.Total);
@@ -227,7 +233,6 @@ public sealed class Pr205CaptureTests
                 Assert.Equal(2, run.Counts.ContourNotFound);
                 Assert.Equal(1, run.Counts.Duplicates);
                 Assert.Equal(0, run.Counts.Ovality);
-                Assert.Empty(run.LatestResult!.Defects);
             }
             await equipment.StopAnalysisAsync();
             await equipment.SetCaptureActiveAsync(false);
