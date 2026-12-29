@@ -5,7 +5,7 @@ $asms = foreach ($dll in @('CommandProcessor','STContext.Messages','ProgramRelay
 
 foreach ($dll in @('DomainTemplates','Owen.ProgrammableRelay','Owen.DeviceTemplates','Owen.DeviceModules','Newtonsoft.Json','Ninject','Owen.ExternalData','ST\STEditor')) { $null=[Reflection.Assembly]::LoadFrom("$ol\$dll.dll") }
 $ErrorActionPreference='Stop'
-$zip=[IO.Compression.ZipFile]::OpenRead((Join-Path $PSScriptRoot 'PR205_K7_16726.owle'))
+$zip=[IO.Compression.ZipFile]::OpenRead((Join-Path $PSScriptRoot 'PR205_K7_GapQuality.owle'))
 function Read-Entry([string]$name) {
     $reader=[IO.StreamReader]::new($zip.GetEntry($name).Open())
     try { $reader.ReadToEnd() } finally { $reader.Dispose() }
@@ -68,6 +68,25 @@ $k7=($diagram.Elements | Where-Object { $_.ElementModel.Title -eq 'K7' }).Elemen
 Assert-Wire (Get-PinId $tracking 'Output0') (Get-PinId $photoWrite 'Input')
 Assert-Wire (Get-PinId $photoRead 'Output') (Get-PinId $k7 'Input0')
 "Verified 16726 -> cap_tracking -> K7"
+# Check the actual register addresses, direction and reset path in this drawing.
+function Get-RegisterBlock([int]$address,[int]$kind) {
+    $items=@($raw.ProjectSettingModels[1].VariableModels | Where-Object Register -eq $address)
+    if ($items.Count -ne 1 -or $items[0].DataType -ne 3) {throw "Expected one UDINT at $address"}
+    $nodes=@($diagram.Elements | Where-Object { $_.VariableInfoUId -eq $items[0].UniqueId -and $_.Discriminator -eq $kind })
+    if ($nodes.Count -ne 1) {throw "Missing or ambiguous wiring at $address"}
+    return $nodes[0].ElementModel
+}
+Assert-Wire (Get-PinId (Get-RegisterBlock 16465 33) 'Output') (Get-PinId $tracking 'Input8')
+Assert-Wire (Get-PinId $tracking 'Output23') (Get-PinId (Get-RegisterBlock 16718 34) 'Input')
+Assert-Wire (Get-PinId $tracking 'Output25') (Get-PinId (Get-RegisterBlock 16722 34) 'Input')
+Assert-Wire (Get-PinId $tracking 'Output6') (Get-PinId (Get-RegisterBlock 16708 34) 'Input')
+$resetPin=Get-PinId (Get-RegisterBlock 16465 34) 'Input'
+$resetSource=($diagram.ConnectorModels.ConnectorModel | Where-Object ToPortUId -eq $resetPin).FromPortUId
+$zero=@($diagram.Elements | Where-Object { $_.Discriminator -eq 29 -and $_.Value -eq 0 -and $resetSource -in $_.ElementModel.Ports.UniqueId })
+if ($zero.Count -ne 1) {throw 'Expected zero reset at 16465'}
+Assert-Wire (Get-PinId $zero[0].ElementModel 'Output0') $resetPin
+"Verified quality input and reset at 16465, phase 16718, photos 16722 and timeout counter 16708"
+
 
 $source=$meta[0].SourceCode
 if ($meta[0].Id -ne $inst.FunctionBlockUId -or $meta[0].LastModificationId -ne $inst.LastModificationId) {throw 'Inconsistent FB instance'}
@@ -233,11 +252,11 @@ Invoke-Scan 2 -capture 2 -step 11
 Assert-Scan @{photo_signal=0;start_phase=0}
 Invoke-Scan 3 -capture 2 -step 6
 Invoke-Scan 4 -capture 2
-Assert-Scan @{photo_signal=0;start_phase=102;capture_photos=1}
+Assert-Scan @{photo_signal=0;start_phase=202;capture_photos=1}
 Invoke-Scan 5 -capture 2 -analysis 1
-Assert-Scan @{start_phase=103}
+Assert-Scan @{start_phase=203}
 Invoke-Scan 6 1 -analysis 1 -width 12
-Assert-Scan @{photo_signal=1;start_phase=104;capture_photos=2;waiting_quality=1}
+Assert-Scan @{photo_signal=1;start_phase=204;capture_photos=2;waiting_quality=1}
 Invoke-Scan 7 -analysis 1 -quality 32778
 Assert-Scan @{count_bad_signals=1;waiting_quality=0;photo_signal=1;sync_fault=0}
 Invoke-Scan 8 -analysis 1 -step 14
@@ -290,6 +309,70 @@ foreach($tick in @(1,2,3,5,7)) {
     }
     Assert-Scan @{capture_photos=4;photo_objects_count=4;photo_missed_count=0;photo_signal=0}
     if ($rises -ne 4) {throw "Unexpected pulse count at $tick ms"}
+}
+# Issue real K7 pulses with sufficient low time, leaving the caps pending.
+function Start-PhotoSeries([uint32]$baseline,[int]$count,[int]$distance=100) {
+    Reset-Tracking
+    Invoke-Scan 0 -capture 2
+    Invoke-Scan 0 -capture 2 -analysis 1
+    [BitConverter]::GetBytes($baseline).CopyTo($script:vars[[array]::IndexOf($names,'capture_photos')].Value,0)
+    for ($k=1; $k -le $count; $k++) {
+        $at=10*$k
+        Invoke-Scan $at 1 -analysis 1 -eject $distance -step 10
+        Invoke-Scan ($at+1) -analysis 1 -eject $distance -step 14
+        Invoke-Scan ($at+2) -analysis 1 -eject $distance -step 8
+    }
+    Assert-Scan @{capture_photos=(([long]$baseline+$count) % 4294967296);waiting_quality=$count;queue_count=$count;start_phase=204;sync_fault=0}
+}
+
+# Missing result for 9 (unrelated to the camera gap), absent frames 10,11,
+# NG at 12 and OK at 13. Only the fourth product may cause an ejection.
+Start-PhotoSeries 8 5
+Invoke-Scan 53 -analysis 1 -eject 100 -quality 4146
+Assert-Scan @{waiting_quality=2;count_bad_signals=1;count_good_signals=0;sync_fault=0;ignored_signals=0}
+Invoke-Scan 54 -analysis 1 -eject 100 -quality 4146
+Assert-Scan @{waiting_quality=2;ignored_signals=1;count_bad_signals=1;sync_fault=0}
+Invoke-Scan 55 -analysis 1 -eject 100 -quality 32821
+Assert-Scan @{waiting_quality=1;count_good_signals=1;count_bad_signals=1;count_all_signals=3}
+foreach($at in @(110,120,130,140,150)) {
+    Invoke-Scan $at -analysis 1 -eject 100
+    Assert-Scan @{no_quality_count=1;drop_signal=[int]($at -eq 140);dropped_objects_count=[int]($at -ge 140);sync_fault=0}
+}
+Assert-Scan @{queue_count=0;drop_missed_count=0}
+
+# An accepted prior verdict stays intact. The combined word addresses the
+# fourth product across short ID, normal ID, Modbus and UDINT rollover.
+foreach ($basePhoto in @(509,8190,65533,4294967293)) {
+    foreach ($code in @(1,2,3)) {
+        Start-PhotoSeries $basePhoto 5
+        $first=32768+(($basePhoto+1)%8192)*4+2
+        $word=4096+(($basePhoto+4)%512)*4+$code
+        Invoke-Scan 53 -analysis 1 -quality $first
+        Invoke-Scan 54 -analysis 1 -quality $word
+        Assert-Scan @{waiting_quality=1;count_good_signals=[int]($code -eq 1);count_bad_signals=(1+[int]($code -eq 2));sync_fault=0}
+        foreach($at in @(110,120,130,140)) {
+            Invoke-Scan $at -analysis 1
+            Assert-Scan @{drop_signal=[int](($at -eq 110) -or ($at -eq 140 -and $code -eq 2));no_quality_count=0;sync_fault=0}
+        }
+        Invoke-Scan 141 -analysis 1 -quality $word
+        Assert-Scan @{waiting_quality=1;ignored_signals=1;drop_signal=0;queue_count=1}
+    }
+}
+
+# Maximum encodable gap and full circular queue, first_idx == next free index.
+Start-PhotoSeries 0 16 500
+Invoke-Scan 163 -analysis 1 -eject 500 -quality 30786
+Assert-Scan @{waiting_quality=0;count_bad_signals=1;count_good_signals=0;queue_count=16;sync_fault=0}
+Invoke-Scan 659 -analysis 1 -eject 500
+Assert-Scan @{queue_count=1;dropped_objects_count=0;no_quality_count=0;sync_fault=0}
+Invoke-Scan 660 -analysis 1 -eject 500
+Assert-Scan @{queue_count=0;drop_signal=1;dropped_objects_count=1;sync_fault=0}
+
+# Outside this analysis, future target, malformed code, untagged value.
+foreach ($bad in @(@(4142,1),@(4154,1),@(4144,4),@(3,4))) {
+    Start-PhotoSeries 10 3
+    Invoke-Scan 33 -analysis 1 -quality $bad[0]
+    Assert-Scan @{waiting_quality=3;sync_fault=1;fault_reason=$bad[1];count_bad_signals=0;drop_signal=0}
 }
 "PASS: $checks checks in the OWEN ST simulator."
 

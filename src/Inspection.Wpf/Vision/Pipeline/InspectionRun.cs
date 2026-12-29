@@ -72,30 +72,11 @@ internal sealed class InspectionRun : IAsyncDisposable
             {
                 var (frame, duplicate, photo) = item;
                 using var owner = frame.Storage;
-                if (item.VerifyBoundary is { } verify)
+                // The initial preview boundary must be established before processing.
+                // A production gap can be checked concurrently with the detector.
+                if (item.Gap == null && item.VerifyBoundary is { } verify)
                     await verify().ConfigureAwait(false);
-                // The gap and its following image share one FIFO entry. No later
-                // frame can overtake any of these writes, even for damaged images.
-                if (item.Gap is { } gap)
-                {
-                    long first = photo - gap.Count;
-                    var current = Counts;
-                    Volatile.Write(ref counts, current with { MissedFrames = current.MissedFrames + gap.Count });
-                    SystemLog.Warning("Контроль качества", $"Пропущено кадров — {gap.Count}. После кадра №{gap.Before.Number} "
-                        + $"получен №{gap.After.Number}. Счётчик К7 подтверждён. Фото ПР205 №{first}–{photo - 1} без проверки и сдува.");
-                    for (long missing = first; missing < photo; missing++)
-                    {
-                        var skippedPhoto = new PhotoQuality(missing, QualityCode.Unchecked)
-                        {
-                            FirstAfterGap = missing == first, WaitForReset = true
-                        };
-                        await SendAsync(skippedPhoto, reportQuality, $"Фото №{missing}").ConfigureAwait(false);
-                    }
-                    SystemLog.Info("ПР205 · качество", $"Для фото №{first}–{photo - 1} передан код 3. "
-                        + $"Анализ продолжается с фото №{photo}, кадр камеры №{gap.After.Number}.");
-                }
-                // Keep the handshake for frames already waiting while we wrote the
-                // burst. Switch back to the normal path once capture catches up.
+                int missing = item.Gap?.Count ?? 0;
                 bool waitForReset = item.Gap != null || frame.ReceivedAt <= lastRecoveryReset;
                 var info = frame.Info;
                 double interval = lastArrival == 0 ? 0 : Stopwatch.GetElapsedTime(lastArrival, frame.ReceivedAt).TotalMilliseconds;
@@ -107,7 +88,8 @@ internal sealed class InspectionRun : IAsyncDisposable
                 {
                     if (!duplicate)
                     {
-                        await SendAsync(new(photo, QualityCode.Unchecked) { WaitForReset = waitForReset }, reportQuality, id).ConfigureAwait(false);
+                        if (item.Gap != null) await ConfirmGapAsync(item).ConfigureAwait(false);
+                        await SendAsync(new(photo, QualityCode.Unchecked, missing) { WaitForReset = waitForReset }, reportQuality, id).ConfigureAwait(false);
                         if (waitForReset) lastRecoveryReset = Stopwatch.GetTimestamp();
                     }
                     SystemLog.Warning("Контроль качества", $"{id}. Неполный кадр. Потеряно пакетов: {info.LostPackets}. "
@@ -127,14 +109,25 @@ internal sealed class InspectionRun : IAsyncDisposable
                 var elapsed = new Dictionary<DefectType, double>();
                 using var rendered = renderPool.Rent(checked(image.Width * image.Height * 3));
                 bool annotated = false;
-                var frameTimer = System.Diagnostics.Stopwatch.StartNew();
-                var frameSettings = getSettings();
+                // Start async reads on the control connection, then do CPU work here.
+                // Join even on a detector failure. Only this FIFO consumer can write.
+                var confirmation = item.Gap == null ? null : ConfirmGapAsync(item);
+                var frameTimer = Stopwatch.StartNew();
                 string? skipped = null;
-                var defects = InspectionProcessor.TryInspect(image, recipe, frameSettings, enabled,
-                    output => { CopyBgr(output, rendered.Buffer); annotated = true; }, detectorTiming: (type, duration) => elapsed[type] = duration.TotalMilliseconds,
-                    underfillSkipped: reason => skipped = reason)
-                    ?? [DefectType.ContourNotFound];
-                frameTimer.Stop();
+                IReadOnlyList<DefectType> defects;
+                try
+                {
+                    defects = InspectionProcessor.TryInspect(image, recipe, getSettings(), enabled,
+                        output => { CopyBgr(output, rendered.Buffer); annotated = true; },
+                        detectorTiming: (type, duration) => elapsed[type] = duration.TotalMilliseconds,
+                        underfillSkipped: reason => skipped = reason)
+                        ?? [DefectType.ContourNotFound];
+                }
+                finally
+                {
+                    frameTimer.Stop();
+                    if (confirmation != null) await confirmation.ConfigureAwait(false);
+                }
                 bool good = defects.Count == 0;
                 bool missingContour = !duplicate && defects.Contains(DefectType.ContourNotFound);
                 // Do not label a wholly unchecked lid as OK when underfill is the only test.
@@ -143,7 +136,7 @@ internal sealed class InspectionRun : IAsyncDisposable
                 {
                     var code = uncheckedOnly ? QualityCode.Unchecked : good ? QualityCode.Good : QualityCode.Bad;
                     var write = Stopwatch.StartNew();
-                    await SendAsync(new(photo, code) { WaitForReset = waitForReset }, reportQuality, id).ConfigureAwait(false);
+                    await SendAsync(new(photo, code, missing) { WaitForReset = waitForReset }, reportQuality, id).ConfigureAwait(false);
                     if (waitForReset) lastRecoveryReset = Stopwatch.GetTimestamp();
                     write.Stop();
                     double total = Stopwatch.GetElapsedTime(frame.ReceivedAt).TotalMilliseconds;
@@ -209,9 +202,28 @@ internal sealed class InspectionRun : IAsyncDisposable
         }
     }
 
+    private async Task ConfirmGapAsync(InspectionFrame item)
+    {
+        if (item.Gap is not { } gap || item.VerifyBoundary is not { } verify)
+            throw new CaptureMismatchException("Невозможно проверить пропущенные фото. Анализ остановлен.");
+        var start = Stopwatch.GetTimestamp();
+        await verify().ConfigureAwait(false);
+        var current = Counts;
+        Volatile.Write(ref counts, current with { MissedFrames = current.MissedFrames + gap.Count });
+        SystemLog.Warning("Контроль качества", $"Пропущено кадров — {gap.Count}. После кадра №{gap.Before.Number} "
+            + $"получен №{gap.After.Number}. Сверка К7 заняла {Stopwatch.GetElapsedTime(start).TotalMilliseconds:F1} мс. "
+            + $"Фото ПР205 №{item.Photo - gap.Count}–{item.Photo - 1} без проверки и сдува.");
+    }
+
     private static async Task SendAsync(PhotoQuality quality, Func<PhotoQuality, Task> send, string id)
     {
-        try { await send(quality).ConfigureAwait(false); }
+        try
+        {
+            await send(quality).ConfigureAwait(false);
+            if (quality.MissedBefore > 0)
+                SystemLog.Info("ПР205 · качество", $"{id}. Одной записью передан код {(ushort)quality.Code} "
+                    + $"и число предшествующих пропусков — {quality.MissedBefore}.");
+        }
         catch (Exception ex) when (quality.WaitForReset && ex is not CaptureMismatchException)
         {
             throw new CaptureMismatchException($"{id}. Не удалось подтвердить передачу качества при компенсации пропуска. "

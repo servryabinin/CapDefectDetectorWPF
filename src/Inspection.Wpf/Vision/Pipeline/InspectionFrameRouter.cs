@@ -178,7 +178,7 @@ internal sealed class InspectionFrameRouter
         try
         {
             // The first production frame can beat the network reply. Only release
-            // staged frames to the single consumer after the PLC confirms phase 4.
+            // staged frames to the single consumer after the PLC confirms the running phase.
             await releaseAndConfirm().ConfigureAwait(false);
             lock (gate)
             {

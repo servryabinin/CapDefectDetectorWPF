@@ -5,7 +5,7 @@ namespace Inspection.Wpf.Equipment;
 internal sealed class CaptureMismatchException(string message) : Exception(message);
 
 // One instance per preview or synchronized run. Only the monitor connection
-// advances the comparison. The quality worker reads the latched fault only.
+// advances the comparison. The quality worker reads the fault and current frame position.
 internal sealed class CaptureAlignment(Func<long> readFrames, Action<CaptureMismatchException>? stopAnalysis = null,
     Func<long>? readActual = null)
 {

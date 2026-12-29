@@ -31,7 +31,7 @@ public sealed class Pr205MonitorTests
             await ReadBlock(monitor, token, 16403, 0);
             await ReadBlock(monitor, token, 16410, 0, 0, 1, 0, 0, 0);
             await ReadBlock(monitor, token, 16702, 0);
-            await ReadBlock(monitor, token, 16718, 104);
+            await ReadBlock(monitor, token, 16718, 204);
             await ReadBlock(monitor, token, 16720, 0);
             await ReadBlock(monitor, token, 16722, 8194);
             await ReadBlock(monitor, token, 16724, 0);
@@ -88,7 +88,7 @@ public sealed class Pr205MonitorTests
             await ReadBlock(monitor, token, 16403, 0);
             await ReadBlock(monitor, token, 16410, 0, 0, 1, 0, 0, 0);
             await ReadBlock(monitor, token, 16702, 0);
-            await ReadBlock(monitor, token, 16718, 104);
+            await ReadBlock(monitor, token, 16718, 204);
             await ReadBlock(monitor, token, 16720, 0);
             var request = await Request(monitor, token, 16722, 1);
             const int size = InspectionFrameTests.CapSize;
@@ -160,7 +160,7 @@ public sealed class Pr205MonitorTests
             await ReadBlock(monitor, token, 16403, 0);
             await ReadBlock(monitor, token, 16410, 0, 0, 1, 0, 0, 0);
             await ReadBlock(monitor, token, 16702, 0);
-            await ReadBlock(monitor, token, 16718, 101);
+            await ReadBlock(monitor, token, 16718, 201);
             await ReadBlock(monitor, token, 16720, 0);
             var delayed = await Request(monitor, token, 16722, 1);
             await AssertCount(1, 65537);
@@ -223,7 +223,7 @@ public sealed class Pr205MonitorTests
             await ReadBlock(stalled, token, 16403, 0);
             await ReadBlock(stalled, token, 16410, 1, 0, 0, 1, 0, 1);
             await ReadBlock(stalled, token, 16702, 0);
-            await ReadBlock(stalled, token, 16718, 104);
+            await ReadBlock(stalled, token, 16718, 204);
             await ReadBlock(stalled, token, 16720, 0);
             await Request(stalled, token, 16722, 1); // no reply while the quality FIFO runs
             int[] expected = [1, 2, 2, 1, 1, 2, 1, 2];
@@ -248,7 +248,7 @@ public sealed class Pr205MonitorTests
             await ReadBlock(restored, token, 16403, 0);
             await ReadBlock(restored, token, 16410, 1, 0, 0, 1, 0, 1);
             await ReadBlock(restored, token, 16702, 0);
-            await ReadBlock(restored, token, 16718, 104);
+            await ReadBlock(restored, token, 16718, 204);
             await ReadBlock(restored, token, 16720, 0);
             await ReadBlock(restored, token, 16722, 8);
             await ReadBlock(restored, token, 16724, 0);

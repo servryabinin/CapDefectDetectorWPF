@@ -6,10 +6,10 @@ namespace Inspection.Wpf.Equipment;
 internal enum StartPhase : uint
 {
     [Description("Ожидание")] Idle = 0,
-    [Description("Просмотр")] Preview = 101,
-    [Description("Пауза")] Paused = 102,
-    [Description("Готов")] Armed = 103,
-    [Description("Анализ")] Running = 104
+    [Description("Просмотр")] Preview = 201,
+    [Description("Пауза")] Paused = 202,
+    [Description("Готов")] Armed = 203,
+    [Description("Анализ")] Running = 204
 }
 
 internal enum TrackingFault : uint
@@ -28,6 +28,7 @@ internal enum TrackingFault : uint
 internal sealed class CapturePhotoCounter
 {
     private long total;
+    public long Total => Interlocked.Read(ref total);
     private int lastNoQuality = -1;
     public volatile CaptureAlignment? Alignment;
 

@@ -559,6 +559,7 @@ public sealed class Pr205CaptureTests
     [Theory]
     [InlineData("normal")]
     [InlineData("old")]
+    [InlineData("old-tagged")]
     [InlineData("extra")]
     [InlineData("aborted")]
     [InlineData("fault")]
@@ -585,6 +586,7 @@ public sealed class Pr205CaptureTests
         var paused = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var server = ServeAsync(listener, writes, token, rejectRead: scenario == "missing" ? 16722 : null, startup: (capture, analysis) =>
         {
+            if (scenario == "old-tagged") return new((StartPhase)101, TrackingFault.None, 0, 0);
             if (scenario == "old") return new((StartPhase)1, TrackingFault.None, 0, 0);
             if (capture == 2 && analysis == 0)
             {
@@ -620,7 +622,7 @@ public sealed class Pr205CaptureTests
             Assert.False(router.TryRouteToInspection(Shot(early))); // duplicate
             bool closing = false;
             var start = equipment.StartAnalysisAsync(router, queue.Writer, () => closing);
-            if (scenario is not ("old" or "extra" or "missing"))
+            if (scenario is not ("old" or "old-tagged" or "extra" or "missing"))
             {
                 await paused.Task.WaitAsync(token);
                 await Task.Delay(20, token);
@@ -658,7 +660,8 @@ public sealed class Pr205CaptureTests
                     Assert.Contains("16722", error.Message);
                     Assert.Contains("0x02", error.Message);
                 }
-                if (scenario is "old" or "missing") Assert.Empty(writes);
+                if (scenario == "old-tagged") Assert.Contains("PR205_K7_GapQuality.owle", error.Message);
+                if (scenario is "old" or "old-tagged" or "missing") Assert.Empty(writes);
                 else Assert.Equal([(16400, 0), (16700, 1)], writes.TakeLast(2).ToArray());
                 Assert.DoesNotContain(writes, w => w.Address == 16465);
                 Assert.False(router.TryRouteToInspection(Shot(106)));

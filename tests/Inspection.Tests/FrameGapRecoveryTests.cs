@@ -16,9 +16,42 @@ public sealed class FrameGapRecoveryTests
     private static CameraFrame Shot(ulong number, ulong timestamp, uint trigger = 0, byte[]? pixels = null) =>
         new(new(number, Size, Size, "Bgr24", timestamp, 0, trigger, 0), default, pixels) { Triggered = true };
 
+    [Fact]
+    public void OrdinaryAndGapResultsUseDisjointWordsAcrossCounterWraps()
+    {
+        Assert.Equal(32818, new PhotoQuality(12, QualityCode.Bad).Encode());
+        Assert.Equal(4146, new PhotoQuality(12, QualityCode.Bad, 2).Encode());
+        foreach (long photo in new long[] { 511, 512, 8191, 8192, 65535, 65536, 4294967295, 4294967296 })
+        foreach (var code in Enum.GetValues<QualityCode>())
+        {
+            var regular = new PhotoQuality(photo, code);
+            Assert.Equal(32768 + photo % 8192 * 4 + (int)code, (long)regular.Encode());
+            for (int missing = 1; missing <= 15; missing++)
+            {
+                var combined = regular with { MissedBefore = missing };
+                int word = combined.Encode();
+                Assert.InRange(word, 2049, 32767);
+                Assert.Equal(missing, word / 2048);
+                Assert.Equal(photo % 512, (long)(word % 2048 / 4));
+                Assert.Equal((int)code, word % 4);
+                long last = photo - missing + 15;
+                Assert.True(combined.FitsActiveWindow(last, photo));
+                Assert.False(combined.FitsActiveWindow(last + 1, photo));
+                Assert.False(combined.FitsActiveWindow(photo, last + 1));
+                Assert.False(combined.FitsActiveWindow(photo - 1, photo));
+            }
+        }
+        foreach (int missing in new[] { -1, 16, 512 })
+            Assert.Throws<ArgumentOutOfRangeException>(() => new PhotoQuality(1000, QualityCode.Bad, missing).Encode());
+        Assert.Throws<ArgumentOutOfRangeException>(() => new PhotoQuality(2, QualityCode.Good, 2).Encode());
+        Assert.Throws<ArgumentOutOfRangeException>(() => new PhotoQuality(12, (QualityCode)0, 2).Encode());
+    }
+
     [Theory]
     [InlineData("normal")]
     [InlineData("wrap")]
+    [InlineData("damaged")]
+    [InlineData("stuck-before")]
     [InlineData("too-few-pulses")]
     [InlineData("extra-pulse")]
     [InlineData("stuck-register")]
@@ -35,11 +68,11 @@ public sealed class FrameGapRecoveryTests
         int preview = scenario == "wrap" ? 65533 : 8;
         int offset = preview - 8;
         int Word(int index, int code) => 32768 + (offset + index) % 8192 * 4 + code;
-        int ok9 = Word(9, 1), skip10 = Word(10, 3), skip11 = Word(11, 3);
-        int ng12 = Word(12, 2), ok13 = Word(13, 1);
+        int ok9 = Word(9, 1), ok13 = Word(13, 1);
+        int combined = 2 * 2048 + ((offset + 12) % 512) * 4 + (scenario == "damaged" ? 3 : 2);
         int previousRead = 0, runningReads = 0;
         var server = Pr205CaptureTests.ServeAsync(listener, writes, token,
-            rejectWrite: scenario == "write-error" ? (16465, skip11) : null,
+            rejectWrite: scenario == "write-error" ? (16465, combined) : null,
             startup: (capture, analysis) =>
             {
                 if (capture == 2) return new(analysis == 0 ? StartPhase.Paused : StartPhase.Armed, TrackingFault.None, preview, 0);
@@ -52,7 +85,8 @@ public sealed class FrameGapRecoveryTests
             qualityRead: word =>
             {
                 reads.Enqueue(word);
-                if (scenario == "stuck-register" && word == skip10) return word;
+                if (scenario == "stuck-register" && word == combined) return word;
+                if (scenario == "stuck-before" && word == ok9) return word;
                 // Each FC06 stays visible for one extra read before the PLC clears it.
                 if (word == previousRead) return 0;
                 previousRead = word;
@@ -88,23 +122,26 @@ public sealed class FrameGapRecoveryTests
             // Camera numbers do not equal photo IDs. TriggerIndex is disabled.
             CameraFrame Image(int index, byte[]? pixels = null) =>
                 Shot((ulong)(offset + 100 + index), (ulong)(offset + index), pixels: pixels);
+            var resumed = Image(12, bad);
+            if (scenario == "damaged")
+                resumed = resumed with { Info = resumed.Info with { LostPackets = 2 } };
             Assert.True(router.TryRouteToInspection(Image(9, good)));
-            Assert.True(router.TryRouteToInspection(Image(12, bad)));
+            Assert.True(router.TryRouteToInspection(resumed));
             Assert.True(router.TryRouteToInspection(Image(11))); // late
-            Assert.True(router.TryRouteToInspection(Image(12, bad))); // duplicate
+            Assert.True(router.TryRouteToInspection(resumed)); // duplicate
             Assert.True(router.TryRouteToInspection(Image(13, good)));
             Assert.Empty(writes);
             release.SetResult();
 
-            if (scenario is "normal" or "wrap")
+            if (scenario is "normal" or "wrap" or "damaged")
             {
                 await run.DisposeAsync();
-                Assert.Equal([(16465, ok9), (16465, skip10), (16465, skip11), (16465, ng12), (16465, ok13)], writes.ToArray());
-                Assert.Equal([ok9, ok9, skip10, skip10, skip11, skip11, ng12, ng12, ok13, ok13], reads.ToArray());
+                Assert.Equal([(16465, ok9), (16465, combined), (16465, ok13)], writes.ToArray());
+                Assert.Equal([ok9, ok9, combined, combined, ok13, ok13], reads.ToArray());
                 Assert.True(runningReads >= 3);
                 Assert.Equal(2, run.Counts.MissedFrames);
-                Assert.Equal(3, run.Counts.Total);
-                Assert.Equal(1, run.Counts.Duplicates);
+                Assert.Equal(scenario == "damaged" ? 2 : 3, run.Counts.Total);
+                Assert.Equal(scenario == "damaged" ? 0 : 1, run.Counts.Duplicates);
                 Assert.Equal(offset + 11, router.Received);
                 Assert.Equal(offset + 13, router.PhotoPosition);
                 router.Stop();
@@ -115,8 +152,7 @@ public sealed class FrameGapRecoveryTests
                 await Assert.ThrowsAsync<CaptureMismatchException>(() => run.DisposeAsync().AsTask().WaitAsync(token));
                 int[] expected = scenario switch
                 {
-                    "stuck-register" => [ok9, skip10],
-                    "write-error" => [ok9, skip10, skip11],
+                    "stuck-register" or "write-error" => [ok9, combined],
                     _ => [ok9]
                 };
                 Assert.Equal(expected, writes.Select(w => w.Value));
@@ -138,13 +174,19 @@ public sealed class FrameGapRecoveryTests
         {
             await using var archive = new ImageArchive(temp.FullName);
             var router = new InspectionFrameRouter();
-            var sent = new ConcurrentQueue<(long, QualityCode)>();
+            var sent = new ConcurrentQueue<(long, QualityCode, int)>();
+            int inspections = 0;
+            var inspectionStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var readStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var good = InspectionFrameTests.CapPixels();
-            var run = new InspectionRun(new() { CapType = CapType.Dark }, () => new(), () => [DefectType.Ovality],
+            var run = new InspectionRun(new() { CapType = CapType.Dark }, () =>
+            {
+                if (++inspections == 2) inspectionStarted.TrySetResult();
+                return new();
+            }, () => [DefectType.Ovality],
                 archive, () => new(SaveBad: false, SaveDuplicate: false),
-                q => { sent.Enqueue((q.Photo, q.Code)); return Task.CompletedTask; }, new(), (_, _) => { });
+                q => { sent.Enqueue((q.Photo, q.Code, q.MissedBefore)); return Task.CompletedTask; }, new(), (_, _) => { });
             // Initial preview already has one confirmed loss.
             router.TryRouteToInspection(Shot(67, 1));
             router.TryRouteToInspection(Shot(69, 3));
@@ -163,13 +205,14 @@ public sealed class FrameGapRecoveryTests
             await readStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.True(router.TryRouteToInspection(Shot(73, 7, pixels: good)));
             Assert.True(router.TryRouteToInspection(Shot(76, 10, pixels: good)));
-            Assert.Equal([(4L, QualityCode.Good)], sent.ToArray());
+            // The detector is running while FC03 is still blocked, but no quality can overtake it.
+            await inspectionStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            Assert.Equal([(4L, QualityCode.Good, 0)], sent.ToArray());
             release.SetResult();
             await run.DisposeAsync();
             Assert.True(reads >= 5);
-            Assert.Equal([(4L, QualityCode.Good), (5L, QualityCode.Unchecked), (6L, QualityCode.Good),
-                (7L, QualityCode.Good), (8L, QualityCode.Unchecked), (9L, QualityCode.Unchecked),
-                (10L, QualityCode.Good)], sent.ToArray());
+            Assert.Equal([(4L, QualityCode.Good, 0), (6L, QualityCode.Good, 1),
+                (7L, QualityCode.Good, 0), (10L, QualityCode.Good, 2)], sent.ToArray());
             Assert.Equal(3, run.Counts.MissedFrames);
             Assert.Equal(4, run.Counts.Good);
             Assert.Equal(6, router.Received);

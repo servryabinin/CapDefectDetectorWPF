@@ -8,7 +8,7 @@ VAR_INPUT
     drop_tolerance : UDINT;
     start_capture : UDINT;        // 16700. 0 стоп, 1 съёмка, 2 пауза перед запуском анализа
     start_processing_analyse : UDINT; // 16400
-    drop_status_pc : UDINT;       // 16465. 32768 + (фото MOD 8192)*4 + результат. FBD сбрасывает в 0
+    drop_status_pc : UDINT;       // 16465. Обычный или совмещённый результат. FBD сбрасывает в 0
     drop_allowed : UDINT;         // 16401
     pulse_ms : UDINT;             // 16466
     drop_busy : BOOL;             // Выход TP предыдущего цикла
@@ -40,7 +40,7 @@ VAR_OUTPUT
     waiting_quality : UDINT := 0;
     tracking_status : UDINT := 0; // 16702. 0 норма, 1 сбой, 2 параметры, 3 тест, 4 сброс, 5 запись геометрии, 6 сохранены прежние окна
     valve_enable : BOOL := FALSE; // Дополнительное разрешение K8 после таймера сдува
-    start_phase : UDINT := 0;    // 16718. 101 просмотр, 102 пауза, 103 готов, 104 анализ (качество с номером фото)
+    start_phase : UDINT := 0;    // 16718. 201 просмотр, 202 пауза, 203 готов, 204 анализ (качество с номером фото)
     fault_reason : UDINT := 0;   // 16720. Первая причина сбоя в текущем сеансе
     capture_photos : UDINT := 0; // 16722. Импульсы за сеанс захвата, включая просмотр
     start_skipped : UDINT := 0;  // 16724. Прошли окно фото за время запуска
@@ -81,6 +81,8 @@ VAR
     remove_cap : BOOL := FALSE;
     past_target : BOOL := FALSE;
     test_lock : BOOL := FALSE;
+    missed_before : UDINT := 0;
+    mark_gap : BOOL := FALSE;
 END_VAR
 
 // К7 формируется в конце цикла. Пока таймер импульса или паузы занят,
@@ -140,7 +142,7 @@ IF (paused AND NOT was_paused) OR (capture AND NOT was_capture) THEN
     sync_fault := FALSE;
 END_IF;
 
-// Фазы подтверждаются только после цикла ПР. Статус 3 удерживается
+// Фазы подтверждаются только после цикла ПР. Статус 203 удерживается
 // до команды 16700=1. Прямой запуск из просмотра запрещён.
 IF NOT capture THEN
     start_phase := 0;
@@ -148,16 +150,16 @@ ELSIF paused THEN
     IF photo_busy OR drop_busy OR (drop_status_pc <> 0) OR config_error OR sync_fault THEN
         start_phase := 0;
     ELSIF start_processing_analyse = 0 THEN
-        start_phase := 102;
-    ELSIF (start_processing_analyse = 1) AND ((start_phase = 102) OR (start_phase = 103)) THEN
-        start_phase := 103;
+        start_phase := 202;
+    ELSIF (start_processing_analyse = 1) AND ((start_phase = 202) OR (start_phase = 203)) THEN
+        start_phase := 203;
     ELSE
         start_phase := 0;
     END_IF;
 ELSIF NOT analyse THEN
-    start_phase := 101;
-ELSIF (start_phase = 103) OR (start_phase = 104) THEN
-    start_phase := 104;
+    start_phase := 201;
+ELSIF (start_phase = 203) OR (start_phase = 204) THEN
+    start_phase := 204;
 ELSE
     start_phase := 0;
     IF NOT sync_fault THEN
@@ -207,25 +209,60 @@ IF capture AND sensor_trigger THEN
     END_IF;
 END_IF;
 
-// Один FC06 содержит ID импульса К7 и код (1 OK, 2 NG, 3 кадр неполный).
-// Сравниваем только с ранее выданными импульсами. Повтор и опоздание не
-// сдвигают очередь. Код без метки версии или ID будущего фото запрещён.
+// Один FC06. Код 1 = OK, 2 = NG, 3 = без проверки.
+// Старший бит 1: прежний формат, ID фото по модулю 8192.
+// Старший бит 0: 1..15 пропусков в битах 14..11, ID по модулю 512 в битах 10..2.
+// Проверяем до выдачи нового импульса К7 в этом цикле.
 consume := analyse AND (drop_status_pc <> 0);
 IF consume THEN
     count_all_signals := count_all_signals + 1;
     quality_code := drop_status_pc MOD 4;
-    quality_id := (drop_status_pc MOD 32768) / 4;
-    age := ((capture_photos MOD 8192) + 8192 - quality_id) MOD 8192;
-    IF (drop_status_pc < 32768) OR (drop_status_pc > 65535) OR (quality_code = 0) THEN
+    missed_before := 0;
+    IF drop_status_pc >= 32768 THEN
+        quality_id := (drop_status_pc MOD 32768) / 4;
+        age := ((capture_photos MOD 8192) + 8192 - quality_id) MOD 8192;
+    ELSE
+        missed_before := drop_status_pc / 2048;
+        age := ((capture_photos MOD 512) + 512 - ((drop_status_pc MOD 2048) / 4)) MOD 512;
+        quality_id := ((capture_photos MOD 8192) + 8192 - age) MOD 8192;
+    END_IF;
+    IF (drop_status_pc < 2048) OR (drop_status_pc > 65535) OR (quality_code = 0) THEN
         IF NOT sync_fault THEN
             fault_reason := 4;
         END_IF;
         sync_fault := TRUE;
-    ELSIF age >= recent_photos THEN
+    ELSIF ((age + missed_before) >= recent_photos) OR
+          ((missed_before > 0) AND ((age + missed_before) >= 16)) THEN
         IF NOT sync_fault THEN
             fault_reason := 1;
         END_IF;
         sync_fault := TRUE;
+    END_IF;
+
+    // Только для совмещённого слова. Идём от новых крышек к старым.
+    // Сначала ищем ожидающую результат крышку, ещё не проехавшую сдув.
+    // Только после неё отмечаем точные ID пропусков. Повторный ответ,
+    // ушедшая крышка и пропуск сообщения Modbus не меняют соседние записи.
+    IF (missed_before > 0) AND NOT sync_fault THEN
+        mark_gap := FALSE;
+        idx := (first_idx + queue_count) MOD 16;
+        n := queue_count;
+        WHILE n > 0 DO
+            idx := (idx + 15) MOD 16;
+            pos := idx * 7;
+            IF caps[pos + 2] = 0 THEN
+                IF caps[pos + 6] = quality_id THEN
+                    remaining := caps[pos + 1] - current_position;
+                    mark_gap := (caps[pos + 5] = 0) OR (remaining <= 2147483647);
+                ELSIF mark_gap THEN
+                    remaining := (quality_id + 8192 - caps[pos + 6]) MOD 8192;
+                    IF (remaining > 0) AND (remaining <= missed_before) THEN
+                        caps[pos + 2] := 4;
+                    END_IF;
+                END_IF;
+            END_IF;
+            n := n - 1;
+        END_WHILE;
     END_IF;
 END_IF;
 

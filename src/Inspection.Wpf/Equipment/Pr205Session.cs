@@ -134,8 +134,9 @@ internal sealed class Pr205Session : IAsyncDisposable
                 // poll only the phase and fetch the fault code only when needed.
                 var preflight = phase == StartPhase.Preview ? await current.ReadStartAsync().ConfigureAwait(false) : null;
                 actual = preflight?.Phase ?? (StartPhase)await current.ReadStartWordAsync(m => m.StartPhaseRegister).ConfigureAwait(false);
-                if ((uint)actual is >= 1 and <= 4)
-                    throw new InvalidOperationException("Старая схема ПР205. Для анализа нужна схема с номером фото PR205_cap_tracking_tagged.owle.");
+                if ((uint)actual is >= 1 and <= 4 or >= 101 and <= 104)
+                    throw new InvalidOperationException("Старая схема ПР205. Для анализа с передачей пропусков в одном слове "
+                        + "нужна PR205_K7_GapQuality.owle (этапы 201–204).");
                 if (actual == phase)
                     return;
                 if (actual == StartPhase.Idle)
@@ -354,7 +355,7 @@ internal sealed class Pr205Session : IAsyncDisposable
             }, requireCapture);
 
         // A Modbus echo alone does not mean the PLC has processed the previous
-        // word. During a recovery burst wait for its own reset, never write zero.
+        // word. For a combined result and its backlog, wait for the PLC reset.
         private async Task WaitForResetAsync(ushort register, ushort? expected, CancellationToken token)
         {
             long start = Environment.TickCount64;
@@ -379,8 +380,16 @@ internal sealed class Pr205Session : IAsyncDisposable
             {
                 // Check after taking the command lock, including for results already queued
                 // when the monitor latched a mismatch. Never retry an in-flight FC06.
-                if (quality.FirstAfterGap)
+                if (quality.MissedBefore > 0)
+                {
                     await WaitForResetAsync(register, null, token).ConfigureAwait(false);
+                    var session = capture;
+                    // The detector or a busy register may have delayed us since the two
+                    // matching reads. Also account for frames that arrived meanwhile.
+                    if (session?.Alignment is not { Phase: StartPhase.Running } watch ||
+                        !quality.FitsActiveWindow(session.Total, watch.Frames))
+                        throw new CaptureMismatchException($"Фото №{quality.Photo} вне активного диапазона ПР205. Передача отменена.");
+                }
                 if (capture?.Alignment is { Phase: StartPhase.Running, Fault: { } reason })
                     throw new CaptureMismatchException(reason);
                 try
@@ -415,7 +424,7 @@ internal sealed class Pr205Session : IAsyncDisposable
                         throw;
                     }
                 }
-                if (failure == null && quality.WaitForReset)
+                if (failure == null && (quality.WaitForReset || quality.MissedBefore > 0))
                     await WaitForResetAsync(register, word, token).ConfigureAwait(false);
                 return word;
             }, requireCapture: true).ConfigureAwait(false);
