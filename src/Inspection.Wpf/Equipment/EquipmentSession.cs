@@ -361,9 +361,9 @@ internal sealed class EquipmentSession : IAsyncDisposable
                 await Controller.WaitForPhaseAsync(StartPhase.Running).ConfigureAwait(false);
                 skipped = await Controller.ReadStartSkippedAsync().ConfigureAwait(false);
                 CheckSession();
-            }, boundary, () => VerifyFirstPhotoAsync(router)).ConfigureAwait(false);
+            }, boundary, () => VerifyFirstPhotoAsync(router), Controller.ReadRunningPhotosAsync).ConfigureAwait(false);
             Controller.WatchCapture(new CaptureAlignment(() => router.PhotoPosition,
-                error => router.FailSynchronization(writer, error), photos - previewFrames));
+                error => router.FailSynchronization(writer, error), () => router.Received));
             if (boundary is { } paused)
                 SystemLog.Warning("ПР205 · синхронизация", $"До анализа недополучено кадров — {paused.Missing}. "
                     + $"Следующий рабочий номер фото — {photos + 1}. За пропуски качество не отправляется.");

@@ -2,6 +2,31 @@ using Inspection.Camera;
 
 namespace Inspection.Wpf.Vision;
 
+// Endpoints are real camera frames. A late arrival is ignored only if it
+// belongs strictly between both endpoints in number AND device time.
+internal sealed record FrameGap(FrameInfo Before, FrameInfo After, int Count)
+{
+    public static long Missing(ulong previous, ulong current)
+    {
+        if (FrameInfo.IsNext(previous, current)) return 0;
+        if (current > previous) return (long)Math.Min(current - previous - 1, uint.MaxValue);
+        if (previous <= ushort.MaxValue && current is > 0 and <= ushort.MaxValue)
+            return (long)(ushort.MaxValue - previous + current - 1);
+        if (previous <= uint.MaxValue) return (long)(uint.MaxValue - previous + current);
+        return (long)Math.Min(unchecked(current - previous - 1), uint.MaxValue);
+    }
+
+    public bool Contains(FrameInfo info)
+    {
+        if (info.DeviceTimestamp <= Before.DeviceTimestamp || info.DeviceTimestamp >= After.DeviceTimestamp)
+            return false;
+        long index = Missing(Before.Number, info.Number) + 1;
+        if (index > Count || Missing(info.Number, After.Number) != Count - index) return false;
+        uint triggerDelta = unchecked(info.TriggerIndex - Before.TriggerIndex);
+        return Before.TriggerIndex == After.TriggerIndex ? triggerDelta == 0 : triggerDelta == index;
+    }
+}
+
 // One instance per analysis run. Only the capture worker advances the sequence.
 internal sealed class FrameSequenceMonitor
 {
@@ -16,8 +41,11 @@ internal sealed class FrameSequenceMonitor
             Remember(lastPreview);
     }
 
-    public bool IsDuplicateOrThrow(FrameInfo frame)
+    public bool IsDuplicateOrThrow(FrameInfo frame) => IsDuplicateOrThrow(frame, false, out _);
+
+    public bool IsDuplicateOrThrow(FrameInfo frame, bool allowGap, out FrameGap? gap)
     {
+        gap = null;
         var key = (frame.Number, frame.DeviceTimestamp);
         if (recent.Contains(key))
             return true;
@@ -26,15 +54,22 @@ internal sealed class FrameSequenceMonitor
         // normally, then let InspectionRun archive it without inspecting pixels.
         if (previous is { } last)
         {
-            if (!FrameInfo.IsNext(last.Number, frame.Number))
-                throw Fault(frame.Number > last.Number
-                    ? $"Пропуск кадров. Ожидался кадр №{last.Number + 1}, получен №{frame.Number}."
-                    : $"Нарушена последовательность кадров. После №{last.Number} получен №{frame.Number}.");
+            long missing = FrameGap.Missing(last.Number, frame.Number);
+            if (missing > 0)
+            {
+                // Both the missing shots and the resumed frame must fit in the PLC's 16 slots.
+                if (!allowGap || missing >= InspectionRun.MaxPendingFrames
+                    || last.DeviceTimestamp == 0 || frame.DeviceTimestamp <= last.DeviceTimestamp)
+                    throw Fault(frame.Number > last.Number
+                        ? $"Пропуск кадров. Ожидался кадр №{last.Number + 1}, получен №{frame.Number}."
+                        : $"Нарушена последовательность кадров. После №{last.Number} получен №{frame.Number}.");
+                gap = new(last, frame, (int)missing);
+            }
 
             // Some cameras leave TriggerIndex at zero (or a constant) when chunk data is disabled.
             if (frame.TriggerIndex != last.TriggerIndex)
                 triggerCounterActive = true;
-            if (triggerCounterActive && frame.TriggerIndex != unchecked(last.TriggerIndex + 1))
+            if (triggerCounterActive && unchecked(frame.TriggerIndex - last.TriggerIndex) != missing + 1)
                 throw Fault($"Нарушена последовательность триггеров. После №{last.TriggerIndex} получен №{frame.TriggerIndex} "
                     + $"в кадре №{frame.Number}.");
         }

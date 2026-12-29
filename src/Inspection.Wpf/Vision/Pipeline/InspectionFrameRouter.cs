@@ -1,12 +1,15 @@
 using System.Diagnostics;
 using System.Threading.Channels;
 using Inspection.Camera;
+using Inspection.Wpf.Equipment;
+using Inspection.Wpf.Logging;
 
 namespace Inspection.Wpf.Vision;
 
 internal readonly record struct InspectionFrame(CameraFrame Frame, bool Duplicate, long Photo)
 {
     public Func<Task>? VerifyBoundary { get; init; }
+    public FrameGap? Gap { get; init; }
 }
 
 internal readonly record struct PreviewBoundary(long Photos, long Received, long Missing, ulong Clock, long Unobserved)
@@ -29,6 +32,10 @@ internal sealed class InspectionFrameRouter
     private PreviewBoundary? pendingBoundary;
     private long EffectiveOffset => photoOffset + (pendingBoundary?.Missing ?? 0);
     private Func<Task>? verifyFirst;
+    private Func<Task<long>>? readRunningCount;
+    private bool hasProductionFrame;
+    private int reserved;
+    private readonly Queue<FrameGap> recentGaps = new();
     private FrameInfo? lastReceived;
     private bool freeRunning;
     private bool synchronized;
@@ -40,11 +47,12 @@ internal sealed class InspectionFrameRouter
         get { lock (gate) return received; }
     }
 
-    // Received is always the real count. Only the PLC-facing position includes
-    // missed preview shots, and it can be rebased only at a confirmed pause.
+    // Keep the actual accepted frame count separate from the K7 position.
+    // Later frames reserve their IDs immediately. No result can cross a gap
+    // until the single FIFO consumer has verified it against the running PLC.
     public long PhotoPosition
     {
-        get { lock (gate) return received + (starting is null ? EffectiveOffset : photoOffset); }
+        get { lock (gate) return received + reserved + (starting is null ? EffectiveOffset : photoOffset); }
     }
 
     public void FailSynchronization(ChannelWriter<InspectionFrame> writer, Exception error)
@@ -64,6 +72,8 @@ internal sealed class InspectionFrameRouter
             lastPreview = null;
             stream = new(null);
             received = photoOffset = numberedGaps = 0;
+            recentGaps.Clear();
+            reserved = 0;
             pendingBoundary = null;
             verifyFirst = null;
             lastReceived = null;
@@ -139,7 +149,8 @@ internal sealed class InspectionFrameRouter
         + "Проверьте внешний триггер камеры и передачу кадров. Остановите и заново запустите получение изображений.");
 
     public async Task StartSynchronizedAsync(ChannelWriter<InspectionFrame> writer, long photos, Func<Task> releaseAndConfirm,
-        PreviewBoundary? boundary = null, Func<Task>? verifyBoundary = null)
+        PreviewBoundary? boundary = null, Func<Task>? verifyBoundary = null,
+        Func<Task<long>>? readRunningPhotos = null)
     {
         lock (gate)
         {
@@ -159,6 +170,8 @@ internal sealed class InspectionFrameRouter
             activeSince = Stopwatch.GetTimestamp();
             startError = null;
             starting = [];
+            readRunningCount = readRunningPhotos;
+            hasProductionFrame = false;
             synchronized = true;
             destination = writer;
         }
@@ -200,15 +213,51 @@ internal sealed class InspectionFrameRouter
         pendingBoundary = null;
     }
 
-    private static long Gap(ulong previous, ulong current)
+    // Called with gate held. Only a gap needs a callback allocation.
+    private Func<Task> ReserveGap(ChannelWriter<InspectionFrame> writer, FrameGap gap, Func<Task<long>> readPhotos)
     {
-        if (FrameInfo.IsNext(previous, current)) return 0;
-        // An implausible jump must not be used as evidence of lost preview frames.
-        if (current > previous) return (long)Math.Min(current - previous - 1, uint.MaxValue);
-        if (previous <= ushort.MaxValue && current is > 0 and <= ushort.MaxValue)
-            return (long)(ushort.MaxValue - previous + current - 1);
-        if (previous <= uint.MaxValue) return (long)(uint.MaxValue - previous + current);
-        return uint.MaxValue;
+        if (reserved + gap.Count >= InspectionRun.MaxPendingFrames)
+            throw new InvalidOperationException("Пропущенные фото не помещаются в очередь ПР205. Анализ остановлен.");
+        reserved += gap.Count;
+        recentGaps.Enqueue(gap);
+        if (recentGaps.Count > InspectionRun.MaxPendingFrames) recentGaps.Dequeue();
+        long resumedPhoto = received + EffectiveOffset + reserved;
+        return () => ConfirmGapAsync(writer, gap, resumedPhoto, readPhotos);
+    }
+
+    private async Task ConfirmGapAsync(ChannelWriter<InspectionFrame> writer, FrameGap gap, long photo,
+        Func<Task<long>> readPhotos)
+    {
+        long start = Stopwatch.GetTimestamp();
+        int matches = 0;
+        while (true)
+        {
+            long before = PhotoPosition;
+            long pulses = await readPhotos().ConfigureAwait(false);
+            lock (gate)
+            {
+                if (destination != writer || !synchronized || reserved < gap.Count)
+                    throw new CaptureMismatchException("Сеанс прерван до подтверждения пропущенных кадров. Качество не отправлено.");
+
+                long position = received + photoOffset + reserved;
+                // Do not wait for a stale target to be reached by the next cap.
+                // Two fresh snapshots must each agree throughout the whole read.
+                matches = before == position && pulses == position ? matches + 1 : 0;
+                if (pulses < before || position - (photo - gap.Count) >= InspectionRun.MaxPendingFrames
+                    || Stopwatch.GetElapsedTime(start).TotalMilliseconds > 150)
+                    throw new CaptureMismatchException($"После кадра №{gap.Before.Number} получен №{gap.After.Number}. "
+                        + $"Не подтверждена компенсация фото №{photo - gap.Count}–{photo - 1}. "
+                        + $"Импульсов К7 — {pulses}, расчётный номер фото — {position}. Анализ остановлен.");
+                if (matches == 2)
+                {
+                    photoOffset += gap.Count;
+                    numberedGaps -= gap.Count;
+                    reserved -= gap.Count;
+                    return;
+                }
+            }
+            if (matches == 0) await Task.Delay(5).ConfigureAwait(false);
+        }
     }
 
     private bool MatchesBoundary(FrameInfo? previous, FrameInfo current)
@@ -216,7 +265,7 @@ internal sealed class InspectionFrameRouter
         if (pendingBoundary is not { } paused) return true;
         if (paused.Clock != 0 && current.DeviceTimestamp <= paused.Clock) return false;
         // Only the very first image after an unobserved preview tail can have
-        // a bounded gap. All later images use the normal strict sequence check.
+        // a bounded gap without a preceding production frame.
         if (!paused.HasUnobservedTail || verifyFirst == null || previous == null) return true;
         if (numberedGaps > paused.Missing) return false;
         uint triggers = unchecked(current.TriggerIndex - previous.TriggerIndex);
@@ -227,11 +276,18 @@ internal sealed class InspectionFrameRouter
     {
         lock (gate)
         {
+            foreach (var skipped in recentGaps)
+            {
+                if (!frame.Triggered || !skipped.Contains(frame.Info)) continue;
+                SystemLog.Warning("Контроль качества", $"Запоздавший кадр №{frame.Info.Number} из пропущенного диапазона. "
+                    + "Повторный результат не отправляется.");
+                return true;
+            }
             bool distinct = stream.ObserveDistinct(frame.Info);
             var previous = lastReceived;
             if (distinct)
             {
-                if (previous != null) numberedGaps += Gap(previous.Number, frame.Info.Number);
+                if (previous != null) numberedGaps += FrameGap.Missing(previous.Number, frame.Info.Number);
                 received++;
                 lastReceived = frame.Info;
             }
@@ -251,14 +307,20 @@ internal sealed class InspectionFrameRouter
             try
             {
                 sequence ??= new FrameSequenceMonitor(lastPreview);
-                bool duplicate = !distinct || sequence.IsDuplicateOrThrow(frame.Info);
-                var item = new InspectionFrame(frame, duplicate, received + EffectiveOffset)
+                FrameGap? gap = null;
+                bool allowGap = synchronized && starting == null && hasProductionFrame && readRunningCount != null;
+                bool duplicate = !distinct || sequence.IsDuplicateOrThrow(frame.Info, allowGap, out gap);
+                var verify = gap != null ? ReserveGap(destination, gap, readRunningCount!)
+                    : duplicate ? null : verifyFirst;
+                var item = new InspectionFrame(frame, duplicate, received + EffectiveOffset + reserved)
                 {
-                    VerifyBoundary = duplicate ? null : verifyFirst
+                    VerifyBoundary = verify,
+                    Gap = gap
                 };
                 if (!duplicate)
                 {
                     verifyFirst = null;
+                    hasProductionFrame = true;
                     if (starting is null) CommitBoundary();
                 }
                 if (starting is not null)
@@ -308,6 +370,9 @@ internal sealed class InspectionFrameRouter
                 foreach (var item in starting) item.Frame.Storage?.Dispose();
             starting = null;
             synchronized = false;
+            readRunningCount = null;
+            reserved = 0;
+            hasProductionFrame = false;
             lastPreview = null;
         }
     }

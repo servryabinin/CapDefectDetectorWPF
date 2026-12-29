@@ -738,12 +738,14 @@ public sealed class Pr205CaptureTests
     // Echo FC06 and emulate consecutive FC03 registers on loopback only.
     internal static async Task ServeAsync(TcpListener listener, ConcurrentQueue<(int, int)> writes, CancellationToken token,
         bool breakAfterCapture = false, bool ignoreTestMode = false, Task? holdAck = null, (int, int)? rejectWrite = null,
-        Func<Task>? disconnectBeforeQualityReply = null, Func<int, int, Pr205Start>? startup = null, int? rejectRead = null)
+        Func<Task>? disconnectBeforeQualityReply = null, Func<int, int, Pr205Start>? startup = null, int? rejectRead = null,
+        Func<ushort, ushort>? qualityRead = null)
     {
         using var socket = await listener.AcceptTcpClientAsync(token);
         var stream = socket.GetStream();
         var frame = new byte[12];
         byte trackingStatus = 0;
+        ushort quality = 0;
         int capture = 0, analysis = 0;
         Pr205Start state = new(StartPhase.Idle, TrackingFault.None, 0, 0);
         while (await stream.ReadAsync(frame.AsMemory(0, 1), token) != 0)
@@ -773,6 +775,7 @@ public sealed class Pr205CaptureTests
                     trackingStatus = value == 1 ? (byte)5 : (byte)0;
                 if (address == 16700) capture = value;
                 if (address == 16400) analysis = value;
+                if (address == 16465) quality = (ushort)value;
                 await stream.WriteAsync(frame, token);
                 if (breakAfterCapture && address == 16700)
                     return;
@@ -785,6 +788,12 @@ public sealed class Pr205CaptureTests
                 frame.AsSpan(0, 8).CopyTo(response);
                 response[5] = (byte)(3 + 2 * count);
                 response[8] = (byte)(2 * count);
+                if (address == 16465 && qualityRead != null)
+                {
+                    Assert.Equal(1, count);
+                    quality = qualityRead(quality);
+                    BinaryPrimitives.WriteUInt16BigEndian(response.AsSpan(9), quality);
+                }
                 if (address is >= 16718 and <= 16725 || address == rejectRead)
                 {
                     if (count != 1 || address % 2 != 0 || address == rejectRead)

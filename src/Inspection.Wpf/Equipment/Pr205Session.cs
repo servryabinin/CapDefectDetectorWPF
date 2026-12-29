@@ -117,6 +117,7 @@ internal sealed class Pr205Session : IAsyncDisposable
     private Link Current => link ?? throw new InvalidOperationException("ПР205 не подключён.");
 
     public Task<long> ReadCapturePhotosAsync() => Current.ReadCapturePhotosAsync();
+    public Task<long> ReadRunningPhotosAsync() => Current.ReadRunningPhotosAsync();
     public void WatchCapture(CaptureAlignment alignment) => Current.WatchCapture(alignment);
     public Task<ushort> ReadStartSkippedAsync() => Current.ReadStartWordAsync(m => m.StartSkippedRegister);
 
@@ -328,6 +329,15 @@ internal sealed class Pr205Session : IAsyncDisposable
             ExchangeAsync(token => capture!.ReadAsync(client, configuration.Registers.CapturePhotosRegister, ControlLog, token),
                 requireCapture: true);
 
+        public Task<long> ReadRunningPhotosAsync() => ExchangeAsync(async token =>
+        {
+            var map = configuration.Registers;
+            var phase = await client.ReadWordAsync(map.StartPhaseRegister, QualityLog, token).ConfigureAwait(false);
+            if (phase != (ushort)StartPhase.Running || capture!.Alignment?.Fault != null)
+                throw new CaptureMismatchException("ПР205 не подтвердил режим анализа при проверке пропуска кадров.");
+            return await capture.ReadAsync(client, map.CapturePhotosRegister, QualityLog, token).ConfigureAwait(false);
+        }, requireCapture: true);
+
         public Task WriteRegisterAsync(ushort register, ushort value, bool requireCapture = false, string source = ControlLog) =>
             ExchangeAsync(async token =>
             {
@@ -343,6 +353,22 @@ internal sealed class Pr205Session : IAsyncDisposable
                 return value;
             }, requireCapture);
 
+        // A Modbus echo alone does not mean the PLC has processed the previous
+        // word. During a recovery burst wait for its own reset, never write zero.
+        private async Task WaitForResetAsync(ushort register, ushort? expected, CancellationToken token)
+        {
+            long start = Environment.TickCount64;
+            while (true)
+            {
+                ushort value = await client.ReadWordAsync(register, QualityLog, token).ConfigureAwait(false);
+                if (Environment.TickCount64 - start > 100 || (value != 0 && expected != null && value != expected))
+                    throw new CaptureMismatchException($"ПР205 не подтвердил сброс регистра {register} при компенсации. "
+                        + $"Прочитано {value}. Новые результаты не отправляются.");
+                if (value == 0) return;
+                await Task.Delay(2, token).ConfigureAwait(false);
+            }
+        }
+
         // A missing FC06 echo is ambiguous. Never replay it. If the socket is
         // unusable, verify the live run before the next write, still under io.
         public async Task WriteQualityAsync(ushort register, PhotoQuality quality)
@@ -353,6 +379,8 @@ internal sealed class Pr205Session : IAsyncDisposable
             {
                 // Check after taking the command lock, including for results already queued
                 // when the monitor latched a mismatch. Never retry an in-flight FC06.
+                if (quality.FirstAfterGap)
+                    await WaitForResetAsync(register, null, token).ConfigureAwait(false);
                 if (capture?.Alignment is { Phase: StartPhase.Running, Fault: { } reason })
                     throw new CaptureMismatchException(reason);
                 try
@@ -387,6 +415,8 @@ internal sealed class Pr205Session : IAsyncDisposable
                         throw;
                     }
                 }
+                if (failure == null && quality.WaitForReset)
+                    await WaitForResetAsync(register, word, token).ConfigureAwait(false);
                 return word;
             }, requireCapture: true).ConfigureAwait(false);
             if (failure != null)

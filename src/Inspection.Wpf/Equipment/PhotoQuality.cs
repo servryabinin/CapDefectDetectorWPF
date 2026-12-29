@@ -13,6 +13,10 @@ internal enum QualityCode : ushort
 // The PLC matches these bits against its 16 live slots. Never retry a write.
 internal readonly record struct PhotoQuality(long Photo, QualityCode Code)
 {
+    // Local transfer policy only. These flags never enter the Modbus word.
+    public bool FirstAfterGap { get; init; }
+    public bool WaitForReset { get; init; }
+
     public ushort Encode()
     {
         if (Photo <= 0 || !Enum.IsDefined(Code))

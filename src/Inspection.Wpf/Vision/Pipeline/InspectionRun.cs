@@ -67,13 +67,36 @@ internal sealed class InspectionRun : IAsyncDisposable
     {
         try
         {
-            long lastArrival = 0;
+            long lastArrival = 0, lastRecoveryReset = 0;
             await foreach (var item in input.Reader.ReadAllAsync())
             {
                 var (frame, duplicate, photo) = item;
                 using var owner = frame.Storage;
                 if (item.VerifyBoundary is { } verify)
                     await verify().ConfigureAwait(false);
+                // The gap and its following image share one FIFO entry. No later
+                // frame can overtake any of these writes, even for damaged images.
+                if (item.Gap is { } gap)
+                {
+                    long first = photo - gap.Count;
+                    var current = Counts;
+                    Volatile.Write(ref counts, current with { MissedFrames = current.MissedFrames + gap.Count });
+                    SystemLog.Warning("Контроль качества", $"Пропущено кадров — {gap.Count}. После кадра №{gap.Before.Number} "
+                        + $"получен №{gap.After.Number}. Счётчик К7 подтверждён. Фото ПР205 №{first}–{photo - 1} без проверки и сдува.");
+                    for (long missing = first; missing < photo; missing++)
+                    {
+                        var skippedPhoto = new PhotoQuality(missing, QualityCode.Unchecked)
+                        {
+                            FirstAfterGap = missing == first, WaitForReset = true
+                        };
+                        await SendAsync(skippedPhoto, reportQuality, $"Фото №{missing}").ConfigureAwait(false);
+                    }
+                    SystemLog.Info("ПР205 · качество", $"Для фото №{first}–{photo - 1} передан код 3. "
+                        + $"Анализ продолжается с фото №{photo}, кадр камеры №{gap.After.Number}.");
+                }
+                // Keep the handshake for frames already waiting while we wrote the
+                // burst. Switch back to the normal path once capture catches up.
+                bool waitForReset = item.Gap != null || frame.ReceivedAt <= lastRecoveryReset;
                 var info = frame.Info;
                 double interval = lastArrival == 0 ? 0 : Stopwatch.GetElapsedTime(lastArrival, frame.ReceivedAt).TotalMilliseconds;
                 lastArrival = frame.ReceivedAt;
@@ -83,7 +106,10 @@ internal sealed class InspectionRun : IAsyncDisposable
                 if (info.LostPackets != 0)
                 {
                     if (!duplicate)
-                        await SendAsync(new(photo, QualityCode.Unchecked), reportQuality, id).ConfigureAwait(false);
+                    {
+                        await SendAsync(new(photo, QualityCode.Unchecked) { WaitForReset = waitForReset }, reportQuality, id).ConfigureAwait(false);
+                        if (waitForReset) lastRecoveryReset = Stopwatch.GetTimestamp();
+                    }
                     SystemLog.Warning("Контроль качества", $"{id}. Неполный кадр. Потеряно пакетов: {info.LostPackets}. "
                         + (duplicate ? "Дубликат без повторной отправки." : "Без проверки и сдува."));
                     archive.Enqueue(frame, id, ImageCategory.Incomplete, archiveOptions(), []);
@@ -117,7 +143,8 @@ internal sealed class InspectionRun : IAsyncDisposable
                 {
                     var code = uncheckedOnly ? QualityCode.Unchecked : good ? QualityCode.Good : QualityCode.Bad;
                     var write = Stopwatch.StartNew();
-                    await SendAsync(new(photo, code), reportQuality, id).ConfigureAwait(false);
+                    await SendAsync(new(photo, code) { WaitForReset = waitForReset }, reportQuality, id).ConfigureAwait(false);
+                    if (waitForReset) lastRecoveryReset = Stopwatch.GetTimestamp();
                     write.Stop();
                     double total = Stopwatch.GetElapsedTime(frame.ReceivedAt).TotalMilliseconds;
                     if (queued >= 50 || total >= 100 || waiting >= 4)
@@ -185,6 +212,11 @@ internal sealed class InspectionRun : IAsyncDisposable
     private static async Task SendAsync(PhotoQuality quality, Func<PhotoQuality, Task> send, string id)
     {
         try { await send(quality).ConfigureAwait(false); }
+        catch (Exception ex) when (quality.WaitForReset && ex is not CaptureMismatchException)
+        {
+            throw new CaptureMismatchException($"{id}. Не удалось подтвердить передачу качества при компенсации пропуска. "
+                + $"Повторной записи не будет. Анализ остановлен. {ex.Message}");
+        }
         catch (Exception ex) when (ex is not CaptureMismatchException)
         {
             // A missing echo does not tell us whether the PLC consumed the word.
