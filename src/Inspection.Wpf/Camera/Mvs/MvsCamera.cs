@@ -5,7 +5,7 @@ using MvCameraControl;
 
 namespace Inspection.Camera.Mvs;
 
-internal sealed class MvsCamera(IDevice device, CameraInfo info, Action<IDevice> close) : ICamera, IPooledCapture
+internal sealed class MvsCamera(IDevice device, CameraInfo info, Action<IDevice> close) : ICamera, IPooledCapture, IPreviewBoundary
 {
     private readonly PixelPool buffers = new();
     private readonly MvsDiagnostics diagnostics = new(device);
@@ -275,12 +275,29 @@ internal sealed class MvsCamera(IDevice device, CameraInfo info, Action<IDevice>
 
     public CameraFrame? Grab(bool includePreview) => Grab(includePreview, 200);
 
-    public CameraFrame? GrabPooled()
+    public ulong? ReadPreviewBoundary()
+    {
+        var parameters = device.Parameters;
+        Check(parameters.GetEnumValue("TriggerMode", out var mode), "Проверка внешнего триггера");
+        if (mode.CurEnumEntry.Symbolic != "On")
+            throw new InvalidOperationException("Для синхронизации включите внешний триггер камеры.");
+
+        // Do not clear the SDK queue: every delivered preview frame must be counted.
+        Check(device.StreamGrabber.GetValidImageNum(out uint ready), "Проверка очереди кадров MVS");
+        if (ready != 0) return null;
+        if (parameters.SetCommandValue("GevTimestampControlLatch") != MvError.MV_OK
+            || parameters.GetIntValue("GevTimestampValue", out var clock) != MvError.MV_OK
+            || clock.CurValue <= 0)
+            return 0;
+        return (ulong)clock.CurValue;
+    }
+
+    public CameraFrame? GrabPooled(uint timeoutMs)
     {
         // Only the capture worker queries the SDK. No concurrent access during shutdown.
         diagnostics.Poll();
         long started = Stopwatch.GetTimestamp();
-        var frame = Grab(true, 200, reuse: true);
+        var frame = Grab(true, timeoutMs, reuse: true);
         diagnostics.Observe(frame, started);
         return frame;
     }

@@ -120,6 +120,112 @@ public sealed class InspectionFrameTests
     }
 
     [Fact]
+    public async Task RebaseSurvivesAnalysisRestartButNotNewCapture()
+    {
+        router.TryRouteToInspection(Frame(65534, triggered: true));
+        router.TryRouteToInspection(Frame(1, triggered: true)); // missing 65535
+        var pause = await router.DrainPreviewAsync(3, TimeSpan.FromSeconds(1), _ => Task.FromResult(0UL));
+        await Assert.ThrowsAsync<TimeoutException>(() => router.StartSynchronizedAsync(queue.Writer, 3,
+            () => Task.FromException(new TimeoutException()), pause));
+        Assert.Equal(2, router.PhotoPosition);
+        await router.StartSynchronizedAsync(queue.Writer, 3, () => Task.CompletedTask, pause);
+        Assert.True(router.TryRouteToInspection(Frame(2, triggered: true)));
+        Assert.True(queue.Reader.TryRead(out var a));
+        Assert.Equal(4, a.Photo);
+        Assert.Null(a.VerifyBoundary);
+        router.Stop();
+        Assert.Null(await router.DrainPreviewAsync(4, TimeSpan.Zero));
+        await router.StartSynchronizedAsync(queue.Writer, 4, () => Task.CompletedTask);
+        Assert.True(router.TryRouteToInspection(Frame(3, triggered: true)));
+        Assert.True(queue.Reader.TryRead(out var b));
+        Assert.Equal(5, b.Photo);
+        Assert.Equal(4, router.Received);
+        router.Stop();
+        router.ResetStream();
+        Assert.Equal(0, router.PhotoPosition);
+        Assert.Equal(0, router.Received);
+    }
+
+    [Theory]
+    [InlineData(11, 21, 11)] // captured before the timestamp latch
+    [InlineData(13, 30, 13)] // one more frame lost AFTER the pause
+    [InlineData(12, 30, 14)] // trigger counter skipped an extra pulse
+    public async Task AmbiguousFirstFrameNeverEntersFifo(int number, int timestamp, int trigger)
+    {
+        router.TryRouteToInspection(Frame(10, 10, triggered: true));
+        var pause = await router.DrainPreviewAsync(2, TimeSpan.FromSeconds(1), _ => Task.FromResult(22UL));
+        await router.StartSynchronizedAsync(queue.Writer, 2, () => Task.CompletedTask, pause, () => Task.CompletedTask);
+        var shot = Frame((ulong)number, (uint)trigger, triggered: true);
+        Assert.False(router.TryRouteToInspection(shot with { Info = shot.Info with { DeviceTimestamp = (ulong)timestamp } }));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => queue.Reader.Completion.WaitAsync(TimeSpan.FromSeconds(1)));
+        Assert.False(queue.Reader.TryRead(out _));
+    }
+
+    [Fact]
+    public async Task FirstFrameCanFollowAnEntirelyLostPreviewOnlyWithConfirmedClock()
+    {
+        var pause = await router.DrainPreviewAsync(2, TimeSpan.FromSeconds(1), _ => Task.FromResult(20UL));
+        await router.StartSynchronizedAsync(queue.Writer, 2, () => Task.CompletedTask, pause, () => Task.CompletedTask);
+        router.Stop(); // no frame yet, the next run must obtain a fresh boundary
+        Assert.Equal(0, router.PhotoPosition);
+        pause = await router.DrainPreviewAsync(2, TimeSpan.FromSeconds(1), _ => Task.FromResult(21UL));
+        await router.StartSynchronizedAsync(queue.Writer, 2, () => Task.CompletedTask, pause, () => Task.CompletedTask);
+        Assert.True(router.TryRouteToInspection(Frame(12, triggered: true)));
+        Assert.True(queue.Reader.TryRead(out var result));
+        Assert.Equal(3, result.Photo);
+        Assert.NotNull(result.VerifyBoundary);
+        Assert.Equal(1, router.Received);
+        Assert.Equal(3, router.PhotoPosition);
+        Assert.True(router.TryRouteToInspection(Frame(14, triggered: true)));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => queue.Reader.Completion.WaitAsync(TimeSpan.FromSeconds(1)));
+    }
+
+    [Fact]
+    public async Task LateInFlightImageRemovesDeficitWithoutApplyingAnOffset()
+    {
+        router.TryRouteToInspection(Frame(20, triggered: true));
+        var pause = await router.DrainPreviewAsync(2, TimeSpan.FromSeconds(1), _ =>
+        {
+            router.TryRouteToInspection(Frame(21, triggered: true));
+            return Task.FromResult(32UL);
+        });
+        Assert.Null(pause);
+        await router.StartSynchronizedAsync(queue.Writer, 2, () => Task.CompletedTask, pause, () => Task.CompletedTask);
+        Assert.True(router.TryRouteToInspection(Frame(22, triggered: true)));
+        Assert.True(queue.Reader.TryRead(out var result));
+        Assert.Equal(3, result.Photo);
+        Assert.Null(result.VerifyBoundary);
+        Assert.Equal(router.Received, router.PhotoPosition);
+    }
+
+    [Fact]
+    public async Task TailNeedsCameraClockAndPauseMustRemainStable()
+    {
+        router.TryRouteToInspection(Frame(10, triggered: true));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            router.DrainPreviewAsync(2, TimeSpan.FromSeconds(1), _ => Task.FromResult(0UL)));
+        var pause = await router.DrainPreviewAsync(2, TimeSpan.FromSeconds(1), _ => Task.FromResult(22UL));
+        Assert.False(router.TryRouteToInspection(Frame(11, triggered: true)));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => router.StartSynchronizedAsync(queue.Writer,
+            2, () => Task.CompletedTask, pause, () => Task.CompletedTask));
+        Assert.Null(await router.DrainPreviewAsync(2, TimeSpan.Zero));
+        Assert.False(queue.Reader.TryRead(out _));
+    }
+
+    [Fact]
+    public async Task LostPreviewNeverMasksMissingFirstProductionFrame()
+    {
+        router.TryRouteToInspection(Frame(10, triggered: true));
+        router.TryRouteToInspection(Frame(12, triggered: true));
+        var boundary = await router.DrainPreviewAsync(3, TimeSpan.FromSeconds(1), _ => Task.FromResult(0UL));
+        await router.StartSynchronizedAsync(queue.Writer, 3, () => Task.CompletedTask, boundary);
+        router.TryRouteToInspection(Frame(14, triggered: true));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => queue.Reader.Completion.WaitAsync(TimeSpan.FromSeconds(1)));
+        Assert.Contains("№13", error.Message);
+        Assert.False(queue.Reader.TryRead(out _));
+    }
+
+    [Fact]
     public async Task FirstAnalysisFrameIsCheckedAgainstLastPreview()
     {
         router.TryRouteToInspection(Frame(100, triggered: true));
@@ -320,8 +426,10 @@ public sealed class InspectionFrameTests
         }
     }
 
-    internal sealed class WaitingCamera : ICamera, ICameraProvider
+    internal sealed class WaitingCamera : ICamera, ICameraProvider, IPreviewBoundary
     {
+        public ulong Clock { get; init; }
+        public ulong? ReadPreviewBoundary() => Clock;
         public TaskCompletionSource Waiting { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public AutoResetEvent Deliver { get; } = new(false);
         public CameraInfo Info { get; } = new("test", "camera", "1", "test", "");

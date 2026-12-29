@@ -564,6 +564,8 @@ public sealed class Pr205CaptureTests
     [InlineData("fault")]
     [InlineData("wrap")]
     [InlineData("missing")]
+    [InlineData("lost-preview")]
+    [InlineData("lost-wrap")]
     public async Task StartOnMovingLine(string scenario)
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
@@ -575,9 +577,11 @@ public sealed class Pr205CaptureTests
         var queue = Channel.CreateBounded<InspectionFrame>(16);
         static CameraFrame Shot(ulong n) => new(new(n, 1, 1, "Bgr24", n, 0, (uint)n, 0), default, null) { Triggered = true };
         int polls = 0;
-        int preview = scenario switch { "wrap" => 65535, "extra" => 0, _ => 1 };
+        bool wrap = scenario is "wrap" or "lost-wrap";
+        int lost = scenario is "lost-preview" or "lost-wrap" ? 2 : 0;
+        int preview = wrap ? 65535 : scenario == "extra" ? 0 : 1 + lost;
         int atPause = scenario == "extra" ? 0 : preview + 1;
-        ulong first = scenario == "wrap" ? 65537UL : 103UL;
+        ulong first = wrap ? 65537UL : 103UL;
         var paused = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var server = ServeAsync(listener, writes, token, rejectRead: scenario == "missing" ? 16722 : null, startup: (capture, analysis) =>
         {
@@ -608,11 +612,12 @@ public sealed class Pr205CaptureTests
             await camera.StartAsync();
             await equipment.SetCaptureActiveAsync(true);
             writes.Clear();
-            if (scenario == "wrap")
-                for (ulong n = 1; n < first - 2; n++)
+            ulong early = first - 2 - (ulong)lost;
+            if (wrap)
+                for (ulong n = 1; n < early; n++)
                     router.TryRouteToInspection(Shot(n));
-            Assert.False(router.TryRouteToInspection(Shot(first - 2)));
-            Assert.False(router.TryRouteToInspection(Shot(first - 2))); // duplicate
+            Assert.False(router.TryRouteToInspection(Shot(early)));
+            Assert.False(router.TryRouteToInspection(Shot(early))); // duplicate
             bool closing = false;
             var start = equipment.StartAnalysisAsync(router, queue.Writer, () => closing);
             if (scenario is not ("old" or "extra" or "missing"))
@@ -623,15 +628,19 @@ public sealed class Pr205CaptureTests
                 closing = scenario == "aborted";
                 Assert.False(router.TryRouteToInspection(Shot(first - 1)));
             }
-            if (scenario is "normal" or "wrap")
+            if (scenario is "normal" or "wrap" or "lost-preview" or "lost-wrap")
             {
                 var result = await start.WaitAsync(token);
+                Assert.Equal(atPause + 2 - lost, router.Received);
+                Assert.Equal(atPause + 2, router.PhotoPosition);
                 Assert.Equal(1, result!.Skipped);
                 Assert.Equal(atPause, result.Photos);
-                Assert.True(router.TryRouteToInspection(Shot(first + 2)));
                 for (ulong n = first; n <= first + 2; n++)
                 {
+                    if (n == first + 2) Assert.True(router.TryRouteToInspection(Shot(n)));
                     var item = await queue.Reader.ReadAsync(token);
+                    Assert.Equal(lost > 0 && n == first, item.VerifyBoundary != null);
+                    if (item.VerifyBoundary != null) await item.VerifyBoundary();
                     Assert.Equal(n, item.Frame.Info.Number);
                     Assert.Equal(atPause + 1 + (long)(n - first), item.Photo);
                     await equipment.SendQualitySignalAsync(new(item.Photo, n != first + 1 ? QualityCode.Good : QualityCode.Bad));
@@ -655,6 +664,70 @@ public sealed class Pr205CaptureTests
                 Assert.False(router.TryRouteToInspection(Shot(106)));
                 Assert.False(queue.Reader.TryRead(out _));
             }
+            await equipment.SetCaptureActiveAsync(false);
+            await camera.StopAsync();
+        }
+        finally { temp.Delete(recursive: true); }
+        await server.WaitAsync(token);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TailLossRequiresFreshPlcAgreementBeforeAnyQuality(bool missedFirstProductionShot)
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var token = timeout.Token;
+        var writes = new ConcurrentQueue<(int Address, int Value)>();
+        var router = new InspectionFrameRouter();
+        const int size = InspectionFrameTests.CapSize;
+        var good = InspectionFrameTests.CapPixels();
+        var bad = new byte[size * size * 3];
+        CameraFrame Shot(ulong n) => new(new(n, size, size, "Bgr24", n * 10, 0, (uint)n, 0),
+            default, n == 102 ? bad : good) { Triggered = true };
+        var server = ServeAsync(listener, writes, token, startup: (capture, analysis) =>
+        {
+            if (capture == 2) return new(analysis == 0 ? StartPhase.Paused : StartPhase.Armed, TrackingFault.None, 100, 0);
+            if (analysis == 0) return new(StartPhase.Preview, TrackingFault.None, 100, 0);
+            foreach (ulong n in new ulong[] { 101, 102, 102, 103 })
+                Assert.True(router.TryRouteToInspection(Shot(n)));
+            return new(StartPhase.Running, TrackingFault.None, missedFirstProductionShot ? 104 : 103, 0);
+        });
+        var temp = Directory.CreateTempSubdirectory("preview-loss-");
+        try
+        {
+            using var device = new InspectionFrameTests.WaitingCamera { Clock = 1000 };
+            var camera = new CameraSession(device);
+            await using var equipment = new EquipmentSession(camera, Path.Combine(temp.FullName, "Settings", "config.json"));
+            await equipment.OpenControllerAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port);
+            await camera.ConnectAsync(device.Info);
+            await camera.StartAsync();
+            await equipment.SetCaptureActiveAsync(true, router);
+            for (ulong n = 1; n <= 98; n++) Assert.False(router.TryRouteToInspection(Shot(n)));
+            await using var archive = new ImageArchive(temp.FullName);
+            var run = new InspectionRun(new() { CapType = CapType.Dark }, () => new(), () => [DefectType.Ovality],
+                archive, () => new(SaveBad: false, SaveDuplicate: false),
+                equipment.SendQualitySignalAsync, new(), (_, _) => { });
+            writes.Clear();
+            await equipment.StartAnalysisAsync(router, run.Input, () => false).WaitAsync(token);
+            Assert.Equal(101, router.Received);
+            Assert.Equal(103, router.PhotoPosition);
+            if (missedFirstProductionShot)
+            {
+                await Assert.ThrowsAsync<CaptureMismatchException>(() => run.DisposeAsync().AsTask().WaitAsync(token));
+                Assert.DoesNotContain(writes, w => w.Address == 16465);
+            }
+            else
+            {
+                await run.DisposeAsync();
+                Assert.Equal([(16700, 2), (16400, 1), (16700, 1),
+                    (16465, 32768 + 4*101 + 1), (16465, 32768 + 4*102 + 2), (16465, 32768 + 4*103 + 1)],
+                    writes.ToArray());
+            }
+            router.Stop();
+            await equipment.StopAnalysisAsync();
             await equipment.SetCaptureActiveAsync(false);
             await camera.StopAsync();
         }

@@ -316,7 +316,7 @@ internal sealed class EquipmentSession : IAsyncDisposable
         }
         await Controller.WriteRegisterAsync(checked((ushort)map.CaptureActiveRegister), active ? (ushort)1 : (ushort)0);
         if (active && router is not null)
-            Controller.WatchCapture(new CaptureAlignment(() => router.Received));
+            Controller.WatchCapture(new CaptureAlignment(() => router.PhotoPosition));
         SystemLog.Info("ПР205", $"Захват изображений {(active ? "разрешён" : "отключён")} (регистр {map.CaptureActiveRegister})");
     }
 
@@ -345,7 +345,9 @@ internal sealed class EquipmentSession : IAsyncDisposable
             await Controller.WriteLiveAsync(map.CaptureActiveRegister, 2, testMode: false).ConfigureAwait(false);
             await Controller.WaitForPhaseAsync(StartPhase.Paused).ConfigureAwait(false);
             long photos = await Controller.ReadCapturePhotosAsync().ConfigureAwait(false);
-            await router.DrainPreviewAsync(photos, TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+            var boundary = await router.DrainPreviewAsync(photos, TimeSpan.FromSeconds(2),
+                Camera.WaitForPreviewBoundaryAsync).ConfigureAwait(false);
+            long previewFrames = router.Received;
             CheckSession();
             await Controller.WriteLiveAsync(map.StartRecognizeProcessingRegister, 1, testMode: false).ConfigureAwait(false);
             await Controller.WaitForPhaseAsync(StartPhase.Armed).ConfigureAwait(false);
@@ -359,10 +361,14 @@ internal sealed class EquipmentSession : IAsyncDisposable
                 await Controller.WaitForPhaseAsync(StartPhase.Running).ConfigureAwait(false);
                 skipped = await Controller.ReadStartSkippedAsync().ConfigureAwait(false);
                 CheckSession();
-            }).ConfigureAwait(false);
-            Controller.WatchCapture(new CaptureAlignment(() => router.Received, error => router.FailSynchronization(writer, error)));
+            }, boundary, () => VerifyFirstPhotoAsync(router)).ConfigureAwait(false);
+            Controller.WatchCapture(new CaptureAlignment(() => router.PhotoPosition,
+                error => router.FailSynchronization(writer, error), photos - previewFrames));
+            if (boundary is { } paused)
+                SystemLog.Warning("ПР205 · синхронизация", $"До анализа недополучено кадров — {paused.Missing}. "
+                    + $"Следующий рабочий номер фото — {photos + 1}. За пропуски качество не отправляется.");
             SystemLog.Info("ПР205", $"Запуск подтверждён за {Stopwatch.GetElapsedTime(start).TotalMilliseconds:F1} мс. "
-                + $"До анализа импульсов и уникальных кадров — {photos}. Пропущено при запуске — {skipped}.");
+                + $"До анализа импульсов — {photos}, уникальных кадров — {previewFrames}. Пропущено при запуске — {skipped}.");
             return new(StartPhase.Running, TrackingFault.None, photos, skipped);
         }
         catch (Exception failure)
@@ -384,6 +390,24 @@ internal sealed class EquipmentSession : IAsyncDisposable
                 }
             }
             throw;
+        }
+    }
+
+    // Only the FIFO consumer calls this, before any result of the run. A missing
+    // last preview frame can conceal a gap at the first production trigger.
+    private async Task VerifyFirstPhotoAsync(InspectionFrameRouter router)
+    {
+        long start = Stopwatch.GetTimestamp();
+        while (true)
+        {
+            long position = router.PhotoPosition;
+            long pulses = await Controller.ReadCapturePhotosAsync().ConfigureAwait(false);
+            if (pulses == position) return;
+            if (pulses < position || Stopwatch.GetElapsedTime(start).TotalMilliseconds >= 80)
+                throw new CaptureMismatchException($"Не подтверждён первый кадр анализа. Импульсов ПР205 — {pulses}, "
+                    + $"ожидаемый номер фото по кадрам — {position}. Качество не отправлено. Проверьте синхронизацию линии.");
+            // A later shot may already be in transit. Compare FRESH counts again.
+            await Task.Delay(5).ConfigureAwait(false);
         }
     }
 

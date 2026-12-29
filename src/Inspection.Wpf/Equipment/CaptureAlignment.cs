@@ -6,7 +6,8 @@ internal sealed class CaptureMismatchException(string message) : Exception(messa
 
 // One instance per preview or synchronized run. Only the monitor connection
 // advances the comparison. The quality worker reads the latched fault only.
-internal sealed class CaptureAlignment(Func<long> readFrames, Action<CaptureMismatchException>? stopAnalysis = null)
+internal sealed class CaptureAlignment(Func<long> readFrames, Action<CaptureMismatchException>? stopAnalysis = null,
+    long previewLoss = 0)
 {
     private const int DeliveryGraceMs = 300;
     private const int RequiredSamples = 5;
@@ -22,7 +23,7 @@ internal sealed class CaptureAlignment(Func<long> readFrames, Action<CaptureMism
 
     public long Frames => readFrames();
     public StartPhase Phase => stopAnalysis is null ? StartPhase.Preview : StartPhase.Running;
-    public CaptureAlignment Preview() => new(readFrames);
+    public CaptureAlignment Preview() => new(readFrames, previewLoss: previewLoss);
     public string? Fault => fault;
 
     // Vary the confirmation intervals so we don't always sample just after K7.
@@ -64,8 +65,9 @@ internal sealed class CaptureAlignment(Func<long> readFrames, Action<CaptureMism
         if (samples < RequiredSamples || nowMs - firstMismatch < DeliveryGraceMs) return;
 
         string reason = sign > 0 ? "Кадров меньше, чем импульсов К7." : "Кадров больше, чем импульсов К7.";
-        string details = $"{reason} ПР205 выдал {photos} импульсов, получено {after} уникальных кадров "
-            + $"(до чтения регистра — {before}). Расхождение в {samples} проверках за {nowMs - firstMismatch} мс.";
+        string correction = previewLoss == 0 ? "" : $" Учтено пропусков до анализа — {previewLoss}.";
+        string details = $"{reason} ПР205 выдал {photos} импульсов, получено {after - previewLoss} уникальных кадров "
+            + $"(до чтения регистра — {before - previewLoss}).{correction} Расхождение в {samples} проверках за {nowMs - firstMismatch} мс.";
         if (stopAnalysis is null)
         {
             // Preview has no quality output. Startup will independently drain and verify it.

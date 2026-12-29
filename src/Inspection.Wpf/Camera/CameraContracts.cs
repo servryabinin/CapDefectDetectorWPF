@@ -41,7 +41,14 @@ public interface ICamera : IDisposable
 // Only CameraSession consumes this borrowed stream. Public ICamera.Grab stays owned.
 internal interface IPooledCapture
 {
-    CameraFrame? GrabPooled();
+    CameraFrame? GrabPooled(uint timeoutMs);
+}
+
+// Called only by the grab worker after a complete empty read during the K7 pause.
+// null: another frame is pending. Zero: no device clock available.
+internal interface IPreviewBoundary
+{
+    ulong? ReadPreviewBoundary();
 }
 
 public interface ICameraProvider

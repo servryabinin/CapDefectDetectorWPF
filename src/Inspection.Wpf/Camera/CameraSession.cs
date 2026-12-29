@@ -15,6 +15,16 @@ public sealed class CameraSession(ICameraProvider provider)
     private readonly object previewGate = new();
     private CameraFrame? latestPreview;
     private TaskCompletionSource? firstPreview;
+    private TaskCompletionSource<ulong>? previewBoundary;
+
+    internal async Task<ulong> WaitForPreviewBoundaryAsync(CancellationToken token)
+    {
+        var request = new TaskCompletionSource<ulong>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (Interlocked.CompareExchange(ref previewBoundary, request, null) != null)
+            throw new InvalidOperationException("Проверка кадров предпросмотра уже выполняется.");
+        try { return await request.Task.WaitAsync(token).ConfigureAwait(false); }
+        finally { Interlocked.CompareExchange(ref previewBoundary, null, request); }
+    }
 
     // Internal subscribers retain queued frames before returning. Public subscribers
     // and single-shot editors continue to receive independent snapshots.
@@ -304,9 +314,25 @@ public sealed class CameraSession(ICameraProvider provider)
         {
             while (!token.IsCancellationRequested)
             {
-                var frame = device is IPooledCapture source ? source.GrabPooled() : device.Grab(includePreview: true);
+                // Only an empty read STARTED after the pause can confirm the boundary.
+                // All earlier conversions and subscriber callbacks have finished here.
+                var request = Volatile.Read(ref previewBoundary);
+                var frame = device is IPooledCapture source
+                    ? source.GrabPooled(request is null ? 200u : 40u)
+                    : device.Grab(includePreview: true);
                 if (frame is null)
+                {
+                    if (request is { Task.IsCompleted: false } && request == Volatile.Read(ref previewBoundary))
+                    {
+                        try
+                        {
+                            ulong? boundary = device is IPreviewBoundary sensor ? sensor.ReadPreviewBoundary() : 0UL;
+                            if (boundary.HasValue) request.TrySetResult(boundary.Value);
+                        }
+                        catch (Exception ex) { request.TrySetException(ex); }
+                    }
                     continue;
+                }
 
                 using var owner = frame.Storage;
                 if (frame.PreviewBgr24 is not null)
@@ -320,6 +346,8 @@ public sealed class CameraSession(ICameraProvider provider)
         }
         finally
         {
+            Volatile.Read(ref previewBoundary)?.TrySetException(
+                new InvalidOperationException("Захват остановлен во время проверки кадров предпросмотра."));
             device.Stop();
         }
     }

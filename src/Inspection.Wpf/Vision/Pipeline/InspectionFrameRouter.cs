@@ -4,7 +4,15 @@ using Inspection.Camera;
 
 namespace Inspection.Wpf.Vision;
 
-internal readonly record struct InspectionFrame(CameraFrame Frame, bool Duplicate, long Photo);
+internal readonly record struct InspectionFrame(CameraFrame Frame, bool Duplicate, long Photo)
+{
+    public Func<Task>? VerifyBoundary { get; init; }
+}
+
+internal readonly record struct PreviewBoundary(long Photos, long Received, long Missing, ulong Clock, long Unobserved)
+{
+    public bool HasUnobservedTail => Unobserved > 0;
+}
 
 // The capture thread never waits for the PLC, image processing or the UI.
 internal sealed class InspectionFrameRouter
@@ -16,6 +24,11 @@ internal sealed class InspectionFrameRouter
     private long activeSince;
     private FrameSequenceMonitor stream = new(null);
     private long received;
+    private long photoOffset;
+    private long numberedGaps;
+    private PreviewBoundary? pendingBoundary;
+    private long EffectiveOffset => photoOffset + (pendingBoundary?.Missing ?? 0);
+    private Func<Task>? verifyFirst;
     private FrameInfo? lastReceived;
     private bool freeRunning;
     private bool synchronized;
@@ -25,6 +38,13 @@ internal sealed class InspectionFrameRouter
     public long Received
     {
         get { lock (gate) return received; }
+    }
+
+    // Received is always the real count. Only the PLC-facing position includes
+    // missed preview shots, and it can be rebased only at a confirmed pause.
+    public long PhotoPosition
+    {
+        get { lock (gate) return received + (starting is null ? EffectiveOffset : photoOffset); }
     }
 
     public void FailSynchronization(ChannelWriter<InspectionFrame> writer, Exception error)
@@ -43,7 +63,9 @@ internal sealed class InspectionFrameRouter
         {
             lastPreview = null;
             stream = new(null);
-            received = 0;
+            received = photoOffset = numberedGaps = 0;
+            pendingBoundary = null;
+            verifyFirst = null;
             lastReceived = null;
             freeRunning = false;
         }
@@ -59,21 +81,56 @@ internal sealed class InspectionFrameRouter
         }
     }
 
-    // The PLC holds K7 low. A preview frame may still be in the camera, on
-    // the network or being converted. Silence alone is not an acknowledgement.
-    public async Task DrainPreviewAsync(long photos, TimeSpan timeout)
+    // K7 is held low. Normal in-flight frames finish without changing the mapping.
+    // A deficit alone or a timeout is never proof that the SDK has drained.
+    public async Task<PreviewBoundary?> DrainPreviewAsync(long photos, TimeSpan timeout,
+        Func<CancellationToken, Task<ulong>>? waitForIdle = null)
     {
         long start = Stopwatch.GetTimestamp();
         while (true)
         {
             lock (gate)
             {
-                if (received == photos && !freeRunning)
-                    return;
-                if (freeRunning || received > photos || Stopwatch.GetElapsedTime(start) >= timeout)
+                if (freeRunning || received + photoOffset > photos || destination != null)
                     throw CounterMismatch(photos);
+                if (received + photoOffset == photos) return null;
+                if (Stopwatch.GetElapsedTime(start) >= timeout) throw CounterMismatch(photos);
             }
-            await Task.Delay(5).ConfigureAwait(false);
+            if (waitForIdle == null || Stopwatch.GetElapsedTime(start).TotalMilliseconds < 30)
+            {
+                await Task.Delay(5).ConfigureAwait(false);
+                continue;
+            }
+
+            var remaining = timeout - Stopwatch.GetElapsedTime(start);
+            if (remaining <= TimeSpan.Zero) continue;
+            using var deadline = new CancellationTokenSource(remaining);
+            ulong clock;
+            try { clock = await waitForIdle(deadline.Token).ConfigureAwait(false); }
+            catch (OperationCanceledException) when (deadline.IsCancellationRequested)
+            {
+                throw new InvalidOperationException("Не подтверждено завершение приёма кадров предпросмотра.");
+            }
+
+            lock (gate)
+            {
+                long missing = photos - received - photoOffset;
+                if (freeRunning || missing < 0 || destination != null) throw CounterMismatch(photos);
+                if (missing == 0) return null;
+                if (numberedGaps > missing)
+                    throw CounterMismatch(photos);
+
+                // A hole followed by a newer preview image is already behind us.
+                // A missing tail has no such witness. Require the device timestamp
+                // AND a fresh PLC comparison before accepting its first result.
+                long unobserved = missing - numberedGaps;
+                if (clock != 0 && lastReceived is { } last && (last.DeviceTimestamp == 0 || clock <= last.DeviceTimestamp))
+                    throw new InvalidOperationException("Метка времени камеры не подтверждает границу предпросмотра.");
+                if (unobserved > 0 && clock == 0)
+                    throw new InvalidOperationException("Не удалось отделить последние кадры предпросмотра. "
+                        + "Камера не подтвердила метку времени. Перезапустите получение изображений.");
+                return new PreviewBoundary(photos, received, missing, clock, unobserved);
+            }
         }
     }
 
@@ -81,13 +138,24 @@ internal sealed class InspectionFrameRouter
         $"Не удалось синхронизировать захват. Импульсов ПР205 за сеанс — {photos}, уникальных кадров — {received}. "
         + "Проверьте внешний триггер камеры и передачу кадров. Остановите и заново запустите получение изображений.");
 
-    public async Task StartSynchronizedAsync(ChannelWriter<InspectionFrame> writer, long photos, Func<Task> releaseAndConfirm)
+    public async Task StartSynchronizedAsync(ChannelWriter<InspectionFrame> writer, long photos, Func<Task> releaseAndConfirm,
+        PreviewBoundary? boundary = null, Func<Task>? verifyBoundary = null)
     {
         lock (gate)
         {
-            if (received != photos || freeRunning)
+            if (freeRunning || destination != null) throw CounterMismatch(photos);
+            if (boundary is { } paused)
+            {
+                if (paused.Photos != photos || paused.Received != received || paused.Missing <= 0
+                    || received + photoOffset + paused.Missing != photos
+                    || (paused.HasUnobservedTail && (verifyBoundary is null || paused.Clock == 0)))
+                    throw CounterMismatch(photos);
+                pendingBoundary = paused;
+                verifyFirst = verifyBoundary;
+            }
+            else if (received + photoOffset != photos)
                 throw CounterMismatch(photos);
-            sequence = new FrameSequenceMonitor(lastReceived);
+            sequence = new FrameSequenceMonitor(boundary is { HasUnobservedTail: true } ? null : lastReceived);
             activeSince = Stopwatch.GetTimestamp();
             startError = null;
             starting = [];
@@ -105,6 +173,7 @@ internal sealed class InspectionFrameRouter
                     throw startError;
                 if (destination != writer || starting is null)
                     throw new InvalidOperationException("Запуск анализа отменён.");
+                if (pendingBoundary != null && starting.Exists(item => !item.Duplicate)) CommitBoundary();
                 while (starting.Count != 0)
                 {
                     if (!writer.TryWrite(starting[0]))
@@ -121,18 +190,54 @@ internal sealed class InspectionFrameRouter
         }
     }
 
+    // Never carry a provisional rebase into a retry after a failed handshake
+    // or after stopping while still waiting for the first production shot.
+    private void CommitBoundary()
+    {
+        if (pendingBoundary is null) return;
+        photoOffset = EffectiveOffset;
+        numberedGaps = 0;
+        pendingBoundary = null;
+    }
+
+    private static long Gap(ulong previous, ulong current)
+    {
+        if (FrameInfo.IsNext(previous, current)) return 0;
+        // An implausible jump must not be used as evidence of lost preview frames.
+        if (current > previous) return (long)Math.Min(current - previous - 1, uint.MaxValue);
+        if (previous <= ushort.MaxValue && current is > 0 and <= ushort.MaxValue)
+            return (long)(ushort.MaxValue - previous + current - 1);
+        if (previous <= uint.MaxValue) return (long)(uint.MaxValue - previous + current);
+        return uint.MaxValue;
+    }
+
+    private bool MatchesBoundary(FrameInfo? previous, FrameInfo current)
+    {
+        if (pendingBoundary is not { } paused) return true;
+        if (paused.Clock != 0 && current.DeviceTimestamp <= paused.Clock) return false;
+        // Only the very first image after an unobserved preview tail can have
+        // a bounded gap. All later images use the normal strict sequence check.
+        if (!paused.HasUnobservedTail || verifyFirst == null || previous == null) return true;
+        if (numberedGaps > paused.Missing) return false;
+        uint triggers = unchecked(current.TriggerIndex - previous.TriggerIndex);
+        return triggers <= paused.Unobserved + 1;
+    }
+
     public bool TryRouteToInspection(CameraFrame frame)
     {
         lock (gate)
         {
             bool distinct = stream.ObserveDistinct(frame.Info);
+            var previous = lastReceived;
             if (distinct)
             {
+                if (previous != null) numberedGaps += Gap(previous.Number, frame.Info.Number);
                 received++;
                 lastReceived = frame.Info;
             }
             freeRunning |= !frame.Triggered;
-            if (destination is not null && synchronized && (frame.ReceivedAt < activeSince || !frame.Triggered))
+            if (destination is not null && synchronized && (frame.ReceivedAt < activeSince || !frame.Triggered
+                || (distinct && !MatchesBoundary(previous, frame.Info))))
             {
                 Fail(new InvalidOperationException("Кадр вне согласованного запуска ПР205. Проверьте внешний триггер камеры."));
                 return false;
@@ -146,10 +251,16 @@ internal sealed class InspectionFrameRouter
             try
             {
                 sequence ??= new FrameSequenceMonitor(lastPreview);
-                // Preview was drained at received == capture_photos. Do not use
-                // FrameNum as the PLC ID: MVS may start at any number or wrap.
                 bool duplicate = !distinct || sequence.IsDuplicateOrThrow(frame.Info);
-                var item = new InspectionFrame(frame, duplicate, received);
+                var item = new InspectionFrame(frame, duplicate, received + EffectiveOffset)
+                {
+                    VerifyBoundary = duplicate ? null : verifyFirst
+                };
+                if (!duplicate)
+                {
+                    verifyFirst = null;
+                    if (starting is null) CommitBoundary();
+                }
                 if (starting is not null)
                 {
                     if (starting.Count >= InspectionRun.MaxPendingFrames)
@@ -191,6 +302,8 @@ internal sealed class InspectionFrameRouter
         {
             destination = null;
             sequence = null;
+            pendingBoundary = null;
+            verifyFirst = null;
             if (starting is not null)
                 foreach (var item in starting) item.Frame.Storage?.Dispose();
             starting = null;

@@ -68,9 +68,12 @@ internal sealed class InspectionRun : IAsyncDisposable
         try
         {
             long lastArrival = 0;
-            await foreach (var (frame, duplicate, photo) in input.Reader.ReadAllAsync())
+            await foreach (var item in input.Reader.ReadAllAsync())
             {
+                var (frame, duplicate, photo) = item;
                 using var owner = frame.Storage;
+                if (item.VerifyBoundary is { } verify)
+                    await verify().ConfigureAwait(false);
                 var info = frame.Info;
                 double interval = lastArrival == 0 ? 0 : Stopwatch.GetElapsedTime(lastArrival, frame.ReceivedAt).TotalMilliseconds;
                 lastArrival = frame.ReceivedAt;
