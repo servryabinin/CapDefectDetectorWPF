@@ -49,6 +49,7 @@ public sealed class FrameGapRecoveryTests
 
     [Theory]
     [InlineData("normal")]
+    [InlineData("obloy")]
     [InlineData("wrap")]
     [InlineData("damaged")]
     [InlineData("stuck-before")]
@@ -108,7 +109,8 @@ public sealed class FrameGapRecoveryTests
                 Assert.False(router.TryRouteToInspection(Shot((ulong)(100 + n), (ulong)n)));
             await using var archive = new ImageArchive(temp.FullName);
             var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            var run = new InspectionRun(new() { CapType = CapType.Dark }, () => new(), () => [DefectType.Ovality],
+            var run = new InspectionRun(new() { CapType = CapType.Dark }, () => new(),
+                () => scenario == "obloy" ? [DefectType.Obloy] : [DefectType.Ovality],
                 archive, () => new(SaveBad: false, SaveDuplicate: false),
                 async q =>
                 {
@@ -119,6 +121,12 @@ public sealed class FrameGapRecoveryTests
             writes.Clear();
             var good = InspectionFrameTests.CapPixels();
             var bad = new byte[Size * Size * 3];
+            if (scenario == "obloy")
+            {
+                bad = InspectionFrameTests.CapPixels();
+                for (int y = Size / 2 - 9; y <= Size / 2 + 9; y++)
+                    Array.Fill(bad, (byte)5, (y * Size + Size / 2 + 90) * 3, 30 * 3);
+            }
             // Camera numbers do not equal photo IDs. TriggerIndex is disabled.
             CameraFrame Image(int index, byte[]? pixels = null) =>
                 Shot((ulong)(offset + 100 + index), (ulong)(offset + index), pixels: pixels);
@@ -133,9 +141,10 @@ public sealed class FrameGapRecoveryTests
             Assert.Empty(writes);
             release.SetResult();
 
-            if (scenario is "normal" or "wrap" or "damaged")
+            if (scenario is "normal" or "obloy" or "wrap" or "damaged")
             {
                 await run.DisposeAsync();
+                if (scenario == "obloy") Assert.Equal(1, run.Counts.Obloy);
                 Assert.Equal([(16465, ok9), (16465, combined), (16465, ok13)], writes.ToArray());
                 Assert.Equal([ok9, ok9, combined, combined, ok13, ok13], reads.ToArray());
                 Assert.True(runningReads >= 3);

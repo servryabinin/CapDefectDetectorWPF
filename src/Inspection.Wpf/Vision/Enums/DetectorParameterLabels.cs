@@ -38,13 +38,23 @@ public static class DetectorParameterLabels
 
     public enum ObloyParameter
     {
-        [Description("Смещение от контура крышки")] ContourOffset,
-        [Description("Фильтрация шумов")] NoiseThreshold,
+        [Description("Допуск подгонки по контуру, пикс.")] FitTolerance,
+        [Description("Захват внутрь, пикс.")] InnerMargin,
+        [Description("Ширина поиска снаружи, пикс.")] ContourOffset,
+        [Description("Допуск края, пикс.")] EdgeTolerance,
+        [Description("Разрыв у обода, пикс.")] ConnectionGap,
+        [Description("Радиус сглаживания, пикс.")] BlurRadius,
+        [Description("Порог контраста, %")] ThresholdPercent,
+        [Description("Усиление цвета, ×")] ColorGain,
+        [Description("Контраст бликов")] GlintContrast,
+        [Description("Фильтр шума, пикс.²")] NoiseThreshold,
         [Description("Тип морфологии")] MorphType,
         [Description("Размер ядра")] KernelSize,
         [Description("Форма ядра")] MorphShape,
         [Description("Количество итераций")] MorphIterations,
-        [Description("Минимальный размер облоя")] MinimumArea
+        [Description("Мин. площадь облоя, пикс.²")] MinimumArea,
+        [Description("Мин. высота от обода, пикс.")] MinimumHeight,
+        [Description("Мин. длина по дуге, пикс.")] MinimumArc
     }
 
     public enum UnderfillParameter
@@ -78,13 +88,23 @@ public static class DetectorParameterLabels
     public static string PaintMaximumBrightness => Description(PaintParameter.MaximumBrightness);
     public static string PaintMinimumArea => Description(PaintParameter.MinimumArea);
     public static string PaintWhiteThreshold => Description(PaintParameter.WhiteThreshold);
+    public static string ObloyFitTolerance => Description(ObloyParameter.FitTolerance);
+    public static string ObloyInnerMargin => Description(ObloyParameter.InnerMargin);
     public static string ObloyContourOffset => Description(ObloyParameter.ContourOffset);
+    public static string ObloyEdgeTolerance => Description(ObloyParameter.EdgeTolerance);
+    public static string ObloyConnectionGap => Description(ObloyParameter.ConnectionGap);
+    public static string ObloyBlurRadius => Description(ObloyParameter.BlurRadius);
+    public static string ObloyThresholdPercent => Description(ObloyParameter.ThresholdPercent);
+    public static string ObloyColorGain => Description(ObloyParameter.ColorGain);
+    public static string ObloyGlintContrast => Description(ObloyParameter.GlintContrast);
     public static string ObloyNoiseThreshold => Description(ObloyParameter.NoiseThreshold);
     public static string ObloyMorphType => Description(ObloyParameter.MorphType);
     public static string ObloyKernelSize => Description(ObloyParameter.KernelSize);
     public static string ObloyMorphShape => Description(ObloyParameter.MorphShape);
     public static string ObloyMorphIterations => Description(ObloyParameter.MorphIterations);
     public static string ObloyMinimumArea => Description(ObloyParameter.MinimumArea);
+    public static string ObloyMinimumHeight => Description(ObloyParameter.MinimumHeight);
+    public static string ObloyMinimumArc => Description(ObloyParameter.MinimumArc);
     public static string UnderfillCorrectionIntensity => Description(UnderfillParameter.CorrectionIntensity);
     public static string UnderfillCapType => Description(UnderfillParameter.CapType);
     public static string UnderfillContrast => Description(UnderfillParameter.Contrast);

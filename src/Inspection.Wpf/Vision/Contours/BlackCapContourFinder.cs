@@ -15,6 +15,9 @@ internal sealed class BlackCapContourFinder(DarkContourSettings settings) : CapC
         {
             Contour = analysis.Outline,
             Mask = analysis.Mask.Clone(),
+            Rim = analysis.Rim,
+            BeltHoles = analysis.BeltHoles,
+            HoleRadius = analysis.HoleRadius,
             Clipped = analysis.Clipped
         };
     }
@@ -160,7 +163,7 @@ internal sealed class BlackCapContourFinder(DarkContourSettings settings) : CapC
     }
 
     // Блики на облое могут смещать обод наружу. Уточняем положение по нескольким направлениям.
-    private static (RotatedRect rim, double support)? FitRim(GraySamples s, RotatedRect insert, DarkContourSettings cfg, int? colorThreshold)
+    internal static (RotatedRect rim, double support)? FitRim(GraySamples s, RotatedRect insert, DarkContourSettings cfg, int? colorThreshold)
     {
         var c = insert.Center;
         double r = Radius(insert);

@@ -13,7 +13,7 @@ public sealed class DetectorStudioTests
     [InlineData(DefectType.Ovality, 3, 1)]
     [InlineData(DefectType.Inclusion, 6, 12)]
     [InlineData(DefectType.Paint, 6, 6)]
-    [InlineData(DefectType.Obloy, 8, 7)]
+    [InlineData(DefectType.Obloy, 8, 17)]
     [InlineData(DefectType.Underfill, 6, 8)]
     public void StudioShowsEveryStepAndMatchesInspection(DefectType type, int stageCount, int fieldCount)
     {

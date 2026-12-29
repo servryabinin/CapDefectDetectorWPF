@@ -86,19 +86,29 @@ internal static class DetectorParameters
             ],
             DefectType.Obloy =>
             [
+                new(DetectorStage.CapContour, "Контур из рецепта"),
+                new(DetectorStage.FlashRim, "Опорный эллипс",
+                    Number(ObloyFitTolerance, () => Obloy().FitTolerance, v => Obloy().FitTolerance = v, 0.5m, 20, 0.5m)),
                 new(DetectorStage.FlashBand, "Зона поиска облоя",
-                    Number(ObloyContourOffset, () => Obloy().CapFlashOffset, v => Obloy().CapFlashOffset = v, 1, 100, 1)),
-                new(DetectorStage.Silhouette, "Маска крышки"),
-                new(DetectorStage.FlashRegion, "Предполагаемый облой"),
-                new(DetectorStage.NoiseFilter, "Фильтрация шума",
-                    Number(ObloyNoiseThreshold, () => Obloy().NoiseContourArea, v => Obloy().NoiseContourArea = v, 1, 1000, 1)),
-                new(DetectorStage.Morphology, "Морфология",
+                    Number(ObloyInnerMargin, () => Obloy().InnerMargin, v => Obloy().InnerMargin = v, 0, 30, 1),
+                    Number(ObloyContourOffset, () => Obloy().CapFlashOffset, v => Obloy().CapFlashOffset = v, 1, 100, 1),
+                    Number(ObloyEdgeTolerance, () => Obloy().EdgeTolerance, v => Obloy().EdgeTolerance = v, 0, 20, 0.5m),
+                    Number(ObloyConnectionGap, () => Obloy().ConnectionGap, v => Obloy().ConnectionGap = v, 0, 20, 0.5m)),
+                new(DetectorStage.Silhouette, "Маска материала",
+                    Number(ObloyBlurRadius, () => Obloy().BlurRadius, v => Obloy().BlurRadius = v, 0, 10, 1),
+                    Number(ObloyThresholdPercent, () => Obloy().ThresholdPercent, v => Obloy().ThresholdPercent = v, 1, 100, 1),
+                    Number(ObloyColorGain, () => Obloy().ColorGain, v => Obloy().ColorGain = v, 0, 5, 0.1m),
+                    Number(ObloyGlintContrast, () => Obloy().GlintContrast, v => Obloy().GlintContrast = v, 1, 255, 1)),
+                new(DetectorStage.FlashRegion, "Выступы за ободом",
                     Choice(ObloyMorphType, () => Obloy().MorphType, v => Obloy().MorphType = v),
                     Number(ObloyKernelSize, () => Obloy().KernelSize, v => Obloy().KernelSize = v, 1, 11, 2),
                     Choice(ObloyMorphShape, () => Obloy().MorphShape, v => Obloy().MorphShape = v),
                     Number(ObloyMorphIterations, () => Obloy().MorphIterations, v => Obloy().MorphIterations = v, 1, 50, 1)),
-                new(DetectorStage.FlashContours, "Отбор по площади",
-                    Number(ObloyMinimumArea, () => Obloy().MinAreaObloy, v => Obloy().MinAreaObloy = v, 1, 10000, 1))
+                new(DetectorStage.FlashContours, "Отбор участков облоя",
+                    Number(ObloyNoiseThreshold, () => Obloy().NoiseContourArea, v => Obloy().NoiseContourArea = v, 1, 1000, 1),
+                    Number(ObloyMinimumArea, () => Obloy().MinAreaObloy, v => Obloy().MinAreaObloy = v, 1, 10000, 1),
+                    Number(ObloyMinimumHeight, () => Obloy().MinHeight, v => Obloy().MinHeight = v, 0, 120, 0.5m),
+                    Number(ObloyMinimumArc, () => Obloy().MinArcLength, v => Obloy().MinArcLength = v, 0, 1000, 1))
             ],
             DefectType.Underfill =>
             [

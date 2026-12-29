@@ -1,4 +1,5 @@
 using Inspection.Wpf.Vision.Contours;
+using Inspection.Wpf.Vision.Contours.Helpers;
 using OpenCvSharp;
 using System.Diagnostics;
 
@@ -47,7 +48,7 @@ internal static class InspectionProcessor
                 DefectType.Ovality => Ovality(points, settings.Ovality, marks, preview, image),
                 DefectType.Inclusion => Inclusion(gray, points, settings.Inclusion, marks, preview, image),
                 DefectType.Paint => Paint(image, points, settings.Paint, marks, preview),
-                DefectType.Obloy => Obloy(image, points, contour.Mask, settings.Obloy, marks, preview),
+                DefectType.Obloy => Obloy(image, contour, recipe.CapType, settings.Obloy, marks, preview),
                 DefectType.Underfill => Underfill(image, points, settings.Underfill, marks, preview, underfillSkipped),
                 _ => throw new ArgumentOutOfRangeException(nameof(enabled))
             };
@@ -127,40 +128,44 @@ internal static class InspectionProcessor
         return found.Length > 0;
     }
 
-    private static bool Obloy(Mat image, Point[] contour, Mat blur, ObloyDefectSettings settings,
+    private static bool Obloy(Mat image, CapContourResult cap, CapType type, ObloyDefectSettings settings,
         List<ImageMark> marks, DetectorPreview? preview)
     {
-        using var detector = new CapObloyDefectUtils(settings);
-        var center = detector.ComputeCenter(contour);
-        var radius = detector.ComputeRadius(contour, center);
-        var inner = Circle(center, radius + 3);
-        var outer = Circle(center, radius + 3 + settings.CapFlashOffset);
-        var blue = new Scalar(255, 0, 0);
-        var searchZone = new ImageMark(outer, blue, 2, Filled: true, Opacity: 0.48, Holes: [inner]);
-        var capEdge = new ImageMark(inner, blue, 1);
-        marks.Add(searchZone);
-        marks.Add(capEdge);
+        var detector = new CapObloyDefectUtils(settings);
+        using var material = new Mat();
+        using var search = new Mat();
+        var (rim, mode, recovered) = detector.BuildMasks(image, type, cap, material, search);
         if (preview != null)
         {
-            using var zone = ImageDrawingService.Draw(image, [searchZone, capEdge]);
-            preview(DetectorStage.FlashBand, zone, $"Ширина зоны  ·  {settings.CapFlashOffset:G} пикс.");
+            using var outline = ImageDrawingService.DrawContour(image, cap.Contour!);
+            preview(DetectorStage.CapContour, outline, cap.Clipped ? "Контур обрезан" : "Основной контур крышки");
+            using var fit = ImageDrawingService.Draw(image, [new(ImageDrawingService.Ellipse(rim), Scalar.Yellow)]);
+            string source = recovered ? "Проверьте контур рецепта" : cap.Rim.HasValue ? "По вставке" : "По контуру";
+            preview(DetectorStage.FlashRim, fit, $"{source}  ·  {rim.Size.Width:F1} × {rim.Size.Height:F1} пикс.");
+            Point[] Edge(double offset) => ImageDrawingService.Ellipse(CapObloyDefectUtils.Offset(rim, offset));
+            using var zone = ImageDrawingService.Draw(image, [
+                new(Edge(detector.OuterDistance), Scalar.DodgerBlue, 1, Filled: true, Opacity: .35, Holes: [Edge(settings.EdgeTolerance)]),
+                new(Edge(settings.EdgeTolerance), Scalar.Yellow, 1),
+                new(Edge(-settings.InnerMargin), Scalar.LimeGreen, 1)]);
+            preview(DetectorStage.FlashBand, zone, $"От {settings.EdgeTolerance:G} до {detector.OuterDistance:G} пикс. за ободом");
         }
-        using var mask = new Mat(image.Size(), MatType.CV_8UC1, Scalar.Black);
-        detector.CreateCapMask(mask, image, center, radius);
-        preview?.Invoke(DetectorStage.Silhouette, blur, $"Площадь силуэта  ·  {Cv2.CountNonZero(blur):N0} пикс.²");
-        using var masked = detector.ApplyCapMask(mask, blur);
-        preview?.Invoke(DetectorStage.FlashRegion, masked, $"В зоне поиска  ·  {Cv2.CountNonZero(masked):N0} пикс.²");
-        using var filtered = detector.FilterNoise(masked);
-        preview?.Invoke(DetectorStage.NoiseFilter, filtered, $"После фильтрации  ·  {Cv2.CountNonZero(filtered):N0} пикс.²");
-        using var morph = detector.ApplyMorphology(filtered);
-        preview?.Invoke(DetectorStage.Morphology, morph, $"{settings.MorphType}  ·  ядро {settings.KernelSize} × {settings.KernelSize}  ·  итераций {settings.MorphIterations}");
-        var valid = detector.Analyze(morph);
-        bool defect = detector.HasFlash(valid);
-        if (defect)
-            marks.AddRange(valid.Select(points => new ImageMark(points, Scalar.Red)));
+        preview?.Invoke(DetectorStage.Silhouette, material, $"{mode}  ·  {Cv2.CountNonZero(material):N0} пикс.²");
+        using var candidates = new Mat();
+        detector.Extract(material, search, rim, candidates);
+        preview?.Invoke(DetectorStage.FlashRegion, candidates, $"За допуском  ·  {Cv2.CountNonZero(candidates):N0} пикс.²");
+        var found = detector.Analyze(candidates, rim);
+        foreach (var item in found)
+            marks.Add(new(item.Points.Length > 1 ? item.Points : ImageDrawingService.Rectangle(Cv2.BoundingRect(item.Points)), Scalar.Red));
         if (preview != null)
-            PreviewContours(preview, DetectorStage.FlashContours, morph, valid);
-        return defect;
+        {
+            using var overlay = candidates.CvtColor(ColorConversionCodes.GRAY2BGR);
+            foreach (var item in found)
+                Cv2.Polylines(overlay, [item.Points], true, Scalar.Red, 2, LineTypes.AntiAlias);
+            var largest = found.Count > 0 ? found.MaxBy(item => item.Area) : default;
+            preview(DetectorStage.FlashContours, overlay, found.Count == 0 ? "Подходящих участков нет" :
+                $"Найдено {found.Count}  ·  Макс. {largest.Area} пикс.²  ·  высота {largest.Height:F1}  ·  дуга {largest.Length:F1} пикс.");
+        }
+        return found.Count != 0;
     }
 
     private static void PreviewContours(DetectorPreview preview, DetectorStage step, Mat mask,
@@ -220,11 +225,6 @@ internal static class InspectionProcessor
         return defect;
     }
 
-    private static Point[] Circle(Point center, double radius)
-    {
-        int r = Math.Max(1, (int)Math.Round(radius));
-        return Cv2.Ellipse2Poly(center, new Size(r, r), 0, 0, 360, 5);
-    }
 
     public static void Validate(DefectSettings settings, IReadOnlyList<DefectType>? detectors = null)
     {
@@ -251,8 +251,16 @@ internal static class InspectionProcessor
         if (Includes(DefectType.Obloy) && (settings.Obloy is not { } obloy ||
             obloy.KernelSize is < 1 or > 11 || obloy.MorphIterations is < 1 or > 50 ||
             !Enum.IsDefined(obloy.MorphType) || !Enum.IsDefined(obloy.MorphShape) ||
-            !(obloy.NoiseContourArea > 0 && obloy.CapFlashOffset >= 1 && obloy.MinAreaObloy > 0)))
-            throw new ArgumentException("Проверьте размеры и параметры морфологии для облоя.");
+            !(obloy.FitTolerance is >= .5 and <= 20 && obloy.InnerMargin is >= 0 and <= 30 &&
+              obloy.CapFlashOffset is >= 1 and <= 100 && obloy.EdgeTolerance is >= 0 and <= 20 &&
+              obloy.ConnectionGap is >= 0 and <= 20 && obloy.BlurRadius is >= 0 and <= 10 &&
+              obloy.ColorGain is >= 0 and <= 5 && obloy.GlintContrast is >= 1 and <= 255 &&
+              obloy.ThresholdPercent is >= 1 and <= 100 && obloy.NoiseContourArea is >= 1 and <= 1000 &&
+              obloy.MinAreaObloy is >= 1 and <= 10000 && obloy.MinHeight is >= 0 and <= 120 &&
+              obloy.MinArcLength is >= 0 and <= 1000)))
+            throw new ArgumentException("Проверьте зону поиска, пороги и настройки морфологии для облоя.");
+        if (Includes(DefectType.Obloy) && settings.Obloy.MinHeight > settings.Obloy.EdgeTolerance + settings.Obloy.CapFlashOffset)
+            throw new ArgumentException("Минимальная высота облоя выходит за границу зоны поиска. Увеличьте ширину зоны или уменьшите высоту.");
 
         if (Includes(DefectType.Underfill) && (settings.Underfill is not { } underfill ||
             underfill.CapsColor == 0 || underfill.UnderfillRectWidth is < 1 or > 8192 ||
