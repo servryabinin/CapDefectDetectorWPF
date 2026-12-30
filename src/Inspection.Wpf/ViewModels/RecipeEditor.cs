@@ -27,7 +27,7 @@ internal sealed class RecipeEditor(CapRecipe current, RecipeAlgorithm algorithm,
         return titles.Select((title, i) => new StudioStep(title, fields.Where(x => x.Stage == i + 1).ToArray(),
             !dark && i == 0 ? "ColorSelection" : "StageParameter", (dark, i + 1) switch
             {
-                (true, 8) => "Адаптивный контур используется для облоя. Остальные проверки сохраняют прежнюю геометрию.",
+                (true, 8) => "Этот контур используют все включённые детекторы.",
                 (false, 5) => "Порог рассчитывается автоматически",
                 _ => null
             })).ToArray();

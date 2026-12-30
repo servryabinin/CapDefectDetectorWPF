@@ -61,7 +61,7 @@ internal sealed class RecipeParameters
         [
             new RecipeFlag("Адаптивный контур", 1, DarkEnabled, () => recipe.Dark.Adaptive,
                 v => { recipe.Dark = recipe.Dark with { Adaptive = v }; Changed(); },
-                "Оценивать границу по текущему кадру для просмотра и поиска облоя. Другие детекторы сохранят прежнюю геометрию."),
+                "Включено — адаптивный алгоритм, выключено — прежний. Все детекторы используют один контур крышки."),
             Number("Яркость разметки, ×", 1, 1, 5, .1m, s => s.Gain, (s,v) => s with { Gain = v },
                 "Яркость подложки при просмотре. На поиск контура не влияет."),
             Number("Радиус ядра, пикс.", 2, 0, 10, 1, s => s.BlurRadius, (s,v) => s with { BlurRadius = (int)v },

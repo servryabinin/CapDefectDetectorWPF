@@ -64,38 +64,45 @@ public sealed class BlackCapContourTests
     }
 
     [Fact]
-    public void StrictSupportIsRequiredOnlyWhenAdaptiveGeometryIsRequested()
+    public void StrictAdaptiveSupportAppliesToEveryDetectorEvenWithoutFlash()
     {
         using var image = new Mat(320, 320, MatType.CV_8UC3, InspectionFrameTests.CapPixels());
         Cv2.Rectangle(image, new Rect(100, 230, 120, 90), Scalar.All(6), -1);
         var recipe = new CapRecipe { CapType = CapType.Dark, Dark = new(Adaptive: true, MinSupportPercent: 100) };
         var settings = new DefectSettings();
-        Assert.NotNull(InspectionProcessor.TryInspect(image, recipe, settings, [DefectType.Ovality], _ => { }));
-        Assert.Null(InspectionProcessor.TryInspect(image, recipe, settings, [DefectType.Obloy], _ => { }));
-        Assert.Null(InspectionProcessor.TryInspect(image, recipe, settings,
-            [DefectType.Ovality, DefectType.Obloy], _ => { }));
+        DefectType[] all = [DefectType.Ovality, DefectType.Paint, DefectType.Inclusion, DefectType.Underfill, DefectType.Obloy];
+        foreach (var type in all)
+            Assert.Null(InspectionProcessor.TryInspect(image, recipe, settings, [type], _ => { }));
+        Assert.Null(InspectionProcessor.TryInspect(image, recipe, settings, all, _ => { }));
+        recipe.Dark = recipe.Dark with { Adaptive = false };
+        Assert.NotNull(InspectionProcessor.TryInspect(image, recipe, settings, all, _ => { }));
     }
 
-    [Fact]
-    public void AdaptiveContourDoesNotChangeTheOtherDetectorResultsOrInput()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AllDetectorsUseTheRecipeContourAndKeepTheSourceImage(bool adaptive)
     {
-        var recipe = new CapRecipe { CapType = CapType.Dark };
+        var recipe = new CapRecipe { CapType = CapType.Dark, Dark = new(Adaptive: adaptive) };
         var settings = new DefectSettings();
         using var image = new Mat(320, 320, MatType.CV_8UC3, InspectionFrameTests.CapPixels());
         Cv2.Rectangle(image, new Rect(250, 150, 25, 20), Scalar.All(5), -1);
         using var original = image.Clone();
         DefectType[] others = [DefectType.Ovality, DefectType.Paint, DefectType.Inclusion, DefectType.Underfill];
-        using var reference = new Mat();
-        var before = InspectionProcessor.Inspect(image, recipe, settings, others, m => m.CopyTo(reference));
-        recipe.Dark = recipe.Dark with { Adaptive = true };
-        var after = InspectionProcessor.Inspect(image, recipe, settings, others,
-            m => Assert.Equal(0, Cv2.Norm(reference, m, NormTypes.L2)));
-        Assert.Equal(before.ToArray(), after.ToArray());
+        using var recipeOutline = new Mat();
+        using var paintOutline = new Mat();
+        InspectionProcessor.PreviewContour(image, recipe, m => m.CopyTo(recipeOutline));
+        var withoutFlash = InspectionProcessor.Inspect(image, recipe, settings, others, _ => { });
         var single = InspectionProcessor.Inspect(image, recipe, settings, [DefectType.Obloy], _ => { });
         Assert.Equal([DefectType.Obloy], single);
-        var mixed = InspectionProcessor.Inspect(image, recipe, settings, [DefectType.Obloy, .. others], _ => { });
-        Assert.Contains(DefectType.Obloy, mixed);
-        Assert.Equal(before, mixed.Skip(1));
+        var mixed = InspectionProcessor.Inspect(image, recipe, settings, [DefectType.Obloy, .. others], _ => { },
+            (stage, frame, _) =>
+            {
+                if (stage == DetectorStage.CapContour) frame.CopyTo(paintOutline);
+            });
+        Assert.Equal(single.Concat(withoutFlash), mixed);
+        Assert.False(paintOutline.Empty());
+        Assert.Equal(0, Cv2.Norm(recipeOutline, paintOutline, NormTypes.L2));
         Assert.Equal(0, Cv2.Norm(original, image, NormTypes.L2));
     }
 

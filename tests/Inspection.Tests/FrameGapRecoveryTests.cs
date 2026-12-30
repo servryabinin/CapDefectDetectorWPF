@@ -16,6 +16,22 @@ public sealed class FrameGapRecoveryTests
     private static CameraFrame Shot(ulong number, ulong timestamp, uint trigger = 0, byte[]? pixels = null) =>
         new(new(number, Size, Size, "Bgr24", timestamp, 0, trigger, 0), default, pixels) { Triggered = true };
 
+    private static byte[] RibbedCapPixels()
+    {
+        var good = InspectionFrameTests.CapPixels();
+        // Недолив проверяет периодичность рифлений на стенке годной крышки.
+        double count = new UnderfillDefectSettings().CorrugationsCountForUnderFill;
+        for (int y = 0; y < Size; y++)
+        for (int x = 0; x < Size; x++)
+        {
+            int dx = x - Size / 2, dy = y - Size / 2;
+            if (dx * dx + dy * dy is < 80 * 80 or > 90 * 90) continue;
+            byte value = (byte)(10 + 5 * Math.Cos(count * Math.Atan2(dy, dx)));
+            Array.Fill(good, value, (y * Size + x) * 3, 3);
+        }
+        return good;
+    }
+
     [Fact]
     public void OrdinaryAndGapResultsUseDisjointWordsAcrossCounterWraps()
     {
@@ -51,6 +67,7 @@ public sealed class FrameGapRecoveryTests
     [InlineData("normal")]
     [InlineData("obloy")]
     [InlineData("adaptive")]
+    [InlineData("classic")]
     [InlineData("wrap")]
     [InlineData("damaged")]
     [InlineData("stuck-before")]
@@ -113,7 +130,8 @@ public sealed class FrameGapRecoveryTests
             var run = new InspectionRun(new() { CapType = CapType.Dark, Dark = new(Adaptive: scenario == "adaptive") }, () => new(),
                 () => scenario switch
                 {
-                    "adaptive" => [DefectType.Ovality, DefectType.Obloy],
+                    "adaptive" or "classic" => [DefectType.Ovality, DefectType.Inclusion, DefectType.Paint,
+                        DefectType.Obloy, DefectType.Underfill],
                     "obloy" => [DefectType.Obloy],
                     _ => [DefectType.Ovality]
                 },
@@ -125,11 +143,13 @@ public sealed class FrameGapRecoveryTests
                 }, new(), (_, _) => { });
             await equipment.StartAnalysisAsync(router, run.Input, () => false);
             writes.Clear();
-            var good = InspectionFrameTests.CapPixels();
+            bool allDetectors = scenario is "adaptive" or "classic";
+            var good = allDetectors ? RibbedCapPixels() : InspectionFrameTests.CapPixels();
             var bad = new byte[Size * Size * 3];
-            if (scenario is "obloy" or "adaptive")
+            bool flash = scenario == "obloy" || allDetectors;
+            if (flash)
             {
-                bad = InspectionFrameTests.CapPixels();
+                bad = (byte[])good.Clone();
                 for (int y = Size / 2 - 9; y <= Size / 2 + 9; y++)
                     Array.Fill(bad, (byte)5, (y * Size + Size / 2 + 90) * 3, 30 * 3);
             }
@@ -147,10 +167,11 @@ public sealed class FrameGapRecoveryTests
             Assert.Empty(writes);
             release.SetResult();
 
-            if (scenario is "normal" or "obloy" or "adaptive" or "wrap" or "damaged")
+            if (flash || scenario is "normal" or "wrap" or "damaged")
             {
                 await run.DisposeAsync();
-                if (scenario is "obloy" or "adaptive") Assert.Equal(1, run.Counts.Obloy);
+                if (flash) Assert.Equal(1, run.Counts.Obloy);
+                if (allDetectors) Assert.Equal((2, 1), (run.Counts.Good, run.Counts.Bad));
                 Assert.Equal([(16465, ok9), (16465, combined), (16465, ok13)], writes.ToArray());
                 Assert.Equal([ok9, ok9, combined, combined, ok13, ok13], reads.ToArray());
                 Assert.True(runningReads >= 3);

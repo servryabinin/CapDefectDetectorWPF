@@ -49,6 +49,27 @@ public sealed class RecipeTests
         Assert.Equal(9, edits);
     }
 
+    [Fact]
+    public void SwitchingAdaptiveContourPreservesDisabledSettings()
+    {
+        var recipe = new CapRecipe { CapType = CapType.Dark };
+        var fields = new RecipeParameters(recipe, () => { });
+        var adaptive = fields.Dark.OfType<RecipeFlag>().Single(f => f.Stage == 1);
+        var support = fields.Dark.OfType<RecipeNumber>().Single(n => n.Name == "Мин. доля обода, %");
+        var median = fields.Dark.OfType<RecipeNumber>().Single(n => n.Name == "Радиус медианы, пикс.");
+        adaptive.Checked = true;
+        support.Text = "63";
+        median.Text = "4";
+        adaptive.Checked = false;
+        Assert.False(support.Enabled);
+        Assert.False(median.Enabled);
+        adaptive.Checked = true;
+        Assert.True(support.Enabled);
+        Assert.True(median.Enabled);
+        Assert.Equal("63", support.Text);
+        Assert.Equal("4", median.Text);
+    }
+
     [Theory]
     [InlineData("1,8")]
     [InlineData("1.8")]
