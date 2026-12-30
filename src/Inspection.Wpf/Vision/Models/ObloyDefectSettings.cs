@@ -1,38 +1,59 @@
-using OpenCvSharp;
+using System.ComponentModel;
 using System.Text.Json.Serialization;
 
 namespace Inspection.Wpf.Vision;
 
-public class ObloyDefectSettings : IJsonOnDeserializing
+public enum ObloyMode
 {
-    // Размеры задаются в пикселях исходного кадра. Имена прежних полей сохранены для JSON.
-    public double FitTolerance { get; set; } = 3;
-    public int InnerMargin { get; set; } = 4;
-    public double CapFlashOffset { get; set; } = 40;
-    public double EdgeTolerance { get; set; } = 2;
-    public double ConnectionGap { get; set; } = 8;
+    [Description("По рецепту")] Recipe,
+    [Description("Тёмные участки")] Dark,
+    [Description("Светлые участки")] Light,
+    [Description("Цветные участки")] Color
+}
+
+public class ObloyDefectSettings
+{
+    // Общие границы полей редактора и проверки файла профиля.
+    public const int MaxRimOffset = 20;
+    public const int MaxSearchWidth = 100;
+    public const int MaxBlurRadius = 10;
+    public const int MaxAreaSetting = 10000;
+
+    // Сохраняем имена существующих настроек в файлах профилей.
+    [JsonPropertyName("EdgeTolerance")]
+    public double RimOffset { get; set; } = 3;
+
+    [JsonPropertyName("CapFlashOffset")]
+    public double SearchWidth { get; set; } = 40;
 
     public int BlurRadius { get; set; } = 2;
-    public int ThresholdPercent { get; set; } = 30;
-    public double ColorGain { get; set; } = 1;
-    public int GlintContrast { get; set; } = 32;
-
-    public double NoiseContourArea { get; set; } = 6;
-    public MorphShapes MorphShape { get; set; } = MorphShapes.Ellipse;
-    public MorphTypes MorphType { get; set; } = MorphTypes.Close;
-    public int KernelSize { get; set; } = 3;
-    public int MorphIterations { get; set; } = 1;
-
+    public ObloyMode Mode { get; set; } = ObloyMode.Recipe;
+    public int DarkThreshold { get; set; } = 10;
+    public int LightThreshold { get; set; } = 150;
+    public int ColorThreshold { get; set; } = 140;
     public double MinAreaObloy { get; set; } = 150;
-    public double MinHeight { get; set; } = 6;
-    public double MinArcLength { get; set; } = 2;
 
-    // У старых профилей ширина кольца могла быть всего 3 пикселя.
-    // Сохраняем их прежний отступ, не добавляем недостижимый порог высоты.
-    void IJsonOnDeserializing.OnDeserializing()
+    public ObloyMode ResolveMode(CapType type) => Mode != ObloyMode.Recipe ? Mode : type switch
     {
-        EdgeTolerance = 3;
-        MinHeight = 0;
-        MinArcLength = 0;
+        CapType.Dark => ObloyMode.Dark,
+        CapType.Colored => ObloyMode.Color,
+        _ => ObloyMode.Light
+    };
+
+    public int GetThreshold(CapType type) => ResolveMode(type) switch
+    {
+        ObloyMode.Dark => DarkThreshold,
+        ObloyMode.Color => ColorThreshold,
+        _ => LightThreshold
+    };
+
+    public void SetThreshold(CapType type, int value)
+    {
+        switch (ResolveMode(type))
+        {
+            case ObloyMode.Dark: DarkThreshold = value; break;
+            case ObloyMode.Color: ColorThreshold = value; break;
+            case ObloyMode.Light: LightThreshold = value; break;
+        }
     }
 }

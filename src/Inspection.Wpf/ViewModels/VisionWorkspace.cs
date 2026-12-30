@@ -33,6 +33,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged, IAsyncDisposable
     private bool detectorPreviewPending;
     private long editRevision;
     private CapRecipe recipe = new();
+    private DetectorParameterRow? obloyThreshold;
     private CapRecipe? savedRecipe;
     private readonly DispatcherTimer recipeDraftTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private bool recipeDraftPending;
@@ -238,6 +239,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged, IAsyncDisposable
 
     private void RecipeEdited()
     {
+        if (settings.Obloy.Mode == ObloyMode.Recipe) obloyThreshold?.RefreshValue();
         RecipePreview = TestOutput = null;
         Status = TestStatus = "";
         NotifyPreviews();
@@ -429,6 +431,7 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged, IAsyncDisposable
         var loaded = recipes.Read(name);
         InspectionProcessor.Validate(loaded);
         recipe = loaded;
+        if (settings.Obloy.Mode == ObloyMode.Recipe) obloyThreshold?.RefreshValue();
         recipeFields = null;
         savedRecipe = loaded with { };
         recipeDirty = false;
@@ -576,9 +579,13 @@ internal sealed class VisionWorkspace : INotifyPropertyChanged, IAsyncDisposable
         void Add(DefectType type, ICommand command)
         {
             DetectorParameterRows.Add(DetectorParameterRow.Category(EnumHelper.Description(type), command));
-            foreach (var step in DetectorParameters.Create(type, () => settings, DetectorParameterChanged))
+            foreach (var step in DetectorParameters.Create(type, () => settings, DetectorParameterChanged, () => recipe.CapType))
                 foreach (var field in step.Fields)
+                {
+                    if (step.Stage == DetectorStage.FlashBinary && field.IsNumeric)
+                        obloyThreshold = field;
                     DetectorParameterRows.Add(field);
+                }
         }
 
         Add(DefectType.Ovality, EditOvality);

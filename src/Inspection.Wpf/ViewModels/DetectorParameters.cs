@@ -10,7 +10,7 @@ internal sealed record DetectorStep(DetectorStage Stage, string Header, params D
 internal static class DetectorParameters
 {
     // The table can switch profiles. Always resolve the current settings when reading or writing a value.
-    public static DetectorStep[] Create(DefectType type, Func<DefectSettings> current, Action changed)
+    public static DetectorStep[] Create(DefectType type, Func<DefectSettings> current, Action changed, Func<CapType> recipeType)
     {
         DetectorParameterRow Number<T>(string label, Func<T> get, Action<T> set,
             decimal min, decimal max, decimal step) where T : struct =>
@@ -26,6 +26,19 @@ internal static class DetectorParameters
         PaintDefectSettings Paint() => current().Paint;
         ObloyDefectSettings Obloy() => current().Obloy;
         UnderfillDefectSettings Underfill() => current().Underfill;
+
+        DetectorStep FlashBinary()
+        {
+            var threshold = Number(ObloyThreshold, () => Obloy().GetThreshold(recipeType()),
+                v => Obloy().SetThreshold(recipeType(), v), 0, byte.MaxValue, 1);
+            return new(DetectorStage.FlashBinary, "Бинарная маска облоя",
+                Choice(ObloyModeLabel, () => Obloy().Mode, v =>
+                {
+                    Obloy().Mode = v;
+                    threshold.RefreshValue();
+                }),
+                threshold);
+        }
 
         DetectorStep Correction()
         {
@@ -86,29 +99,14 @@ internal static class DetectorParameters
             ],
             DefectType.Obloy =>
             [
-                new(DetectorStage.CapContour, "Контур из рецепта"),
-                new(DetectorStage.FlashRim, "Опорный эллипс",
-                    Number(ObloyFitTolerance, () => Obloy().FitTolerance, v => Obloy().FitTolerance = v, 0.5m, 20, 0.5m)),
                 new(DetectorStage.FlashBand, "Зона поиска облоя",
-                    Number(ObloyInnerMargin, () => Obloy().InnerMargin, v => Obloy().InnerMargin = v, 0, 30, 1),
-                    Number(ObloyContourOffset, () => Obloy().CapFlashOffset, v => Obloy().CapFlashOffset = v, 1, 100, 1),
-                    Number(ObloyEdgeTolerance, () => Obloy().EdgeTolerance, v => Obloy().EdgeTolerance = v, 0, 20, 0.5m),
-                    Number(ObloyConnectionGap, () => Obloy().ConnectionGap, v => Obloy().ConnectionGap = v, 0, 20, 0.5m)),
-                new(DetectorStage.Silhouette, "Маска материала",
-                    Number(ObloyBlurRadius, () => Obloy().BlurRadius, v => Obloy().BlurRadius = v, 0, 10, 1),
-                    Number(ObloyThresholdPercent, () => Obloy().ThresholdPercent, v => Obloy().ThresholdPercent = v, 1, 100, 1),
-                    Number(ObloyColorGain, () => Obloy().ColorGain, v => Obloy().ColorGain = v, 0, 5, 0.1m),
-                    Number(ObloyGlintContrast, () => Obloy().GlintContrast, v => Obloy().GlintContrast = v, 1, 255, 1)),
-                new(DetectorStage.FlashRegion, "Выступы за ободом",
-                    Choice(ObloyMorphType, () => Obloy().MorphType, v => Obloy().MorphType = v),
-                    Number(ObloyKernelSize, () => Obloy().KernelSize, v => Obloy().KernelSize = v, 1, 11, 2),
-                    Choice(ObloyMorphShape, () => Obloy().MorphShape, v => Obloy().MorphShape = v),
-                    Number(ObloyMorphIterations, () => Obloy().MorphIterations, v => Obloy().MorphIterations = v, 1, 50, 1)),
+                    Number(ObloyRimOffset, () => Obloy().RimOffset, v => Obloy().RimOffset = v, 0, ObloyDefectSettings.MaxRimOffset, 0.5m),
+                    Number(ObloySearchWidth, () => Obloy().SearchWidth, v => Obloy().SearchWidth = v, 1, ObloyDefectSettings.MaxSearchWidth, 1)),
+                new(DetectorStage.FlashBlur, "Сглаживание",
+                    Number(ObloyBlurRadius, () => Obloy().BlurRadius, v => Obloy().BlurRadius = v, 0, ObloyDefectSettings.MaxBlurRadius, 1)),
+                FlashBinary(),
                 new(DetectorStage.FlashContours, "Отбор участков облоя",
-                    Number(ObloyNoiseThreshold, () => Obloy().NoiseContourArea, v => Obloy().NoiseContourArea = v, 1, 1000, 1),
-                    Number(ObloyMinimumArea, () => Obloy().MinAreaObloy, v => Obloy().MinAreaObloy = v, 1, 10000, 1),
-                    Number(ObloyMinimumHeight, () => Obloy().MinHeight, v => Obloy().MinHeight = v, 0, 120, 0.5m),
-                    Number(ObloyMinimumArc, () => Obloy().MinArcLength, v => Obloy().MinArcLength = v, 0, 1000, 1))
+                    Number(ObloyMinimumArea, () => Obloy().MinAreaObloy, v => Obloy().MinAreaObloy = v, 1, ObloyDefectSettings.MaxAreaSetting, 1))
             ],
             DefectType.Underfill =>
             [

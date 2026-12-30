@@ -16,7 +16,7 @@ internal sealed class DetectorEditor(DefectType type, CapRecipe recipe, DefectSe
 
     public override StudioStep[] CreateSteps(Action changed)
     {
-        steps = DetectorParameters.Create(Type, () => draft, changed);
+        steps = DetectorParameters.Create(Type, () => draft, changed, () => recipe.CapType);
         return steps.Select(s => new StudioStep(s.Header, s.Fields, "DetectorParameter")).ToArray();
     }
 

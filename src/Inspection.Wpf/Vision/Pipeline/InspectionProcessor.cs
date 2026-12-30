@@ -132,38 +132,26 @@ internal static class InspectionProcessor
         List<ImageMark> marks, DetectorPreview? preview)
     {
         var detector = new CapObloyDefectUtils(settings);
-        using var material = new Mat();
-        using var search = new Mat();
-        var (rim, mode, recovered) = detector.BuildMasks(image, type, cap, material, search);
+        using var band = new Mat(image.Size(), MatType.CV_8UC1);
+        detector.BuildBand(cap, band);
         if (preview != null)
         {
-            using var outline = ImageDrawingService.DrawContour(image, cap.Contour!);
-            preview(DetectorStage.CapContour, outline, cap.Clipped ? "Контур обрезан" : "Основной контур крышки");
-            using var fit = ImageDrawingService.Draw(image, [new(ImageDrawingService.Ellipse(rim), Scalar.Yellow)]);
-            string source = recovered ? "Проверьте контур рецепта" : cap.Rim.HasValue ? "По вставке" : "По контуру";
-            preview(DetectorStage.FlashRim, fit, $"{source}  ·  {rim.Size.Width:F1} × {rim.Size.Height:F1} пикс.");
-            Point[] Edge(double offset) => ImageDrawingService.Ellipse(CapObloyDefectUtils.Offset(rim, offset));
-            using var zone = ImageDrawingService.Draw(image, [
-                new(Edge(detector.OuterDistance), Scalar.DodgerBlue, 1, Filled: true, Opacity: .35, Holes: [Edge(settings.EdgeTolerance)]),
-                new(Edge(settings.EdgeTolerance), Scalar.Yellow, 1),
-                new(Edge(-settings.InnerMargin), Scalar.LimeGreen, 1)]);
-            preview(DetectorStage.FlashBand, zone, $"От {settings.EdgeTolerance:G} до {detector.OuterDistance:G} пикс. за ободом");
+            using var zone = ImageDrawingService.DrawContour(image, cap.Contour!);
+            Cv2.FindContours(band, out Point[][] edges, out _, RetrievalModes.List, ContourApproximationModes.ApproxSimple);
+            Cv2.DrawContours(zone, edges, -1, Scalar.Yellow);
+            preview(DetectorStage.FlashBand, zone,
+                $"Жёлтые границы  ·  от {settings.RimOffset:G} до {settings.RimOffset + settings.SearchWidth:G} пикс. за ободом");
         }
-        preview?.Invoke(DetectorStage.Silhouette, material, $"{mode}  ·  {Cv2.CountNonZero(material):N0} пикс.²");
-        using var candidates = new Mat();
-        detector.Extract(material, search, rim, candidates);
-        preview?.Invoke(DetectorStage.FlashRegion, candidates, $"За допуском  ·  {Cv2.CountNonZero(candidates):N0} пикс.²");
-        var found = detector.Analyze(candidates, rim);
-        foreach (var item in found)
-            marks.Add(new(item.Points.Length > 1 ? item.Points : ImageDrawingService.Rectangle(Cv2.BoundingRect(item.Points)), Scalar.Red));
+        using var binary = new Mat();
+        detector.Binarize(image, type, band, binary, preview);
+        var found = detector.Analyze(binary, out int largestArea);
+        foreach (var points in found)
+            marks.Add(new(points.Length > 1 ? points : ImageDrawingService.Rectangle(Cv2.BoundingRect(points)), Scalar.Red));
         if (preview != null)
         {
-            using var overlay = candidates.CvtColor(ColorConversionCodes.GRAY2BGR);
-            foreach (var item in found)
-                Cv2.Polylines(overlay, [item.Points], true, Scalar.Red, 2, LineTypes.AntiAlias);
-            var largest = found.Count > 0 ? found.MaxBy(item => item.Area) : default;
-            preview(DetectorStage.FlashContours, overlay, found.Count == 0 ? "Подходящих участков нет" :
-                $"Найдено {found.Count}  ·  Макс. {largest.Area} пикс.²  ·  высота {largest.Height:F1}  ·  дуга {largest.Length:F1} пикс.");
+            using var overlay = binary.CvtColor(ColorConversionCodes.GRAY2BGR);
+            Cv2.DrawContours(overlay, found, -1, Scalar.Red);
+            preview(DetectorStage.FlashContours, overlay, $"Макс. площадь {largestArea:N0} пикс.²  ·  Прошли отбор {found.Count}");
         }
         return found.Count != 0;
     }
@@ -249,18 +237,14 @@ internal static class InspectionProcessor
             throw new ArgumentException("Проверьте границы S и V, порог белого и площадь непрокраса.");
 
         if (Includes(DefectType.Obloy) && (settings.Obloy is not { } obloy ||
-            obloy.KernelSize is < 1 or > 11 || obloy.MorphIterations is < 1 or > 50 ||
-            !Enum.IsDefined(obloy.MorphType) || !Enum.IsDefined(obloy.MorphShape) ||
-            !(obloy.FitTolerance is >= .5 and <= 20 && obloy.InnerMargin is >= 0 and <= 30 &&
-              obloy.CapFlashOffset is >= 1 and <= 100 && obloy.EdgeTolerance is >= 0 and <= 20 &&
-              obloy.ConnectionGap is >= 0 and <= 20 && obloy.BlurRadius is >= 0 and <= 10 &&
-              obloy.ColorGain is >= 0 and <= 5 && obloy.GlintContrast is >= 1 and <= 255 &&
-              obloy.ThresholdPercent is >= 1 and <= 100 && obloy.NoiseContourArea is >= 1 and <= 1000 &&
-              obloy.MinAreaObloy is >= 1 and <= 10000 && obloy.MinHeight is >= 0 and <= 120 &&
-              obloy.MinArcLength is >= 0 and <= 1000)))
-            throw new ArgumentException("Проверьте зону поиска, пороги и настройки морфологии для облоя.");
-        if (Includes(DefectType.Obloy) && settings.Obloy.MinHeight > settings.Obloy.EdgeTolerance + settings.Obloy.CapFlashOffset)
-            throw new ArgumentException("Минимальная высота облоя выходит за границу зоны поиска. Увеличьте ширину зоны или уменьшите высоту.");
+            !(obloy.RimOffset is >= 0 and <= ObloyDefectSettings.MaxRimOffset &&
+              obloy.SearchWidth is >= 1 and <= ObloyDefectSettings.MaxSearchWidth &&
+              obloy.BlurRadius is >= 0 and <= ObloyDefectSettings.MaxBlurRadius && Enum.IsDefined(obloy.Mode) &&
+              obloy.DarkThreshold is >= 0 and <= byte.MaxValue &&
+              obloy.LightThreshold is >= 0 and <= byte.MaxValue &&
+              obloy.ColorThreshold is >= 0 and <= byte.MaxValue &&
+              obloy.MinAreaObloy is >= 1 and <= ObloyDefectSettings.MaxAreaSetting)))
+            throw new ArgumentException("Проверьте зону поиска, сглаживание, пороги бинаризации и минимальную площадь облоя.");
 
         if (Includes(DefectType.Underfill) && (settings.Underfill is not { } underfill ||
             underfill.CapsColor == 0 || underfill.UnderfillRectWidth is < 1 or > 8192 ||

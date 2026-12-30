@@ -163,7 +163,7 @@ internal sealed class BlackCapContourFinder(DarkContourSettings settings) : CapC
     }
 
     // Блики на облое могут смещать обод наружу. Уточняем положение по нескольким направлениям.
-    internal static (RotatedRect rim, double support)? FitRim(GraySamples s, RotatedRect insert, DarkContourSettings cfg, int? colorThreshold)
+    private static (RotatedRect rim, double support)? FitRim(GraySamples s, RotatedRect insert, DarkContourSettings cfg, int? colorThreshold)
     {
         var c = insert.Center;
         double r = Radius(insert);

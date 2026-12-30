@@ -7,11 +7,9 @@ internal static class BlackCapColorModel
 {
     // Координаты образцов берём относительно найденной вставки, а не центра кадра.
     // Медиана подавляет печать, блики, отверстия ленты и локальные выступы.
-    public static CapColorProfile MeasureColor(Mat bgr, RotatedRect insert, DarkContourSettings cfg) =>
-        MeasureColor(bgr, insert.Center, Radius(insert) * cfg.RimRatio);
-
-    public static CapColorProfile MeasureColor(Mat bgr, Point2f center, double radius)
+    public static CapColorProfile MeasureColor(Mat bgr, RotatedRect insert, DarkContourSettings cfg)
     {
+        double radius = Radius(insert) * cfg.RimRatio;
         double[] Sample(double[] distances)
         {
             var b = new List<double>();
@@ -20,7 +18,7 @@ internal static class BlackCapColorModel
             for (int a = 0; a < Rays; a += 3)
             foreach (double f in distances)
             {
-                var p = Pixel(center, radius * f, a);
+                var p = Pixel(insert.Center, radius * f, a);
                 if ((uint)p.X >= bgr.Width || (uint)p.Y >= bgr.Height) continue;
                 Vec3b v = bgr.At<Vec3b>(p.Y, p.X);
                 b.Add(v.Item0);

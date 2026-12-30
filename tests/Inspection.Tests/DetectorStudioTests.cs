@@ -13,7 +13,7 @@ public sealed class DetectorStudioTests
     [InlineData(DefectType.Ovality, 3, 1)]
     [InlineData(DefectType.Inclusion, 6, 12)]
     [InlineData(DefectType.Paint, 6, 6)]
-    [InlineData(DefectType.Obloy, 8, 17)]
+    [InlineData(DefectType.Obloy, 6, 6)]
     [InlineData(DefectType.Underfill, 6, 8)]
     public void StudioShowsEveryStepAndMatchesInspection(DefectType type, int stageCount, int fieldCount)
     {
@@ -87,10 +87,38 @@ public sealed class DetectorStudioTests
     }
 
     [Fact]
+    public void FlashEditorKeepsOneVisibleThresholdAndOneAreaFilter()
+    {
+        var type = CapType.Dark;
+        var draft = new DefectSettings();
+        var steps = DetectorParameters.Create(DefectType.Obloy, () => draft, () => { }, () => type);
+        var selection = steps.Single(s => s.Stage == DetectorStage.FlashBinary).Fields;
+        var mode = selection.Single(f => f.IsChoice);
+        var threshold = selection.Single(f => f.IsNumeric);
+        var area = Assert.Single(steps.Single(s => s.Stage == DetectorStage.FlashContours).Fields);
+        Assert.Equal(DetectorParameterLabels.ObloyMinimumArea, area.Name);
+        area.NumericText = "35";
+        Assert.Equal(35, draft.Obloy.MinAreaObloy);
+        threshold.NumericText = "9";
+        Assert.Equal(9, draft.Obloy.DarkThreshold);
+        mode.SelectedValue = ObloyMode.Color;
+        Assert.Equal(draft.Obloy.ColorThreshold.ToString(), threshold.NumericText);
+        threshold.NumericText = "151";
+        mode.SelectedValue = ObloyMode.Recipe;
+        Assert.Equal("9", threshold.NumericText);
+        type = CapType.Colored;
+        threshold.RefreshValue();
+        Assert.Equal("151", threshold.NumericText);
+        type = CapType.Colorless;
+        threshold.RefreshValue();
+        Assert.Equal(draft.Obloy.LightThreshold.ToString(), threshold.NumericText);
+    }
+
+    [Fact]
     public void UnderfillKeepsContrastLinkedToCapTypeWhenChangingProfiles()
     {
         var draft = new DefectSettings();
-        var fields = DetectorParameters.Create(DefectType.Underfill, () => draft, () => { })
+        var fields = DetectorParameters.Create(DefectType.Underfill, () => draft, () => { }, () => CapType.Colorless)
             .Single(s => s.Stage == DetectorStage.ColorCorrection).Fields;
         var type = fields.Single(f => f.Name == DetectorParameterLabels.UnderfillCapType);
         var contrast = fields.Single(f => f.Name == DetectorParameterLabels.UnderfillContrast);
