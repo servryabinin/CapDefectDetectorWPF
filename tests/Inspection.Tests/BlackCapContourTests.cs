@@ -10,6 +10,110 @@ namespace Inspection.Tests;
 public sealed class BlackCapContourTests
 {
     [Theory]
+    [InlineData(5, 55)]
+    [InlineData(42, 46)]
+    public void AdaptiveInsertUsesFrameBrightnessEvenWithClosedBrightRim(int backing, int insert)
+    {
+        using var image = new Mat(320, 320, MatType.CV_8UC3, Scalar.All(35));
+        var center = new Point(160, 160);
+        Cv2.Circle(image, center, 96, Scalar.All(120), -1);
+        Cv2.Circle(image, center, 92, Scalar.All(5), -1);
+        Cv2.Circle(image, center, 74, Scalar.All(backing), -1);
+        Cv2.Circle(image, center, 58, Scalar.All(insert), -1);
+        using var result = new BlackCapContourFinder(new(BlurRadius: 0, Adaptive: true)).Analyze(image);
+        Assert.Null(result.Failure);
+        Assert.NotNull(result.Rim);
+        Assert.InRange(result.InsertThreshold, backing, insert - 1);
+        Assert.InRange(Cv2.ContourArea(result.Outline), 26000, 32000);
+    }
+
+    [Theory]
+    [InlineData(14.6, 2)]
+    [InlineData(17.5, 0)]
+    public void AdaptiveHoleSizeIsExactAndStudioMatchesInspection(double percent, int medianRadius)
+    {
+        using var image = new Mat(320, 320, MatType.CV_8UC3, InspectionFrameTests.CapPixels());
+        var cfg = new DarkContourSettings(Adaptive: true, HolePercent: percent, MedianRadius: medianRadius);
+        Cv2.Circle(image, new Point(160, 39), (int)Math.Round(percent * .96), Scalar.All(4), -1);
+        using var a = new BlackCapContourFinder(cfg).Analyze(image);
+        Assert.Null(a.Failure);
+        var rim = Assert.IsType<RotatedRect>(a.Rim);
+        Assert.Single(a.BeltHoles);
+        Assert.Equal((int)Math.Round((rim.Size.Width + rim.Size.Height) / 4 * percent / 100), a.HoleRadius);
+        using var noHoles = new BlackCapContourFinder(cfg with { ExcludeHoles = false }).Analyze(image);
+        Assert.Empty(noHoles.BeltHoles);
+        var recipe = new CapRecipe { CapType = CapType.Dark, Dark = cfg };
+        var preview = FramePreview.Run(VisionImages.Write(image), recipe);
+        using var mask = VisionImages.Read(preview.Pictures[6]!);
+        using var expected = a.Mask.CvtColor(ColorConversionCodes.GRAY2BGR);
+        Assert.Equal(0, Cv2.Norm(mask, expected, NormTypes.L2));
+    }
+
+    [Fact]
+    public void AdaptiveContourKeepsDarkWallBetweenTwoHighlights()
+    {
+        using var image = new Mat(320, 320, MatType.CV_8UC3, InspectionFrameTests.CapPixels());
+        // Перепад между лентой и пластиком недостаточен для измерения обода в нижнем секторе.
+        Cv2.Rectangle(image, new Rect(100, 230, 120, 90), Scalar.All(6), -1);
+        using var result = new BlackCapContourFinder(new(Adaptive: true)).Analyze(image);
+        Assert.Null(result.Failure);
+        Assert.NotNull(result.Rim);
+        Assert.True(result.Support < 1);
+        Assert.Equal(255, result.Mask.At<byte>(250, 160));
+        Assert.Equal(0, result.Mask.At<byte>(260, 160));
+    }
+
+    [Fact]
+    public void StrictSupportIsRequiredOnlyWhenAdaptiveGeometryIsRequested()
+    {
+        using var image = new Mat(320, 320, MatType.CV_8UC3, InspectionFrameTests.CapPixels());
+        Cv2.Rectangle(image, new Rect(100, 230, 120, 90), Scalar.All(6), -1);
+        var recipe = new CapRecipe { CapType = CapType.Dark, Dark = new(Adaptive: true, MinSupportPercent: 100) };
+        var settings = new DefectSettings();
+        Assert.NotNull(InspectionProcessor.TryInspect(image, recipe, settings, [DefectType.Ovality], _ => { }));
+        Assert.Null(InspectionProcessor.TryInspect(image, recipe, settings, [DefectType.Obloy], _ => { }));
+        Assert.Null(InspectionProcessor.TryInspect(image, recipe, settings,
+            [DefectType.Ovality, DefectType.Obloy], _ => { }));
+    }
+
+    [Fact]
+    public void AdaptiveContourDoesNotChangeTheOtherDetectorResultsOrInput()
+    {
+        var recipe = new CapRecipe { CapType = CapType.Dark };
+        var settings = new DefectSettings();
+        using var image = new Mat(320, 320, MatType.CV_8UC3, InspectionFrameTests.CapPixels());
+        Cv2.Rectangle(image, new Rect(250, 150, 25, 20), Scalar.All(5), -1);
+        using var original = image.Clone();
+        DefectType[] others = [DefectType.Ovality, DefectType.Paint, DefectType.Inclusion, DefectType.Underfill];
+        using var reference = new Mat();
+        var before = InspectionProcessor.Inspect(image, recipe, settings, others, m => m.CopyTo(reference));
+        recipe.Dark = recipe.Dark with { Adaptive = true };
+        var after = InspectionProcessor.Inspect(image, recipe, settings, others,
+            m => Assert.Equal(0, Cv2.Norm(reference, m, NormTypes.L2)));
+        Assert.Equal(before.ToArray(), after.ToArray());
+        var single = InspectionProcessor.Inspect(image, recipe, settings, [DefectType.Obloy], _ => { });
+        Assert.Equal([DefectType.Obloy], single);
+        var mixed = InspectionProcessor.Inspect(image, recipe, settings, [DefectType.Obloy, .. others], _ => { });
+        Assert.Contains(DefectType.Obloy, mixed);
+        Assert.Equal(before, mixed.Skip(1));
+        Assert.Equal(0, Cv2.Norm(original, image, NormTypes.L2));
+    }
+
+    [Fact]
+    public void AdaptiveRejectsBlankFrameAndKeepsVisibleSilhouetteOnItsSide()
+    {
+        var finder = new BlackCapContourFinder(new(Adaptive: true));
+        using var image = new Mat(320, 320, MatType.CV_8UC3, Scalar.All(24));
+        Assert.Null(finder.Find(image));
+        Point[] shape = [new(90, 0), new(183, 0), new(240, 95), new(150, 192), new(46, 106)];
+        Cv2.FillConvexPoly(image, shape, new Scalar(5, 65, 75));
+        using var result = finder.Find(image);
+        Assert.NotNull(result);
+        Assert.True(result.Clipped);
+        Assert.InRange(Cv2.CountNonZero(result.Mask) / Cv2.ContourArea(shape), .95, 1.05);
+    }
+
+    [Theory]
     [InlineData(5, 55)]  // Замкнутый светлый обод окружает вставку на всех порогах.
     [InlineData(42, 46)] // Вставка отделяется от фона только между уровнями 40 и 52.
     public void RecoversInsertWithoutRelyingOnColor(int backing, int insert)

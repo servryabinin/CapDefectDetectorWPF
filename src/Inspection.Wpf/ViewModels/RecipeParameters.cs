@@ -24,6 +24,7 @@ internal sealed class RecipeParameters
 
         bool ColorEnabled() => recipe.Algorithm == RecipeAlgorithm.Color;
         bool DarkEnabled() => recipe.Algorithm == RecipeAlgorithm.Dark;
+        bool AdaptiveEnabled() => DarkEnabled() && recipe.Dark.Adaptive;
         bool Colored() => recipe.ColorType == CapType.Colored;
         RecipeChoice Size(string label, int stage, IEnumerable<int> values, Func<int> get, Action<int> set) =>
             new(label, stage, ColorEnabled, values.Select(n => new RecipeOption(n, n.ToString())).ToArray(),
@@ -58,6 +59,9 @@ internal sealed class RecipeParameters
                 v => recipe.Dark = set(recipe.Dark, v), edited, hint);
         Dark =
         [
+            new RecipeFlag("Адаптивный контур", 1, DarkEnabled, () => recipe.Dark.Adaptive,
+                v => { recipe.Dark = recipe.Dark with { Adaptive = v }; Changed(); },
+                "Оценивать границу по текущему кадру для просмотра и поиска облоя. Другие детекторы сохранят прежнюю геометрию."),
             Number("Яркость разметки, ×", 1, 1, 5, .1m, s => s.Gain, (s,v) => s with { Gain = v },
                 "Яркость подложки при просмотре. На поиск контура не влияет."),
             Number("Радиус ядра, пикс.", 2, 0, 10, 1, s => s.BlurRadius, (s,v) => s with { BlurRadius = (int)v },
@@ -72,6 +76,8 @@ internal sealed class RecipeParameters
                 "Отношение радиуса наружного обода к радиусу вставки."),
             Number("Мин. контраст", 4, 1, 120, 1, s => s.MinRise, (s,v) => s with { MinRise = (int)v },
                 "Минимальный перепад на границе обода."),
+            Number("Мин. доля обода, %", 4, 1, 100, 1, s => s.MinSupportPercent, (s,v) => s with { MinSupportPercent = (int)v },
+                "Какая часть обода должна подтверждаться границами на снимке после удаления выбросов.", AdaptiveEnabled),
             new RecipeFlag("Исключать отверстия", 5, DarkEnabled, () => recipe.Dark.ExcludeHoles,
                 v => { recipe.Dark = recipe.Dark with { ExcludeHoles = v }; Changed(); }),
             Number("Радиус отверстия, %", 5, 5, 25, .1m, s => s.HolePercent, (s,v) => s with { HolePercent = v },
@@ -79,13 +85,13 @@ internal sealed class RecipeParameters
             Number("Поправка порога", 6, -25, 30, 1, s => s.ThresholdBias, (s,v) => s with { ThresholdBias = (int)v },
                 "Положительная поправка расширяет область пластика."),
             Number("Контраст бликов", 6, 0, 200, 1, s => s.GlintContrast, (s,v) => s with { GlintContrast = (int)v },
-                "Минимальное превышение яркости блика над средней яркостью в его окрестности."),
+                "Минимальное превышение яркости блика над фоном. На тёмном ободе в адаптивном режиме фон оценивается по ленте."),
             Number("Замыкание, %", 7, 0, 15, .1m, s => s.ClosePercent, (s,v) => s with { ClosePercent = v },
                 "Радиус замыкания в процентах от радиуса обода. Соединяет соседние участки."),
             Number("Открытие, %", 7, 0, 10, .1m, s => s.OpenPercent, (s,v) => s with { OpenPercent = v },
                 "Радиус открытия в процентах от радиуса обода. Удаляет мелкие участки."),
-            Number("Допуск, пикс.", 8, 0, 200, 1, s => s.Tolerance, (s,v) => s with { Tolerance = (int)v },
-                "Для справочной площади за пределами обода. На маску и отбраковку не влияет.")
+            Number("Радиус медианы, пикс.", 7, 0, 10, 1, s => s.MedianRadius, (s,v) => s with { MedianRadius = (int)v },
+                "Финальное сглаживание маски. При радиусе 2 окно равно 5 × 5. Ноль отключает фильтр.", AdaptiveEnabled)
         ];
     }
 }
@@ -120,8 +126,8 @@ internal sealed class RecipeChoice(string name, int stage, Func<bool> enabled, R
     }
 }
 
-internal sealed class RecipeFlag(string name, int stage, Func<bool> enabled, Func<bool> read, Action<bool> write)
-    : RecipeField(name, stage, enabled)
+internal sealed class RecipeFlag(string name, int stage, Func<bool> enabled, Func<bool> read, Action<bool> write, string? hint = null)
+    : RecipeField(name, stage, enabled, hint)
 {
     public bool Checked
     {

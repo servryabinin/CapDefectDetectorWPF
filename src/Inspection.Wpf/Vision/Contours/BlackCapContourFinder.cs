@@ -4,7 +4,7 @@ using static Inspection.Wpf.Vision.Contours.Helpers.ContourGeometry;
 
 namespace Inspection.Wpf.Vision.Contours;
 
-/// <summary>Чёрные крышки. По светлой вставке находим обод и строим силуэт с учётом облоя.</summary>
+/// <summary>Чёрные крышки. Выбор способа поиска хранится в рецепте.</summary>
 internal sealed class BlackCapContourFinder(DarkContourSettings settings) : CapContourFinder
 {
     protected override CapContourResult? FindCore(Mat image)
@@ -28,7 +28,10 @@ internal sealed class BlackCapContourFinder(DarkContourSettings settings) : CapC
         var result = new BlackCapAnalysis();
         try
         {
-            Process(bgr, settings, result);
+            if (settings.Adaptive)
+                AdaptiveBlackContour.Process(bgr, settings, result);
+            else
+                ProcessLegacy(bgr, settings, result);
             return result;
         }
         catch
@@ -38,7 +41,8 @@ internal sealed class BlackCapContourFinder(DarkContourSettings settings) : CapC
         }
     }
 
-    private static void Process(Mat bgr, DarkContourSettings cfg, BlackCapAnalysis result)
+    // Прежний расчёт сохраняет геометрию уже настроенных рецептов.
+    private static void ProcessLegacy(Mat bgr, DarkContourSettings cfg, BlackCapAnalysis result)
     {
         if (bgr.Empty() || bgr.Type() != MatType.CV_8UC3 || Math.Min(bgr.Width, bgr.Height) < 200)
             throw new ArgumentException("Ожидается исходный кадр BGR, 8 бит на канал, от 200 пикселей по каждой оси.");

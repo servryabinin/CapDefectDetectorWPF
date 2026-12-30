@@ -31,12 +31,15 @@ internal static class InspectionProcessor
     {
         Validate(recipe);
         Validate(settings, enabled);
-        using var contour = CapContourFinder.Create(recipe).Find(image);
-        if (contour?.Contour is not { Length: >= 5 } points)
+        var contours = FindContours(image, recipe, enabled);
+        using var reference = contours.Reference;
+        using var adaptive = contours.Adaptive;
+        var contour = adaptive ?? reference;
+        if (reference?.Contour is not { Length: >= 5 } points || contour?.Contour is not { Length: >= 5 })
             return null;
 
         using var gray = image.CvtColor(ColorConversionCodes.BGR2GRAY);
-        var marks = new List<ImageMark> { new(points, Scalar.LimeGreen) };
+        var marks = new List<ImageMark> { new(contour.Contour, Scalar.LimeGreen) };
         preview?.Invoke(DetectorStage.Original, image, $"{image.Width} × {image.Height} пикс.  ·  BGR, 8 бит на канал");
         var defects = new List<DefectType>();
         foreach (var type in enabled)
@@ -62,6 +65,40 @@ internal static class InspectionProcessor
         output(draw);
         preview?.Invoke(DetectorStage.Result, draw, defects.Count == 0 ? "OK  ·  Дефект не обнаружен" : "NG  ·  Обнаружен дефект");
         return defects;
+    }
+
+    // Сдвиг даже на один пиксель меняет развёртку недолива. Сохраняем исходную
+    // геометрию четырёх проверок, в том числе при совместной проверке с облоем.
+    private static (CapContourResult? Reference, CapContourResult? Adaptive) FindContours(
+        Mat image, CapRecipe recipe, IReadOnlyList<DefectType> enabled)
+    {
+        var finder = CapContourFinder.Create(recipe);
+        if (recipe.Algorithm != RecipeAlgorithm.Dark || !recipe.Dark.Adaptive ||
+            !enabled.Any(t => t is DefectType.Ovality or DefectType.Inclusion or DefectType.Paint or DefectType.Underfill))
+            return (finder.Find(image), null);
+
+        var legacy = new BlackCapContourFinder(recipe.Dark with { Adaptive = false });
+        if (!enabled.Contains(DefectType.Obloy))
+            return (legacy.Find(image), null);
+
+        // Только чтение одного кадра. Обе ветки завершаются до проверки дефектов
+        // и выдачи единственного результата в существующую очередь.
+        CapContourResult? reference = null, adaptive = null;
+        try
+        {
+            Parallel.Invoke(() => reference = legacy.Find(image), () => adaptive = finder.Find(image));
+            if (reference != null && adaptive != null)
+                return (reference, adaptive);
+            return (null, null);
+        }
+        finally
+        {
+            if (reference == null || adaptive == null)
+            {
+                reference?.Dispose();
+                adaptive?.Dispose();
+            }
+        }
     }
 
     private static bool Ovality(Point[] contour, OvalityDefectSettings settings, List<ImageMark> marks,

@@ -113,7 +113,7 @@ internal sealed class FramePreview(int count = 8)
             view.Add(5, a.Material, "Пластик и блики по цвету");
             view.Add(6, a.Mask, $"Площадь силуэта  ·  {Cv2.CountNonZero(a.Mask):N0} пикс.²");
             using var silhouette = ImageDrawingService.DrawContour(background, a.Outline);
-            view.Add(7, silhouette, "Видимый контур без окружности допуска");
+            view.Add(7, silhouette, "Контур по видимому силуэту");
             view.Status = a.Clipped ? "Часть крышки за границей кадра. Показан видимый контур."
                 : "Контур построен по цвету без привязки к круглому ободу.";
             return view;
@@ -124,20 +124,17 @@ internal sealed class FramePreview(int count = 8)
         view.Add(3, overlay, $"Радиус {(rim.Size.Width + rim.Size.Height) / 4:F1} пикс.  ·  Лучей {a.Support * 100:F0} %");
         background.CopyTo(overlay);
         foreach (var p in a.BeltHoles) Cv2.Circle(overlay, p, a.HoleRadius, red, 2, LineTypes.AntiAlias);
-        view.Add(4, overlay, settings.ExcludeHoles ? $"Найдено отверстий  ·  {a.BeltHoles.Length}" : "Исключение отключено");
+        view.Add(4, overlay, settings.ExcludeHoles ? $"Отверстий {a.BeltHoles.Length}  ·  Радиус исключения {a.HoleRadius} пикс." : "Исключение отключено");
         view.Add(5, a.Material, a.ThinFlashRegions > 0
             ? $"{a.Channel}  ·  Слабоконтрастных участков: {a.ThinFlashRegions}"
             : a.ColorThreshold > 0
             ? $"{a.Channel}  ·  Отличие от ленты ≥ {a.ColorThreshold}"
+            : settings.Adaptive ? $"Стенка ≤ {a.DarkThreshold}  ·  Блики ≥ {a.LightThreshold}"
             : $"Тёмный пластик ≤ {a.DarkThreshold}  ·  Блики > {a.LightThreshold}");
         if (a.Failure != null) return view;
         view.Add(6, a.Mask, $"Площадь силуэта  ·  {Cv2.CountNonZero(a.Mask):N0} пикс.²");
         using var final = ImageDrawingService.DrawContour(background, a.Outline);
-        // Только справочный показатель Studio. Он не меняет ни контур, ни решение детектора.
-        using var outside = a.Mask.Clone();
-        var margin = new Size2f(rim.Size.Width + 2 * settings.Tolerance, rim.Size.Height + 2 * settings.Tolerance);
-        Cv2.Ellipse(outside, new RotatedRect(rim.Center, margin, rim.Angle), Scalar.Black, -1);
-        view.Add(7, final, $"За пределами допуска  ·  {Cv2.CountNonZero(outside):N0} пикс.²");
+        view.Add(7, final, settings.Adaptive ? "Адаптивный контур" : "Совместимый контур");
         view.Status = a.Clipped ? "Контур касается границы области поиска. Проверьте маску." : "Контур крышки построен.";
         return view;
     }

@@ -50,6 +50,7 @@ public sealed class FrameGapRecoveryTests
     [Theory]
     [InlineData("normal")]
     [InlineData("obloy")]
+    [InlineData("adaptive")]
     [InlineData("wrap")]
     [InlineData("damaged")]
     [InlineData("stuck-before")]
@@ -109,8 +110,13 @@ public sealed class FrameGapRecoveryTests
                 Assert.False(router.TryRouteToInspection(Shot((ulong)(100 + n), (ulong)n)));
             await using var archive = new ImageArchive(temp.FullName);
             var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            var run = new InspectionRun(new() { CapType = CapType.Dark }, () => new(),
-                () => scenario == "obloy" ? [DefectType.Obloy] : [DefectType.Ovality],
+            var run = new InspectionRun(new() { CapType = CapType.Dark, Dark = new(Adaptive: scenario == "adaptive") }, () => new(),
+                () => scenario switch
+                {
+                    "adaptive" => [DefectType.Ovality, DefectType.Obloy],
+                    "obloy" => [DefectType.Obloy],
+                    _ => [DefectType.Ovality]
+                },
                 archive, () => new(SaveBad: false, SaveDuplicate: false),
                 async q =>
                 {
@@ -121,7 +127,7 @@ public sealed class FrameGapRecoveryTests
             writes.Clear();
             var good = InspectionFrameTests.CapPixels();
             var bad = new byte[Size * Size * 3];
-            if (scenario == "obloy")
+            if (scenario is "obloy" or "adaptive")
             {
                 bad = InspectionFrameTests.CapPixels();
                 for (int y = Size / 2 - 9; y <= Size / 2 + 9; y++)
@@ -141,10 +147,10 @@ public sealed class FrameGapRecoveryTests
             Assert.Empty(writes);
             release.SetResult();
 
-            if (scenario is "normal" or "obloy" or "wrap" or "damaged")
+            if (scenario is "normal" or "obloy" or "adaptive" or "wrap" or "damaged")
             {
                 await run.DisposeAsync();
-                if (scenario == "obloy") Assert.Equal(1, run.Counts.Obloy);
+                if (scenario is "obloy" or "adaptive") Assert.Equal(1, run.Counts.Obloy);
                 Assert.Equal([(16465, ok9), (16465, combined), (16465, ok13)], writes.ToArray());
                 Assert.Equal([ok9, ok9, combined, combined, ok13, ok13], reads.ToArray());
                 Assert.True(runningReads >= 3);

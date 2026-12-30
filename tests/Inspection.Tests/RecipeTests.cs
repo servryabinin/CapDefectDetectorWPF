@@ -16,7 +16,7 @@ public sealed class RecipeTests
         int edits = 0;
         var fields = new RecipeParameters(recipe, () => edits++);
         Assert.Equal(2, fields.Algorithm.Choices.Length);
-        Assert.Equal(14, fields.Dark.Count);
+        Assert.Equal(16, fields.Dark.Count);
         var subtype = Assert.IsType<RecipeChoice>(fields.Color[0]);
         var contrast = Assert.IsType<RecipeChoice>(fields.Color[1]);
         var threshold = fields.Color.Single(f => f.Stage == 3);
@@ -35,14 +35,18 @@ public sealed class RecipeTests
         Assert.True(threshold.Enabled);
         fields.Algorithm.Selected = RecipeAlgorithm.Dark;
         Assert.All(fields.Color, f => Assert.False(f.Enabled));
+        var adaptive = fields.Dark.OfType<RecipeFlag>().Single(f => f.Stage == 1);
+        Assert.False(adaptive.Checked);
+        Assert.Equal(2, fields.Dark.Count(f => !f.Enabled));
+        adaptive.Checked = true;
         Assert.All(fields.Dark, f => Assert.True(f.Enabled));
-        var holes = fields.Dark.OfType<RecipeFlag>().Single();
+        var holes = fields.Dark.OfType<RecipeFlag>().Single(f => f.Stage == 5);
         holes.Checked = false;
         Assert.False(fields.Dark.OfType<RecipeNumber>().Single(n => n.Stage == 5).Enabled);
         fields.Algorithm.Selected = RecipeAlgorithm.Color;
         Assert.Equal(CapType.Colored, recipe.CapType);
         Assert.Equal(CapContrast.Low, recipe.Contrast);
-        Assert.Equal(8, edits);
+        Assert.Equal(9, edits);
     }
 
     [Theory]
@@ -83,7 +87,7 @@ public sealed class RecipeTests
             Assert.Equal(99, recipe.CapsColor);
             Assert.Equal(new DarkContourSettings(), recipe.Dark);
             InspectionProcessor.Validate(recipe);
-            recipe.Dark = new(3, 1.6, 18.5, -4, 1.57, 8, false, 15, -3, 41, 5.2, 1.7, 8, 1.4);
+            recipe.Dark = new(3, 1.6, 18.5, -4, 1.57, 8, false, 15, -3, 41, 5.2, 1.7, 8, 1.4, true, 55, 1);
             recipe.ColorType = CapType.Colored;
             recipe.Contrast = CapContrast.High;
             JsonSettings.Write(path, recipe);
