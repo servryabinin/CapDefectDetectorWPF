@@ -16,6 +16,7 @@ internal sealed record FrameGap(FrameInfo Before, FrameInfo After, int Count)
         return (long)Math.Min(unchecked(current - previous - 1), uint.MaxValue);
     }
 
+
     public bool Contains(FrameInfo info)
     {
         if (info.DeviceTimestamp <= Before.DeviceTimestamp || info.DeviceTimestamp >= After.DeviceTimestamp)
