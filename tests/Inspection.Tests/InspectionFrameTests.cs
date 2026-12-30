@@ -18,6 +18,17 @@ public sealed class InspectionFrameTests
             { Triggered = triggered };
 
     [Fact]
+    public async Task WarmupExercisesEveryDetectorForAllFiveContourModesOffline()
+    {
+        var completed = new List<DefectType>();
+        await Task.Run(() => InspectionWarmup.Run((type, _) => completed.Add(type)));
+
+        DefectType[] detectors = [DefectType.Ovality, DefectType.Inclusion, DefectType.Paint,
+            DefectType.Obloy, DefectType.Underfill];
+        Assert.Equal(Enumerable.Repeat(detectors, 5).SelectMany(types => types), completed);
+    }
+
+    [Fact]
     public async Task SetupCanCaptureOneImageWithoutStartingInspectionOrStream()
     {
         using var camera = new WaitingCamera();

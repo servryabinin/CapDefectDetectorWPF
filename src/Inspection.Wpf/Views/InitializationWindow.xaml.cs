@@ -1,10 +1,12 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Inspection.Wpf.Equipment;
 using Inspection.Wpf.Settings;
 using Inspection.Wpf.Logging;
+using Inspection.Wpf.Vision;
 
 namespace Inspection.Wpf;
 
@@ -32,22 +34,50 @@ public partial class InitializationWindow : Window
         CameraSettings.IsEnabled = ControllerSettings.IsEnabled = ContinueButton.IsEnabled = false;
         try
         {
+            var warmup = WarmupAsync();
             await ConnectAsync(CameraStatus, CameraSettings, "Подключение камеры…", equipment.OpenSavedCameraAsync, DescribeCamera);
-            Progress.Value = 1;
+            Progress.Value++;
             await ConnectAsync(ControllerStatus, ControllerSettings, "Подключение ПР205…", equipment.OpenSavedControllerAsync, DescribeController);
-            Progress.Value = 2;
+            Progress.Value++;
             SetStatus(FolderStatus, equipment.CreatedDefaultSettings
                 ? "Созданы настройки по умолчанию" : "Проверено каталогов: 4", Brushes.ForestGreen);
             SystemLog.Info("Инициализация", equipment.CreatedDefaultSettings
                 ? "Папки проверены, созданы настройки по умолчанию" : "Проверено каталогов с настройками: 4");
-            Progress.Value = 3;
-            InitializationStatus.Text = "Инициализация завершена";
-            InitializationStatus.Foreground = Brushes.ForestGreen;
+            Progress.Value++;
+            bool warmed = await warmup;
+            InitializationStatus.Text = warmed ? "Инициализация завершена" : "Инициализация завершена с предупреждением";
+            InitializationStatus.Foreground = warmed ? Brushes.ForestGreen : Brushes.DarkOrange;
         }
         finally
         {
             busy = false;
             CameraSettings.IsEnabled = ControllerSettings.IsEnabled = ContinueButton.IsEnabled = true;
+        }
+    }
+
+    private async Task<bool> WarmupAsync()
+    {
+        try
+        {
+            long elapsed = await Task.Run(() =>
+            {
+                var timer = Stopwatch.StartNew();
+                InspectionWarmup.Run();
+                return timer.ElapsedMilliseconds;
+            });
+            SetStatus(WarmupStatus, $"Готово за {elapsed} мс", Brushes.ForestGreen);
+            SystemLog.Info("Инициализация", $"Проверка методов поиска контура и дефектов завершена за {elapsed} мс.");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            SetStatus(WarmupStatus, "Прогрев не завершён. Подробности в журнале.", Brushes.DarkOrange);
+            SystemLog.Error("Инициализация", "Ошибка прогрева поиска контура и детекторов", ex);
+            return false;
+        }
+        finally
+        {
+            Progress.Value++;
         }
     }
 

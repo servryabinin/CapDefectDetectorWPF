@@ -119,6 +119,12 @@ public sealed class FrameGapRecoveryTests
             var camera = new CameraSession(device);
             await using var equipment = new EquipmentSession(camera, Path.Combine(temp.FullName, "Settings", "config.json"));
             await equipment.OpenControllerAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port);
+            if (scenario == "adaptive")
+            {
+                var beforeWarmup = writes.Where(w => w.Address == 16465).ToArray();
+                await Task.Run(() => InspectionWarmup.Run(), token);
+                Assert.Equal(beforeWarmup, writes.Where(w => w.Address == 16465));
+            }
             await camera.ConnectAsync(device.Info);
             var router = new InspectionFrameRouter();
             await camera.StartAsync();
