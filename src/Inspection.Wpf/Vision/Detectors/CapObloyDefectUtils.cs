@@ -6,17 +6,20 @@ namespace Inspection.Wpf.Vision;
 /// <summary>Ищет облой на исходном кадре. Из рецепта берём только геометрию.</summary>
 internal sealed class CapObloyDefectUtils(ObloyDefectSettings settings)
 {
-    public void BuildBand(CapContourResult cap, Mat band)
+    public (RotatedRect Inner, RotatedRect Outer) BuildBand(CapContourResult cap, Mat band)
     {
         var rim = cap.Rim ?? Cv2.FitEllipse(cap.Contour!);
         RotatedRect Expand(double distance) => new(rim.Center,
             new Size2f(rim.Size.Width + (float)(2 * distance), rim.Size.Height + (float)(2 * distance)), rim.Angle);
 
+        var inner = Expand(settings.RimOffset);
+        var outer = Expand(settings.RimOffset + settings.SearchWidth);
         band.SetTo(Scalar.Black);
-        Cv2.Ellipse(band, Expand(settings.RimOffset + settings.SearchWidth), Scalar.White, -1);
-        Cv2.Ellipse(band, Expand(settings.RimOffset), Scalar.Black, -1);
+        Cv2.Ellipse(band, outer, Scalar.White, -1);
+        Cv2.Ellipse(band, inner, Scalar.Black, -1);
         foreach (var hole in cap.BeltHoles)
             Cv2.Circle(band, hole, cap.HoleRadius, Scalar.Black, -1);
+        return (inner, outer);
     }
 
     public void Binarize(Mat image, CapType type, Mat band, Mat binary, DetectorPreview? preview = null)

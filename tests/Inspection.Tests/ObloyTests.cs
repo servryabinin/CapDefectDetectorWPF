@@ -147,6 +147,45 @@ public sealed class ObloyTests
     }
 
     [Fact]
+    public void ResultShowsThinInnerAndThickOuterBlueEdgesOnlyWhenFlashIsEnabled()
+    {
+        var recipe = new CapRecipe { CapType = CapType.Dark };
+        var settings = new DefectSettings();
+        settings.Obloy.RimOffset = 14;
+        settings.Obloy.SearchWidth = 24;
+        using var image = new Mat(320, 320, MatType.CV_8UC3, InspectionFrameTests.CapPixels());
+
+        // На тестовом кадре радиус обода около 96 пикселей, фон BGR (26, 26, 26).
+        var defects = InspectionProcessor.Inspect(image, recipe, settings, [DefectType.Obloy], result =>
+        {
+            Vec3b Pixel(int radius) => result.At<Vec3b>(Center.Y, Center.X + radius);
+            int BlueWidth(int radius) => Enumerable.Range(radius - 4, 9).Count(r => Pixel(r).Item0 > 200);
+
+            Assert.Equal(new Vec3b(26, 26, 26), Pixel(103));
+            Assert.Equal(1, BlueWidth(110));
+            Assert.Equal(new Vec3b(136, 14, 14), Pixel(122)); // 48 % синего
+            Assert.True(BlueWidth(134) > BlueWidth(110));
+            Assert.Equal(new Vec3b(26, 26, 26), Pixel(142));
+        });
+        Assert.Empty(defects);
+        InspectionProcessor.Inspect(image, recipe, settings, [DefectType.Ovality], result =>
+            Assert.Equal(new Vec3b(26, 26, 26), result.At<Vec3b>(Center.Y, Center.X + 122)));
+    }
+
+    [Fact]
+    public void SearchBandFillDoesNotCoverExistingDefectMarks()
+    {
+        using var image = new Mat(100, 100, MatType.CV_8UC3, Scalar.All(26));
+        var defect = new ImageMark(ImageDrawingService.Rectangle(new Rect(10, 40, 8, 20)), Scalar.Red);
+        var inner = Cv2.Ellipse2Poly(new Point(50, 50), new Size(25, 25), 0, 0, 360, 5);
+        var outer = Cv2.Ellipse2Poly(new Point(50, 50), new Size(45, 45), 0, 0, 360, 5);
+        var band = new ImageMark(outer, Scalar.Blue, Filled: true, Opacity: 0.48, Holes: [inner]);
+        using var result = ImageDrawingService.Draw(image, [defect, band]);
+        Assert.Equal(new Vec3b(0, 0, 255), result.At<Vec3b>(50, 10));
+        Assert.Equal(new Vec3b(136, 14, 14), result.At<Vec3b>(50, 14));
+    }
+
+    [Fact]
     public void ChangingFlashSettingsDoesNotChangeOtherDetectorsOrSource()
     {
         var recipe = new CapRecipe { CapType = CapType.Dark };

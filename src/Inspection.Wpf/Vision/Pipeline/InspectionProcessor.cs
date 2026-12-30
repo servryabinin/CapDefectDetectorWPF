@@ -133,7 +133,12 @@ internal static class InspectionProcessor
     {
         var detector = new CapObloyDefectUtils(settings);
         using var band = new Mat(image.Size(), MatType.CV_8UC1);
-        detector.BuildBand(cap, band);
+        var (inner, outer) = detector.BuildBand(cap, band);
+        var innerPoints = ImageDrawingService.Ellipse(inner);
+        marks.Add(new(ImageDrawingService.Ellipse(outer), Scalar.Blue, 2,
+            Filled: true, Opacity: 0.48, Holes: [innerPoints]));
+        marks.Add(new(innerPoints, Scalar.Blue, 1));
+
         if (preview != null)
         {
             using var zone = ImageDrawingService.DrawContour(image, cap.Contour!);
